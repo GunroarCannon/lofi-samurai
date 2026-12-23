@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.vercel/
+.env*
+
+# kept on this computer only
+launch/
+exports/
+assets/work/
+assets/source/

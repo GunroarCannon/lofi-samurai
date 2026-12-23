@@ -1,0 +1,73 @@
+// The tutorial: one thing at a time, done with real buttons against a real opponent. It moves on when you have done it.
+import { Game, moveOf, rankOf } from './sim/game';
+import { ATK, LEFT, RIGHT } from './sim/input';
+import { ROSTER } from './sim/moves';
+
+export interface Step {
+  title: string;
+  /** Keys as glyphs (see GLYPH in hud.ts); touch players read `touch` instead. */
+  keys: string; hint: string; touch: string;
+  /** What the opponent does: nothing, or swing at you now and then. */
+  foe?: 'swing' | 'slow';
+  /** Fill the frost. */
+  frost?: boolean;
+  /** Style is left alone up to and including this step; after it, it stays full. */
+  cold?: boolean;
+  done: (g: Game, l: Lesson) => boolean;
+}
+const started = (g: Game, ...ids: string[]) => g.events.some((e) => e.type === 'start' && e.who === 0 && ids.includes(e.move!));
+const hit = (g: Game, ...ids: string[]) => g.events.some((e) => e.type === 'hit' && e.who === 0 && ids.includes(e.move!));
+
+export const STEPS: Step[] = [
+  { title: 'MOVE', keys: '←→', hint: 'Both ways.', touch: 'Drag on the left side, both ways.', done: (g, l) => { const s = g.f[0].state; if (s === 'walkF') l.a++; if (s === 'walkB') l.b++; return l.a > 18 && l.b > 18; } },
+  { title: 'JUMP', keys: 'j', hint: '', touch: 'Drag up.', done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0) },
+  { title: 'JUMP TWICE', keys: 'jj', hint: 'Again, in the air.', touch: 'Drag up, let go, drag up again.', done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.y > 0) },
+  { title: 'JUMP HIGH', keys: 'dj', hint: 'Down, then up.', touch: 'Drag down, then straight up.', done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.heavy) },
+  { title: 'DASH', keys: 'x', hint: 'Or tap a direction twice. Works in the air.', touch: 'The DASH button.', done: (g) => g.events.some((e) => e.type === 'dash' && e.who === 0) },
+  { title: 'LIGHT', keys: 'aa', hint: 'Two quick taps. Hit him.', touch: 'Tap the top right twice.', done: (g) => hit(g, '5JJ') },
+  { title: 'HEAVY', keys: 'k', hint: 'A different special every time.', touch: 'Tap the bottom right. A different special every time.', done: (g) => started(g, '5K', '6K', '4K', '2K', '8K') },
+  { title: 'HEAVY + DIRECTION', keys: '→k', hint: 'Hold one to pick the special yourself.', touch: 'Flick on the bottom right.', done: (g) => started(g, '6K', '4K', '2K', '8K', 'jK') },
+  { title: 'STYLE', keys: 'akk', hint: 'Land different moves. The three marks fill up.', touch: 'Land different moves. The three marks fill up.', cold: true, done: (g) => rankOf(g.f[0]) >= 1 },
+  { title: 'THREE CUTS', keys: 'aaa', hint: 'One mark opens the third cut.', touch: 'Tap the top right three times.', done: (g) => hit(g, '5JJJ') },
+  { title: 'KEEP TAPPING', keys: 'aaaaaa', hint: 'Two marks open the rush.', touch: 'Keep tapping the top right.', done: (g) => started(g, 'RUSH') },
+  { title: 'MIX THEM', keys: 'aka', hint: 'Light, heavy, light.', touch: 'Top, bottom, top.', done: (g) => started(g, 'CROSS') },
+  { title: 'THROW HIM UP', keys: 'j+a', hint: 'Both together.', touch: 'Flick up on the top right.', done: (g) => hit(g, '8J') },
+  { title: 'JUGGLE', keys: 'j+ajaaa', hint: 'Throw him up. Jump after him. Keep cutting.', touch: 'Throw him up, drag up to follow, keep tapping.', done: (g, l) => { if (g.f[0].combo === 0) l.a = 0; if (g.f[0].y > 0 && g.events.some((e) => e.type === 'hit' && e.who === 0)) l.a++; return l.a >= 3; } },
+  { title: 'BLOCK', keys: 'b', hint: 'Hold away from him.', touch: 'Hold the left side away from him.', foe: 'swing', done: (g) => g.events.some((e) => e.type === 'block' && e.who === 1) },
+  { title: 'PARRY', keys: 'p', hint: 'Just before it lands.', touch: 'PARRY, just before it lands.', foe: 'slow', done: (g) => g.events.some((e) => e.type === 'parry' && e.who === 0) },
+  { title: 'SUPER', keys: 'a+k', hint: 'Both together. Add → for the cheap one, ↓ for the big one. Then press the keys it shows you.', touch: 'Two fingers, top and bottom.', frost: true, done: (g) => started(g, 'L', 'L6', 'L2') },
+];
+
+export class Lesson {
+  at = 0; a = 0; b = 0;
+  /** Frames until the next step may begin, after one is done. */
+  private warm = 0; private rest = 0; private clock = 0;
+  get step() { return STEPS[this.at]!; }
+  get over() { return this.at >= STEPS.length; }
+
+  /** The opponent's buttons for this frame. */
+  foe(g: Game): number {
+    this.clock++;
+    const f = g.f[1], away = f.facing === 1 ? LEFT : RIGHT; void away;
+    if (this.over || this.rest > 0 || !this.step.foe || g.hitstop > 0) return 0;
+    const gap = Math.abs(g.f[0].x - f.x);
+    if (gap > 1150 && f.state !== 'attack') return f.facing === 1 ? RIGHT : LEFT;
+    return this.clock % 95 === 0 ? ATK | (this.step.foe === 'slow' ? (f.facing === 1 ? RIGHT : LEFT) : 0) : 0;
+  }
+  /** Is this the moment to press parry? The game slows down for it. */
+  now(g: Game) { const m = moveOf(g.f[1]); return !this.over && this.step.foe === 'slow' && !!m && g.f[1].frame >= m.startup - 8 && g.f[1].frame <= m.startup; }
+
+  /** Look at what just happened: 'done' the frame a step is finished, 'next' when the next one begins, 'end' after the last. */
+  watch(g: Game): 'done' | 'next' | 'end' | null {
+    if (this.over) return null;
+    for (const p of g.f) if (p.hp < ROSTER[p.char]!.hp / 2) p.hp = ROSTER[p.char]!.hp;
+    if (this.step.frost) g.f[0].meter = 3000;
+    // while he learns what style is, it does not run out on him
+    const f = g.f[0]; if (this.step?.cold && this.step.title === 'STYLE') { this.warm = f.style = Math.max(this.warm, f.style); f.calm = 0; }
+    if (this.at > STEPS.findIndex((s) => s.cold)) { g.f[0].style = 1000; g.f[0].calm = 0; }
+    if (this.rest > 0) { if (--this.rest > 0) return null; this.at++; this.a = this.b = 0; return this.over ? 'end' : 'next'; }
+    if (!this.step.done(g, this)) return null;
+    this.rest = this.at === STEPS.length - 1 ? 300 : 70;
+    return 'done';
+  }
+}

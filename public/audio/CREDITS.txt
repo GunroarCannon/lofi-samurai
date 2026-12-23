@@ -1,0 +1,15 @@
+Lofi Samurai: sound credits
+
+Music
+- title.ogg, fight.ogg: "Of Far Different Nature - LOOP PACK #2" ("Gentle One", "Withstand") by Of Far Different Nature (CC-BY)
+
+Sound effects
+- hit, heavy: "Hits and Punches", Independent.nu Ljudbank
+- cut, block, heavyswing, tick, pick: "Fleshy Fight Sounds" and "Metal Interactions", supplied by the game's owner (Once Upon a Brawl)
+- steel, ring, slam, boom, ice, chime, quake, part of block: rubberduck, OpenGameArt (CC0)
+- part of swing, step, page: "Cozy SFX Sampler" by Spaceyyy, aquumgifts.itch.io (CC-BY 4.0)
+- dash, thunder, part of swing: from the owner's Fun RPG project, which does not record where they came from. Confirm before release.
+
+Fonts
+- Edo SZ; Ampad Brush (Gene Gilmore): free for commercial use
+- Johnny Cyanide: no licence file came with it; the owner reports it as free for commercial use

@@ -1,0 +1,175 @@
+LOFI: THAWED - THE STORY
+
+How to edit: change anything you like, then save (Ctrl+S).
+Each line of talk is   NAME: what they say
+Add, delete or move lines freely. You can also just write a note to me
+anywhere, starting with  //   and I will do what it says.
+
+
+WHAT HAPPENED
+Try-Hard could never beat Lofi. Then Lofi fell asleep in the ice for three
+hundred years, and Try-Hard trained the whole time. Lofi still did not wake up,
+so Try-Hard broke the ice and took his pillow. Without it Lofi wakes.
+He wants his pillow back. That is all he wants. 
+
+NOTE: NO TOO LAME. DO this instead:
+Edit with skills and give it back to me to edit
+Lofi woke up from hundreds of year (do not state number) nap in ice (edit to sound funnier or more epic, that goes for everything) and embraced the way of the samurai. He did this to train so he could be strong enough to beat try hard and get his pillow, cause try hard sealed him there. Lofi then wakes up and is stopped by hired gaurds trusted by try hard.
+
+
+
+==================================================
+CHAPTER 1 - FUD (the shrine)
+==================================================
+[Picture: Lofi asleep in the ice on his pillow. Try-Hard trains behind him.] pictures should be black silohutes on background with minimum color, No AI pictures
+[Scene: an ice capsule at the shrine. It thaws, cracks, bursts, and Lofi drops
+out. Fud walks up.]
+
+BEFORE THE FIGHT
+FUD: You are up. It has been like hundred years.
+LOFI: Where is TryHard?
+FUD: funy dialog here, etc
+LOFI: It was a good pillow.
+FUD: Sell me that old sword and I will tell you who took it.
+LOFI: No.
+FUD: Then I will take the sword and tell you nothing.
+
+AFTER THE FIGHT
+...
+LOFI: Is he still training?
+
+
+...
+
+
+==================================================
+CHAPTER 2 - BLUB (the river)
+==================================================
+[Scene: Lofi crosses the pier. Blub bursts out of the water.]
+
+BEFORE THE FIGHT
+BLUB: Halt. You stand before a king.
+LOFI: You are a fish.
+BLUB: I found a crown.
+LOFI: I only want to cross.
+BLUB: The toll is your life.
+
+AFTER THE FIGHT
+BLUB: You may cross.
+LOFI: And the toll?
+BLUB: Tell nobody about this and we are even.
+
+
+==================================================
+CHAPTER 3 - FOMO (the night market) (Fud, but green)
+==================================================
+[Scene: Lofi walks past the stalls. FOMO has his back turned, then spins round.]
+
+
+
+
+[Small game: FRUIT. They throw it, Lofi cuts it.]
+
+
+==================================================
+CHAPTER 4 - SUDENG (the old road)
+==================================================
+[Scene: something large is standing in the road.]
+
+BEFORE THE FIGHT
+SUDENG: The road is closed.
+LOFI: Since when?
+SUDENG: Since Try-Hard something something. He said to stop whoever came after it.
+LOFI: It is my pillow.
+SUDENG: Then it is you I have to stop.
+
+AFTER THE FIGHT
+SUDENG: The road is open.
+LOFI: Which way did he go?
+SUDENG: Through the bamboo, over the lake, up to the gate.
+SUDENG: I am going to lie down now. Walk quietly.
+
+
+
+[Small game: ICE. Lofi knocks with the sword. The ice breaks.]
+
+
+
+==================================================
+CHAPTER 7 - WALRUS (the ring)
+==================================================\
+something about lofi falling in, idk , it should connect why he is in a ring.
+[Scene: he has been waiting in the ring, and is good at it.]
+
+BEFORE THE FIGHT
+WALRUS: I remember every fight on this mountain.
+LOFI: That sounds tiring.
+WALRUS: You have had a few since you woke. I know which cut you start with.
+LOFI: Then you know I only want to go past.
+WALRUS: Nobody goes past until they show me a cut I do not know.
+
+AFTER THE FIGHT
+WALRUS: That one was new.
+LOFI: I forgot the old one.
+WALRUS: I cannot forget anything. I even keep a copy of myself.
+LOFI: What for?
+
+
+
+[Small game: STANDOFF. One after another, whoever draws first wins.]
+
+Chapter next: blast girl. ( a girl with a pink helmet, scifi, need weapon ideas.)
+Chapter next: bear
+
+Chapter next:
+FUD again, but during fight he powrs up and name hchanges to fomo, he should be stronger and have green aura.
+
+==================================================# 1. Creative Writing Suite (character-sim, creative-writing-craft, creative-writing-muse)
+npx skills add haowjy/creative-writing-skills -g -a claude-code -y
+
+# 2. Humanizer (strips stiff AI phrasing & improves comedic timing)
+npx skills add blader/humanizer -g -a claude-code -y
+
+# 3. Standup & Observational Voice Patterns
+npx skills add vkorost/claude-standup-skills -g -a claude-code -y
+
+# 4. Comedy Writers Room (multi-agent punch-up)
+npx skills add talsraviv/comedy-writers-room -g -a claude-code -y
+
+CHAPTER 9 - TRY-HARD (the burning gate)
+==================================================
+[Scene: he is still practising. He does not turn round until Lofi is there.] This part is good
+
+BEFORE THE FIGHT
+TRY-HARD: Three hundred years. Ten thousand cuts a day.
+LOFI: Why?
+TRY-HARD: To beat you. (this line may not work with story\, maybe something about training being futile)
+LOFI: I was asleep. You could have won any time.
+TRY-HARD: It would not have counted.
+
+AFTER THE FIGHT
+TRY-HARD: Again.
+LOFI: Give me the pillow. (remove pillow from being main story)
+TRY-HARD: AGAIN.
+
+
+==================================================
+CHAPTER 10 - TRY-HARDER (the burning gate) (Try-Hard, on fire)
+==================================================
+[Scene: he gets up, and catches fire.]
+
+BEFORE THE FIGHT
+TRY-HARDER: something about they should stop holding back
+and then the modes happen immedialtey into the fight
+
+AFTER THE FIGHT
+TRY-HARDER: How? You never practise.
+LOFI: I slept well.
+TRY-HARDER: What is that like?
+LOFI: Keep the pillow. Find out.
+TRY-HARDER: Five minutes.
+FUD: Nobody woke him for three hundred years.
+
+[Picture: Try-Hard asleep on the pillow. Lofi walks away through the gate.] BAD
+
+THE END

@@ -1,0 +1,418 @@
+[
+ {
+  "clip": "idle",
+  "file": "idle__male-fight-idle-boxing-stance",
+  "id": "c9c63ce7-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Fighting Idle",
+  "description": "Male Fight Idle Boxing Stance",
+  "inplace": false
+ },
+ {
+  "clip": "idle",
+  "file": "idle__bouncing-fight-idle-with-guard-up",
+  "id": "c9ca582c-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Bouncing Fight Idle",
+  "description": "Bouncing Fight Idle With Guard Up",
+  "inplace": false
+ },
+ {
+  "clip": "idle",
+  "file": "idle__breathing-idle",
+  "id": "c9c6d0d5-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Breathing Idle",
+  "description": "Breathing Idle",
+  "inplace": false
+ },
+ {
+  "clip": "walkF",
+  "file": "walkF__walking-forward",
+  "id": "c9cef1a4-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Unarmed Walk Forward",
+  "description": "Walking Forward",
+  "inplace": true
+ },
+ {
+  "clip": "walkF",
+  "file": "walkF__male-brutal-walk",
+  "id": "c9c60a8c-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Walking",
+  "description": "Male Brutal Walk",
+  "inplace": true
+ },
+ {
+  "clip": "walkB",
+  "file": "walkB__one-foot-at-a-time-in-combat-pose",
+  "id": "c9c72478-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Walking Backwards",
+  "description": "One Foot At A Time In Combat Pose",
+  "inplace": true
+ },
+ {
+  "clip": "dash",
+  "file": "dash__running-fast",
+  "id": "c9ce7bbc-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Fast Run",
+  "description": "Running Fast",
+  "inplace": true
+ },
+ {
+  "clip": "backdash",
+  "file": "backdash__jumping-backwards-dodge",
+  "id": "c9c8f3f4-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Dodging Back",
+  "description": "Jumping Backwards Dodge",
+  "inplace": false
+ },
+ {
+  "clip": "jump",
+  "file": "jump__jump-in-place",
+  "id": "c9ccee21-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Jump",
+  "description": "Jump In Place",
+  "inplace": false
+ },
+ {
+  "clip": "jump",
+  "file": "jump__jumping-up-from-action-idle",
+  "id": "c9c9d919-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Jumping Up",
+  "description": "Jumping Up From Action Idle",
+  "inplace": false
+ },
+ {
+  "clip": "airborne",
+  "file": "airborne__mid-air-falling-idle",
+  "id": "c9c991b1-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Falling Idle",
+  "description": "Mid-Air Falling Idle",
+  "inplace": false
+ },
+ {
+  "clip": "land",
+  "file": "land__landing-from-falling-idle",
+  "id": "c9c9a7e8-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Falling To Landing",
+  "description": "Landing From Falling Idle",
+  "inplace": false
+ },
+ {
+  "clip": "crouch",
+  "file": "crouch__crouch-idle",
+  "id": "c284106c-698e-40df-acb0-f89e764e5ba0",
+  "name": "Crouch Idle",
+  "description": "Crouch Idle",
+  "inplace": false
+ },
+ {
+  "clip": "crouch",
+  "file": "crouch__low-crouching-idle",
+  "id": "c9cc08cf-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Crouching Idle",
+  "description": "Low Crouching Idle",
+  "inplace": false
+ },
+ {
+  "clip": "block",
+  "file": "block__blocking-an-attack-with-axe",
+  "id": "c9ceccf3-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Standing Block Idle",
+  "description": "Blocking An Attack With Axe",
+  "inplace": false
+ },
+ {
+  "clip": "block",
+  "file": "block__blocking-the-chest-area-with-both-arms",
+  "id": "c9c71e73-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Block",
+  "description": "Blocking The Chest Area With Both Arms",
+  "inplace": false
+ },
+ {
+  "clip": "crouchBlock",
+  "file": "crouchBlock__great-sword-crouching-block-idle",
+  "id": "c9cc88df-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword Crouching",
+  "description": "Great Sword Crouching Block Idle",
+  "inplace": false
+ },
+ {
+  "clip": "crouchBlock",
+  "file": "crouchBlock__sword-and-shield-crouch-block-idle",
+  "id": "c9cc5f7e-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Sword And Shield Crouch Block Idle",
+  "description": "Sword And Shield Crouch Block Idle",
+  "inplace": false
+ },
+ {
+  "clip": "hit",
+  "file": "hit__hit-reaction",
+  "id": "c9c947d0-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Hit Reaction",
+  "description": "Hit Reaction",
+  "inplace": false
+ },
+ {
+  "clip": "hit",
+  "file": "hit__receiving-a-hit-in-the-stomach",
+  "id": "c9cafd3d-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Stomach Hit",
+  "description": "Receiving A Hit In The Stomach",
+  "inplace": false
+ },
+ {
+  "clip": "hitHeavy",
+  "file": "hitHeavy__receiving-a-big-hit-from-a-straight-punch",
+  "id": "c9cb0637-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Big Hit To Head",
+  "description": "Receiving A Big Hit From A Straight Punch",
+  "inplace": false
+ },
+ {
+  "clip": "hitHeavy",
+  "file": "hitHeavy__receiving-a-big-hit-in-the-stomach",
+  "id": "c9cafc81-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Big Stomach Hit",
+  "description": "Receiving A Big Hit In The Stomach",
+  "inplace": false
+ },
+ {
+  "clip": "airHit",
+  "file": "airHit__getting-hit-and-flipping-backwards",
+  "id": "c9cacc74-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Getting Hit Backwards",
+  "description": "Getting Hit And Flipping Backwards",
+  "inplace": false
+ },
+ {
+  "clip": "airHit",
+  "file": "airHit__slip-and-fall-backwards",
+  "id": "c9c8fe6e-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Stumble Backwards",
+  "description": "Slip And Fall Backwards",
+  "inplace": false
+ },
+ {
+  "clip": "down",
+  "file": "down__knocked-out-falling-to-back",
+  "id": "c9c725f7-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Knocked Out",
+  "description": "Knocked Out Falling To Back",
+  "inplace": false
+ },
+ {
+  "clip": "down",
+  "file": "down__getting-feet-swept-out-from-underneath-and-falling",
+  "id": "c9c7f722-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Sweep Fall",
+  "description": "Getting Feet Swept Out From Underneath And Falling",
+  "inplace": false
+ },
+ {
+  "clip": "getup",
+  "file": "getup__getting-up-from-back",
+  "id": "c9c7276e-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Getting Up",
+  "description": "Getting Up From Back",
+  "inplace": false
+ },
+ {
+  "clip": "getup",
+  "file": "getup__getting-up-from-stomach",
+  "id": "c9c71f39-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Getting Up",
+  "description": "Getting Up From Stomach",
+  "inplace": false
+ },
+ {
+  "clip": "ko",
+  "file": "ko__dying-falling-backward",
+  "id": "c9cdb40b-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Falling Back Death",
+  "description": "Dying Falling Backward",
+  "inplace": false
+ },
+ {
+  "clip": "ko",
+  "file": "ko__flying-back-death",
+  "id": "c9cdb4c8-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Flying Back Death",
+  "description": "Flying Back Death",
+  "inplace": false
+ },
+ {
+  "clip": "win",
+  "file": "win__aj-victory-idle",
+  "id": "c9cd9927-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Victory Idle",
+  "description": "Aj Victory Idle",
+  "inplace": false
+ },
+ {
+  "clip": "win",
+  "file": "win__celebrating-after-a-win",
+  "id": "c9c714c2-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Victory",
+  "description": "Celebrating After A Win",
+  "inplace": false
+ },
+ {
+  "clip": "taunt",
+  "file": "taunt__quick-formal-bow",
+  "id": "c9c9f4bc-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Quick Formal Bow",
+  "description": "Quick Formal Bow",
+  "inplace": false
+ },
+ {
+  "clip": "taunt",
+  "file": "taunt__taunting-pointing-at-wrist",
+  "id": "c9c70cc1-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Taunt",
+  "description": "Taunting Pointing At Wrist",
+  "inplace": false
+ },
+ {
+  "clip": "5J",
+  "file": "5J__inward-slashing-with-a-sword-standing-stable",
+  "id": "c9c72f80-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Stable Sword Inward Slash",
+  "description": "Inward Slashing With A Sword Standing Stable",
+  "inplace": false
+ },
+ {
+  "clip": "5J",
+  "file": "5J__sword-and-shield-cross-slash",
+  "id": "c9cc5167-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Sword Cross Slash",
+  "description": "Sword And Shield Cross Slash",
+  "inplace": false
+ },
+ {
+  "clip": "5J",
+  "file": "5J__great-sword-combo-slash",
+  "id": "c9cc7e5c-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword Combo Slash",
+  "description": "Great Sword Combo Slash",
+  "inplace": false
+ },
+ {
+  "clip": "5JJJ",
+  "file": "5JJJ__great-sword-power-slash",
+  "id": "c9cc7fdc-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword Slash",
+  "description": "Great Sword Power Slash",
+  "inplace": false
+ },
+ {
+  "clip": "6J",
+  "file": "6J__male-knife-stab-with-lead-hand-and-fore-grip",
+  "id": "c9c61c53-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Stabbing",
+  "description": "Male Knife Stab With Lead Hand And Fore Grip",
+  "inplace": false
+ },
+ {
+  "clip": "6J",
+  "file": "6J__forward-stab-attack-with-torch",
+  "id": "14ea273c-ab33-4551-a36b-8d9c7a5bf22c",
+  "name": "Standing Torch Melee Attack Stab",
+  "description": "Forward Stab Attack With Torch",
+  "inplace": false
+ },
+ {
+  "clip": "8J",
+  "file": "8J__upward-weapon-thrust",
+  "id": "c9c81621-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Upward Thrust",
+  "description": "Upward Weapon Thrust",
+  "inplace": false
+ },
+ {
+  "clip": "2J",
+  "file": "2J__great-sword-low-slash",
+  "id": "c9cc7f1e-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword Low Slash",
+  "description": "Great Sword Low Slash",
+  "inplace": false
+ },
+ {
+  "clip": "2J",
+  "file": "2J__great-sword-low-slide-attack-from-run",
+  "id": "c9cc8c95-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword Slide Attack",
+  "description": "Great Sword Low Slide Attack From Run",
+  "inplace": false
+ },
+ {
+  "clip": "4J",
+  "file": "4J__dodge-backward-with-bow",
+  "id": "c9ceb7c2-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Standing Dodge Backward",
+  "description": "Dodge Backward With Bow",
+  "inplace": false
+ },
+ {
+  "clip": "jJ",
+  "file": "jJ__sword-and-shield-jump-attack",
+  "id": "c9cc62ee-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Sword Jump Attack",
+  "description": "Sword And Shield Jump Attack",
+  "inplace": false
+ },
+ {
+  "clip": "jJ",
+  "file": "jJ__great-sword-jump-attack-from-run",
+  "id": "c9cc8bd6-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword Jump Attack",
+  "description": "Great Sword Jump Attack From Run",
+  "inplace": false
+ },
+ {
+  "clip": "jJ",
+  "file": "jJ__mutant-jump-attack-to-idle",
+  "id": "c9c95db7-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Mutant Jump Attack",
+  "description": "Mutant Jump Attack To Idle",
+  "inplace": false
+ },
+ {
+  "clip": "K",
+  "file": "K__great-sword-high-spin-attack-from-run",
+  "id": "c9cc8d52-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword High Spin Attack",
+  "description": "Great Sword High Spin Attack From Run",
+  "inplace": false
+ },
+ {
+  "clip": "K",
+  "file": "K__left-to-right-spin-attack-with-axe",
+  "id": "c9ced4df-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Standing Melee Attack 360 High",
+  "description": "Left To Right Spin Attack With Axe",
+  "inplace": false
+ },
+ {
+  "clip": "K",
+  "file": "K__heavy-weapon-swing",
+  "id": "c9c789d5-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Heavy Weapon Swing",
+  "description": "Heavy Weapon Swing",
+  "inplace": false
+ },
+ {
+  "clip": "L",
+  "file": "L__left-to-right-spin-attack-with-axe",
+  "id": "c9ced5ab-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Standing Melee Attack 360 Low",
+  "description": "Left To Right Spin Attack With Axe",
+  "inplace": false
+ },
+ {
+  "clip": "L",
+  "file": "L__great-sword-downward-slash",
+  "id": "c9cc7d9c-b96c-11e4-a802-0aaa78deedf9",
+  "name": "Great Sword Slash",
+  "description": "Great Sword Downward Slash",
+  "inplace": false
+ }
+]

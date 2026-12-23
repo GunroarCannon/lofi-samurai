@@ -1,0 +1,6 @@
+[package]
+name = "lofi_thawed"
+edition = "2024"
+
+[addresses]
+lofi_thawed = "0x0"

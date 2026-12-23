@@ -1,0 +1,434 @@
+{
+ "airborne~mid-air-falling-idle": {
+  "frames": 22,
+  "loop": true,
+  "slot": "airborne",
+  "source": "airborne__mid-air-falling-idle.fbx"
+ },
+ "airborne": {
+  "frames": 22,
+  "loop": true,
+  "slot": "airborne",
+  "source": "airborne__mid-air-falling-idle.fbx"
+ },
+ "airHit~getting-hit-and-flipping-backwards": {
+  "frames": 81,
+  "loop": false,
+  "slot": "airHit",
+  "source": "airHit__getting-hit-and-flipping-backwards.fbx"
+ },
+ "airHit": {
+  "frames": 81,
+  "loop": false,
+  "slot": "airHit",
+  "source": "airHit__getting-hit-and-flipping-backwards.fbx"
+ },
+ "airHit~slip-and-fall-backwards": {
+  "frames": 101,
+  "loop": false,
+  "slot": "airHit",
+  "source": "airHit__slip-and-fall-backwards.fbx"
+ },
+ "backdash~jumping-backwards-dodge": {
+  "frames": 81,
+  "loop": false,
+  "slot": "backdash",
+  "source": "backdash__jumping-backwards-dodge.fbx"
+ },
+ "backdash": {
+  "frames": 81,
+  "loop": false,
+  "slot": "backdash",
+  "source": "backdash__jumping-backwards-dodge.fbx"
+ },
+ "block~blocking-an-attack-with-axe": {
+  "frames": 56,
+  "loop": true,
+  "slot": "block",
+  "source": "block__blocking-an-attack-with-axe.fbx"
+ },
+ "block": {
+  "frames": 56,
+  "loop": true,
+  "slot": "block",
+  "source": "block__blocking-an-attack-with-axe.fbx"
+ },
+ "block~blocking-the-chest-area-with-both-arms": {
+  "frames": 87,
+  "loop": true,
+  "slot": "block",
+  "source": "block__blocking-the-chest-area-with-both-arms.fbx"
+ },
+ "crouch~crouch-idle": {
+  "frames": 42,
+  "loop": true,
+  "slot": "crouch",
+  "source": "crouch__crouch-idle.fbx"
+ },
+ "crouch": {
+  "frames": 42,
+  "loop": true,
+  "slot": "crouch",
+  "source": "crouch__crouch-idle.fbx"
+ },
+ "crouch~low-crouching-idle": {
+  "frames": 76,
+  "loop": true,
+  "slot": "crouch",
+  "source": "crouch__low-crouching-idle.fbx"
+ },
+ "crouchBlock~great-sword-crouching-block-idle": {
+  "frames": 43,
+  "loop": true,
+  "slot": "crouchBlock",
+  "source": "crouchBlock__great-sword-crouching-block-idle.fbx"
+ },
+ "crouchBlock": {
+  "frames": 43,
+  "loop": true,
+  "slot": "crouchBlock",
+  "source": "crouchBlock__great-sword-crouching-block-idle.fbx"
+ },
+ "crouchBlock~sword-and-shield-crouch-block-idle": {
+  "frames": 16,
+  "loop": true,
+  "slot": "crouchBlock",
+  "source": "crouchBlock__sword-and-shield-crouch-block-idle.fbx"
+ },
+ "dash~running-fast": {
+  "frames": 17,
+  "loop": true,
+  "slot": "dash",
+  "source": "dash__running-fast.fbx"
+ },
+ "dash": {
+  "frames": 17,
+  "loop": true,
+  "slot": "dash",
+  "source": "dash__running-fast.fbx"
+ },
+ "down~getting-feet-swept-out-from-underneath-and-falling": {
+  "frames": 76,
+  "loop": false,
+  "slot": "down",
+  "source": "down__getting-feet-swept-out-from-underneath-and-falling.fbx"
+ },
+ "down": {
+  "frames": 76,
+  "loop": false,
+  "slot": "down",
+  "source": "down__getting-feet-swept-out-from-underneath-and-falling.fbx"
+ },
+ "down~knocked-out-falling-to-back": {
+  "frames": 149,
+  "loop": false,
+  "slot": "down",
+  "source": "down__knocked-out-falling-to-back.fbx"
+ },
+ "getup~getting-up-from-back": {
+  "frames": 251,
+  "loop": false,
+  "slot": "getup",
+  "source": "getup__getting-up-from-back.fbx"
+ },
+ "getup": {
+  "frames": 251,
+  "loop": false,
+  "slot": "getup",
+  "source": "getup__getting-up-from-back.fbx"
+ },
+ "getup~getting-up-from-stomach": {
+  "frames": 259,
+  "loop": false,
+  "slot": "getup",
+  "source": "getup__getting-up-from-stomach.fbx"
+ },
+ "hit~hit-reaction": {
+  "frames": 14,
+  "loop": false,
+  "slot": "hit",
+  "source": "hit__hit-reaction.fbx"
+ },
+ "hit": {
+  "frames": 14,
+  "loop": false,
+  "slot": "hit",
+  "source": "hit__hit-reaction.fbx"
+ },
+ "hit~receiving-a-hit-in-the-stomach": {
+  "frames": 37,
+  "loop": false,
+  "slot": "hit",
+  "source": "hit__receiving-a-hit-in-the-stomach.fbx"
+ },
+ "hitHeavy~receiving-a-big-hit-from-a-straight-punch": {
+  "frames": 40,
+  "loop": false,
+  "slot": "hitHeavy",
+  "source": "hitHeavy__receiving-a-big-hit-from-a-straight-punch.fbx"
+ },
+ "hitHeavy": {
+  "frames": 40,
+  "loop": false,
+  "slot": "hitHeavy",
+  "source": "hitHeavy__receiving-a-big-hit-from-a-straight-punch.fbx"
+ },
+ "hitHeavy~receiving-a-big-hit-in-the-stomach": {
+  "frames": 43,
+  "loop": false,
+  "slot": "hitHeavy",
+  "source": "hitHeavy__receiving-a-big-hit-in-the-stomach.fbx"
+ },
+ "idle~bouncing-fight-idle-with-guard-up": {
+  "frames": 90,
+  "loop": true,
+  "slot": "idle",
+  "source": "idle__bouncing-fight-idle-with-guard-up.fbx"
+ },
+ "idle": {
+  "frames": 90,
+  "loop": true,
+  "slot": "idle",
+  "source": "idle__bouncing-fight-idle-with-guard-up.fbx"
+ },
+ "idle~breathing-idle": {
+  "frames": 299,
+  "loop": true,
+  "slot": "idle",
+  "source": "idle__breathing-idle.fbx"
+ },
+ "idle~male-fight-idle-boxing-stance": {
+  "frames": 100,
+  "loop": true,
+  "slot": "idle",
+  "source": "idle__male-fight-idle-boxing-stance.fbx"
+ },
+ "jJ~great-sword-jump-attack-from-run": {
+  "frames": 66,
+  "loop": false,
+  "slot": "jJ",
+  "source": "jJ__great-sword-jump-attack-from-run.fbx"
+ },
+ "jJ": {
+  "frames": 66,
+  "loop": false,
+  "slot": "jJ",
+  "source": "jJ__great-sword-jump-attack-from-run.fbx"
+ },
+ "jJ~mutant-jump-attack-to-idle": {
+  "frames": 112,
+  "loop": false,
+  "slot": "jJ",
+  "source": "jJ__mutant-jump-attack-to-idle.fbx"
+ },
+ "jJ~sword-and-shield-jump-attack": {
+  "frames": 71,
+  "loop": false,
+  "slot": "jJ",
+  "source": "jJ__sword-and-shield-jump-attack.fbx"
+ },
+ "jump~jump-in-place": {
+  "frames": 79,
+  "loop": false,
+  "slot": "jump",
+  "source": "jump__jump-in-place.fbx"
+ },
+ "jump": {
+  "frames": 79,
+  "loop": false,
+  "slot": "jump",
+  "source": "jump__jump-in-place.fbx"
+ },
+ "jump~jumping-up-from-action-idle": {
+  "frames": 26,
+  "loop": false,
+  "slot": "jump",
+  "source": "jump__jumping-up-from-action-idle.fbx"
+ },
+ "ko~dying-falling-backward": {
+  "frames": 79,
+  "loop": false,
+  "slot": "ko",
+  "source": "ko__dying-falling-backward.fbx"
+ },
+ "ko": {
+  "frames": 79,
+  "loop": false,
+  "slot": "ko",
+  "source": "ko__dying-falling-backward.fbx"
+ },
+ "ko~flying-back-death": {
+  "frames": 92,
+  "loop": false,
+  "slot": "ko",
+  "source": "ko__flying-back-death.fbx"
+ },
+ "land~landing-from-falling-idle": {
+  "frames": 33,
+  "loop": false,
+  "slot": "land",
+  "source": "land__landing-from-falling-idle.fbx"
+ },
+ "land": {
+  "frames": 33,
+  "loop": false,
+  "slot": "land",
+  "source": "land__landing-from-falling-idle.fbx"
+ },
+ "taunt~quick-formal-bow": {
+  "frames": 83,
+  "loop": false,
+  "slot": "taunt",
+  "source": "taunt__quick-formal-bow.fbx"
+ },
+ "taunt": {
+  "frames": 83,
+  "loop": false,
+  "slot": "taunt",
+  "source": "taunt__quick-formal-bow.fbx"
+ },
+ "taunt~taunting-pointing-at-wrist": {
+  "frames": 86,
+  "loop": false,
+  "slot": "taunt",
+  "source": "taunt__taunting-pointing-at-wrist.fbx"
+ },
+ "walkB~one-foot-at-a-time-in-combat-pose": {
+  "frames": 27,
+  "loop": true,
+  "slot": "walkB",
+  "source": "walkB__one-foot-at-a-time-in-combat-pose.fbx"
+ },
+ "walkB": {
+  "frames": 27,
+  "loop": true,
+  "slot": "walkB",
+  "source": "walkB__one-foot-at-a-time-in-combat-pose.fbx"
+ },
+ "walkF~male-brutal-walk": {
+  "frames": 43,
+  "loop": true,
+  "slot": "walkF",
+  "source": "walkF__male-brutal-walk.fbx"
+ },
+ "walkF": {
+  "frames": 43,
+  "loop": true,
+  "slot": "walkF",
+  "source": "walkF__male-brutal-walk.fbx"
+ },
+ "walkF~walking-forward": {
+  "frames": 42,
+  "loop": true,
+  "slot": "walkF",
+  "source": "walkF__walking-forward.fbx"
+ },
+ "win~aj-victory-idle": {
+  "frames": 51,
+  "loop": false,
+  "slot": "win",
+  "source": "win__aj-victory-idle.fbx"
+ },
+ "win": {
+  "frames": 51,
+  "loop": false,
+  "slot": "win",
+  "source": "win__aj-victory-idle.fbx"
+ },
+ "win~celebrating-after-a-win": {
+  "frames": 257,
+  "loop": false,
+  "slot": "win",
+  "source": "win__celebrating-after-a-win.fbx"
+ },
+ "fist~back-flip-to-uppercut": {
+  "frames": 176,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__back-flip-to-uppercut.fbx"
+ },
+ "fist": {
+  "frames": 176,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__back-flip-to-uppercut.fbx"
+ },
+ "fist~cross": {
+  "frames": 31,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__cross.fbx"
+ },
+ "fist~elbow-uppercut-combo": {
+  "frames": 74,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__elbow-uppercut-combo.fbx"
+ },
+ "fist~flying-knee-punch-combo": {
+  "frames": 81,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__flying-knee-punch-combo.fbx"
+ },
+ "fist~headbutt": {
+  "frames": 64,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__headbutt.fbx"
+ },
+ "fist~hook-punch": {
+  "frames": 66,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__hook-punch.fbx"
+ },
+ "fist~hurricane-kick": {
+  "frames": 56,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__hurricane-kick.fbx"
+ },
+ "fist~inward-block": {
+  "frames": 45,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__inward-block.fbx"
+ },
+ "fist~knee-jabs-to-uppercut": {
+  "frames": 171,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__knee-jabs-to-uppercut.fbx"
+ },
+ "fist~lead-jab": {
+  "frames": 41,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__lead-jab.fbx"
+ },
+ "fist~mma-kick": {
+  "frames": 46,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__mma-kick.fbx"
+ },
+ "fist~punch-to-elbow-combo": {
+  "frames": 151,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__punch-to-elbow-combo.fbx"
+ },
+ "fist~punching": {
+  "frames": 32,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__punching.fbx"
+ },
+ "fist~uppercut": {
+  "frames": 41,
+  "loop": false,
+  "slot": "fist",
+  "source": "fist__uppercut.fbx"
+ }
+}

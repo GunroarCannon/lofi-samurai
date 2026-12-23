@@ -1,0 +1,24 @@
+{
+  "name": "lofi-thawed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5193",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5193",
+    "test": "vitest run",
+    "assets": "node tools/pipeline/assets.mjs"
+  },
+  "dependencies": {
+    "gsap": "^3.13.0",
+    "peerjs": "1.5.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
