@@ -1,6 +1,7 @@
 // What happens before anybody speaks: he walks there. Each chapter opens on a place, takes its time, and only then gets
 // to the talking. Data first (who moves where, and from which side it is filmed), then the small machine that plays it.
 import type { Lab } from './main';
+import { FOLEY } from './foley';
 import { LEGEND } from '../story';
 import { Picture } from './picture';
 import type { Shot } from './camera';
@@ -22,7 +23,7 @@ interface Doing {
   /** Stands this much nearer to the viewer (metres). */ near?: number;
   /** Sneaks off to the left at this pace: two steps, stop, listen, two steps. */ tiptoe?: number;
 }
-export interface Act { secs: number; shot: Shot; do: Doing[]; /** The words under a picture; without any, the last ones stay. */ say?: string; /** What is heard or seen at the start of it. */ cue?: (s: Scene) => void; /** Every frame of it. */ tick?: (s: Scene, t: number) => void }
+export interface Act { secs: number; shot: Shot; do: Doing[]; /** The words under a picture; without any, the last ones stay. */ say?: string; /** What is heard or seen at the start of it. */ cue?: (s: Scene) => void; /** What it sounds like (see foley.ts). */ heard?: ((s: Scene) => void) | null; /** Every frame of it. */ tick?: (s: Scene, t: number) => void }
 
 /** Seconds a fall takes. */
 const FALL = 0.62;
@@ -122,12 +123,18 @@ export const LEAVING: Act[] = [
   { secs: 3.4, shot: { eye: [0.2, 0.7, 5.2], eye2: [0.8, 1.7, 7.4], look: [1.2, 1.1, 0], look2: [3.0, 1.5, 0], fov: 38, secs: 3.4, ease: 'both' }, do: [{ who: 0, from: HERE + 1.7 * PACE, to: HERE + 5.1 * PACE }, stay(1, THERE)] },
 ];
 
+for (const [name, acts] of Object.entries({ ...OPENING, market: MARKET, sinking: SINKING, prologue: PROLOGUE, ending: ENDING, leaving: LEAVING })) FOLEY[name]?.forEach((heard, i) => { if (acts[i]) acts[i]!.heard = heard; });
+
 export class Scene {
   /** Louder shoes. */
   loud = 1;
   private at = -1; private t = 0; private cues: { left: number; run: () => void }[] = [];
-  over = false;
+  over = false; private beds = new Set<string>();
   constructor(readonly l: Lab, private acts: Act[], private then: () => void) { this.next(); }
+  /** Something that goes on as long as this picture does: a fire, the wind. */
+  bed(file: string, vol: number, rate = 1, cut = 18000) { this.beds.add(file); this.l.sound.loop(`scene:${file}`, file, vol, rate, cut); }
+  /** Nothing of it goes on after it. */
+  quiet(but = new Set<string>()) { for (const f of this.beds) if (!but.has(f)) { this.l.sound.loop(`scene:${f}`, f, 0); this.beds.delete(f); } }
   later(left: number, run: () => void) { this.cues.push({ left, run }); }
 
   private next() {
@@ -136,9 +143,10 @@ export class Scene {
     const all = this.acts === PROLOGUE || this.acts === ENDING;
     this.l.director.play([{ ...a.shot, all }, { ...a.shot, all, eye: a.shot.eye2 ?? a.shot.eye, look: a.shot.look2 ?? a.shot.look, fov: a.shot.fov2 ?? a.shot.fov, roll: a.shot.roll2 ?? a.shot.roll, secs: 99 }], 0, 1);
     this.l.picture.dismiss(); if (a.say) this.l.hud.tale(a.say);
-    a.cue?.(this); a.tick?.(this, 0); this.place(0);
+    // what goes on into the next picture is not begun again
+    const old = this.beds; this.beds = new Set(); a.cue?.(this); a.heard?.(this); for (const f of old) if (!this.beds.has(f)) this.l.sound.loop(`scene:${f}`, f, 0); a.tick?.(this, 0); this.place(0);
   }
-  private end() { if (this.over) return; this.over = true; if (this.l.capsule.on && !this.l.capsule.open) this.l.capsule.clear(); for (const i of [0, 1]) this.l.viewOf(i).depth = 0; const f = this.l.game.f; f.forEach((p, i) => { p.y = 0; p.vx = 0; p.state = 'idle'; p.facing = i ? -1 : 1; }); this.then(); }
+  private end() { if (this.over) return; this.over = true; this.quiet(); if (this.l.capsule.on && !this.l.capsule.open) this.l.capsule.clear(); for (const i of [0, 1]) this.l.viewOf(i).depth = 0; const f = this.l.game.f; f.forEach((p, i) => { p.y = 0; p.vx = 0; p.state = 'idle'; p.facing = i ? -1 : 1; }); this.then(); }
   /** Straight to the talking; where a story is being told, only to its next line. */
   skip() { while (this.acts[this.at]!.say && this.at + 1 < this.acts.length && !this.acts[this.at + 1]!.say) this.at++; if (this.acts[this.at]!.say || this.acts === PROLOGUE) { if (this.t > 0.25 || this.at) this.next(); } else this.end(); }
 
@@ -199,7 +207,9 @@ export class Scene {
   /** A foot comes down on whatever is there. */
   foot(i: number) {
     const { l } = this, p = l.game.f[i as 0 | 1]!, x = p.x / 1000, char = String(p.char), pan = Math.max(-0.6, Math.min(0.6, x / 6)), wet = l.stage.place === 'river', at = new l.THREE.Vector3(x + 0.12, 0.06, 0.1 + l.viewOf(i).depth);
-    if (wet) { l.sound.swish(0.45, pan); l.fx.emit(at, 12, new l.THREE.Color('#dff6ff'), 2.2, 0.09, 0.45, 9, 1.2, 0.2, 0.5); l.fx.ink('ring', at, 0.7, 0.16, 0, 0.5, '#dff6ff'); }
-    else { for (let i = 0; i < this.loud; i++) l.sound.step(this.loud > 1, pan); l.fx.dust(at, ROSTER[char]!.half > 300 ? 7 : 3); }
+    // on tiptoe it is only the floor that talks
+    const soft = this.acts === ENDING, size = ROSTER[char]!.half / 260;
+    if (wet) { l.sound.step(false, pan, 0.55, size, char === 'lofi'); l.sound.play('splash', { vol: 0.16, rate: 1.4, pan }); l.fx.emit(at, 12, new l.THREE.Color('#dff6ff'), 2.2, 0.09, 0.45, 9, 1.2, 0.2, 0.5); l.fx.ink('ring', at, 0.7, 0.16, 0, 0.5, '#dff6ff'); }
+    else { for (let i = 0; i < this.loud; i++) l.sound.step(this.loud > 1, pan, soft ? 0.18 : 0.75, size, char === 'lofi' && !soft); l.fx.dust(at, ROSTER[char]!.half > 300 ? 7 : 3); }
   }
 }

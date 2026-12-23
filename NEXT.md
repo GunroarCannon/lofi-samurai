@@ -26,6 +26,13 @@ Last full test run: 181 of 181 passed, production build fine.
 
 ## Done
 
+### 2026-12-23, night
+- Every place has a sound of its own: beds, small sounds now and then, what the ground says to a foot, echo (`src/view/air.ts`, played by `Sound`). Every scene has its sounds (`src/view/foley.ts`, one entry per picture, same order as `scenes.ts`).
+- Each character has several takes of each cry plus wordless talk (`hm`) with every line. Every play is thrown anew in code: pitch, length, contour, brightness, now and then doubled. Lofi is 18% deeper with a rasp and a second voice below (`TONE` in `src/view/audio.ts`).
+- Lightning is forked strokes with a core, a colour and a dark line (`src/view/arcs.ts`), for full aura, storms and the FULL AURA label (`src/view/crackle.ts`). Characters keep their own colours in full aura.
+- Blub's wave is a closed body of water with light through it (`src/view/wave.ts`), about 1 ms a frame here; phones draw fewer ripples.
+- Nobody has judged any of the sound by ear yet.
+
 ### 2026-12-23, evening
 - Full aura: 4th difficulty in the story, a switch on the fighter page for versus, arcade, two players and online (`Game.glow`). 30% faster on foot, 25% harder hits, quicker recovery, style and meter stay full (`src/sim/glow.test.ts`). The word crackles (`src/view/crackle.ts`).
 - Story can be started over (STORY, then START OVER). `page` is where the reader is, `told` the furthest they got.

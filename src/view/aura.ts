@@ -18,15 +18,14 @@ export class Aura {
           float y = vUv.y, x = (vUv.x - 0.5) * uWide.x + (uLean * y * y + uTip * (y - 0.42)) * 0.95;
           // the air shakes more the higher it is
           x += (an(vec2(y * 4.0 - uT * 2.6, uT * 0.4)) - 0.5) * 0.42 * y;
-          // round the feet, widest at the belt, and above the shoulders only what the tongues reach
-          float wide = (uWide.y + 0.3) * smoothstep(-0.02, 0.2, y) * pow(max(0.0, 1.0 - y), 0.4);
-          float big = an(vec2(x * 3.4 + 7.0, y * 2.2 - uT * 1.7)), small = an(vec2(x * 8.5, y * 5.0 - uT * 3.6)), n = big * 0.6 + small * 0.4;
-          float reach = 0.52 + 0.62 * an(vec2(x * 5.2 - 3.0, uT * 1.5)) * (1.0 - 0.5 * abs(x) / (uWide.y + 0.3));
-          float d = min(wide - abs(x) - (0.62 - n) * (0.16 + 0.8 * y), (reach + 0.3 * (n - 0.4) - y) * 0.8);
+          // long tongues that climb fast and tear off at the top: the higher, the fewer of them are left
+          float side = abs(x) / (uWide.y + 0.36 - 0.12 * y), warp = an(vec2(x * 2.6 - 4.0, y * 1.5 - uT * 1.5)) - 0.5;
+          float tall = an(vec2((x + warp * 0.3) * 6.5, y * 1.5 - uT * 2.5)), fine = an(vec2((x + warp * 0.2) * 15.0 + 3.0, y * 3.4 - uT * 4.6)), n = tall * 0.68 + fine * 0.32;
+          float d = 1.02 - side * side * 0.95 - y * 1.12 + (n - 0.5) * (0.7 + 1.5 * y); d = d * smoothstep(-0.03, 0.12, y) - 1.15 * smoothstep(0.66, 1.0, y);
           if (d < 0.0) discard;
-          // three flat tones: a hot line, the flame, and the thin air inside it
-          float edge = step(d, 0.024), deep = step(0.1 + 0.07 * small, d);
-          vec3 c = mix(uTone, uEdge, edge); float a = mix(mix(0.62, 0.2, deep), 0.95, edge);
+          // four flat tones, thin at the outside and hot against the body
+          float k = step(0.13, d) + step(0.34, d) + step(0.62, d);
+          vec3 c = mix(uTone * 0.82, uEdge, k * 0.3); float a = (0.2 + 0.2 * k) * (0.55 + 0.45 * smoothstep(0.0, 0.05, d));
           gl_FragColor = vec4(c, a * uOn);
           #include <colorspace_fragment>
         }` }));

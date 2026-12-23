@@ -6,9 +6,12 @@ Music
 Sound effects
 - hit, heavy: "Hits and Punches", Independent.nu Ljudbank
 - cut, block, heavyswing, tick, pick: "Fleshy Fight Sounds" and "Metal Interactions", supplied by the game's owner (Once Upon a Brawl)
-- steel, ring, slam, boom, ice, chime, quake, part of block: rubberduck, OpenGameArt (CC0)
-- part of swing, step, page: "Cozy SFX Sampler" by Spaceyyy, aquumgifts.itch.io (CC-BY 4.0)
+- steel, ring, slam, boom, ice, chime, quake, thud, rubble, shards, bubble, splash, water, blade, loop-water, loop-bubbles, part of plank, block and stone: rubberduck, OpenGameArt (CC0)
+- part of swing, step, page, swish, part of stone and plank, gravel, grass, wood, puddle, owl, gull, sizzle, shopbell, coins, loop-forest: "Cozy SFX Sampler" by Spaceyyy, aquumgifts.itch.io (CC-BY 4.0)
 - dash, thunder, part of swing: from the owner's Fun RPG project, which does not record where they came from. Confirm before release.
+- loop-night: "Crickets at night (2)" by cyberthilop, freesound 561325 (CC0)
+- loop-crowd: "market ext busy" by kyles, freesound 407154 (CC0)
+- loop-wind, loop-fire, loop-aura, zap, cheer: made in code by tools/pipeline/loops.py
 
 Voices
 - voice-*.mp3: grunts and cries without words, generated with ElevenLabs (sound effects v3), cut by tools/pipeline/voices.mjs

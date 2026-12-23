@@ -2,6 +2,7 @@
 // ground, giant spirit blades, lightning, frozen after-images, and words that stand behind the fighters.
 // All pooled: nothing is built during a fight.
 import * as THREE from 'three';
+import { Arcs } from './arcs';
 import { KEPT } from './brush';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -228,51 +229,6 @@ export class Ghosts {
   }
 }
 
-// ---------------------------------------------------------------- lightning
-const BOLT = 16;
-class Bolt {
-  readonly mesh: THREE.Mesh;
-  private pos = new Float32Array(BOLT * 6); private uv = new Float32Array(BOLT * 4);
-  private mat: THREE.ShaderMaterial;
-  private age = 1; private life = 1; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private w = 0.1; private redraw = 0;
-  constructor() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2));
-    const idx: number[] = [];
-    for (let i = 0; i < BOLT - 1; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    g.setIndex(idx);
-    this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uColor: { value: new THREE.Color('#6fd0ff') }, uA: { value: 1 }, uDark: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec2 vUv; uniform vec3 uColor; uniform float uA, uDark; void main() { float d = 1.0 - abs(vUv.y * 2.0 - 1.0); float core = smoothstep(0.72, 0.86, d), glow = pow(d, 3.0) * 0.55; vec3 c = mix(mix(uColor, vec3(1.0), core), vec3(0.004, 0.01, 0.03), uDark); gl_FragColor = vec4(c, max(core, glow * (1.0 - uDark)) * uA);\n#include <colorspace_fragment>\n}',
-    });
-    this.mesh = new THREE.Mesh(g, this.mat);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.visible = false;
-  }
-  get busy() { return this.age < this.life; }
-  strike(a: THREE.Vector3, b: THREE.Vector3, w: number, life: number, color: string, dark = false) { this.mat.uniforms.uDark!.value = dark ? 1 : 0; this.a.copy(a); this.b.copy(b); this.w = w; this.life = life; this.age = 0; this.redraw = 0; (this.mat.uniforms.uColor!.value as THREE.Color).set(color); this.mesh.visible = true; }
-  update(dt: number) {
-    if (this.age >= this.life) return;
-    this.age += dt; this.redraw -= dt;
-    const t = this.age / this.life;
-    this.mesh.visible = t < 1;
-    this.mat.uniforms.uA!.value = t < 0.35 ? 1 : 1 - (t - 0.35) / 0.65;
-    if (this.redraw > 0) return;
-    this.redraw = 0.05;
-    const dx = this.b.x - this.a.x, dy = this.b.y - this.a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-    let drift = 0;
-    for (let i = 0; i < BOLT; i++) {
-      const u = i / (BOLT - 1);
-      drift = drift * 0.55 + (Math.random() - 0.5) * len * (Math.random() < 0.3 ? 0.17 : 0.06);
-      const off = drift * Math.sin(u * Math.PI) ** 0.5, w = this.w * 1.5 * (0.45 + 0.7 * Math.random()) * (1 - u * 0.75) * (1 - t * 0.5);
-      const x = this.a.x + dx * u + nx * off, y = this.a.y + dy * u + ny * off, z = this.a.z + (this.b.z - this.a.z) * u;
-      this.pos.set([x + nx * w, y + ny * w, z, x - nx * w, y - ny * w, z], i * 6); this.uv.set([u, 0, u, 1], i * 4);
-    }
-    this.mesh.geometry.attributes.position!.needsUpdate = true; this.mesh.geometry.attributes.uv!.needsUpdate = true;
-  }
-}
-
-
 /** What a super does to the world: the shrine sinks into darkness and something moves in it. */
 class Void {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -423,7 +379,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class Effects {
   readonly group = new THREE.Group();
   private inks: Ink[] = [];
-  private bolts = Array.from({ length: 34 }, () => new Bolt());
+  readonly arcs = new Arcs();
   private void = new Void(); private cols = Array.from({ length: 26 }, () => new Column()); private beams = [new Beam(), new Beam(), new Beam()];
   /** A real light that blows and supers throw on the fighters. */
   readonly light = new THREE.PointLight('#8fd4ff', 0, 9, 1.4); private lightRate = 6;
@@ -446,7 +402,7 @@ export class Effects {
       this.group.add(mesh);
       this.inks.push({ mesh, age: 1, life: 1, delay: 0, vx: 0, angle: 0, sx: 1, sy: 1, flat: false });
     }
-    for (const b of this.bolts) this.group.add(b.mesh);
+    this.group.add(this.arcs.mesh);
     for (const c of this.cols) this.group.add(c.mesh);
     this.group.add(this.void.mesh, ...this.beams.map((b) => b.mesh), this.light);
     // the horizontal streak a lens gives when two blades meet
@@ -538,7 +494,7 @@ export class Effects {
   /** Everything drawn once off screen while loading, so no shader is built in the middle of a fight. */
   warm(on: boolean) {
     for (const i of this.inks) i.mesh.visible = on;
-    for (const b of [...this.bolts, ...this.beams, ...this.cols, this.void]) b.mesh.visible = on;
+    for (const b of [this.arcs, ...this.beams, ...this.cols, this.void]) b.mesh.visible = on;
     for (const l of this.spirits.values()) for (const s of l) s.o.visible = on;
     this.crack.visible = this.flare.visible = on;
   }
@@ -634,22 +590,21 @@ export class Effects {
     if (f.tint && s.mat) (s.mat.uniforms.uColor!.value as THREE.Color).set(f.tint);
     s.f = f; s.age = -(f.delay ?? 0); s.landed = false; s.onLand = onLand; s.o.visible = false;
   }
-  bolt(a: THREE.Vector3, b: THREE.Vector3, w = 0.16, life = 0.32, color = '#6fd0ff', dark = false) { (this.bolts.find((q) => !q.busy) ?? this.bolts[0]!).strike(a, b, w, life, color, dark); }
+  bolt(a: THREE.Vector3, b: THREE.Vector3, w = 0.16, life = 0.32, color = '#6fd0ff', dark = false) { this.arcs.strike(a, b, w, life, color, { dark }); }
   /** Light thrown on everything near: it jumps up and dies away. */
   glow(at: THREE.Vector3, color: string, power: number, rate = 6) { this.light.position.set(at.x, at.y + 0.2, at.z + 1.1); this.light.color.set(color); this.light.intensity = Math.max(this.light.intensity, power); this.lightRate = rate; }
   /** The shrine goes dark behind the fighters. */
   darken(seconds: number, tint: string) { this.void.fall(seconds, tint); }
   lift() { this.void.lift(); }
   beam(x: number, w: number, life: number, tint: string, z = -0.25) { (this.beams.find((b) => b.age >= b.life) ?? this.beams[0]!).fire(x, z, w, life, tint); this.glow(this.v.set(x, 1.2, 0), tint, 60, 1 / life); }
-  /** Lightning in every direction from one place: thin branches off thin branches, some of it black. */
+  /** Lightning in every direction from one place: a few long arms with forks, one of them black. */
   storm(at: THREE.Vector3, arms: number, reach: number, color: string, life = 0.4) {
-    for (let k = 0; k < arms; k++) {
-      const a = (k / arms) * Math.PI * 2 + (Math.random() - 0.5) * 0.9, r = reach * (0.45 + Math.random() * 0.8), end = new THREE.Vector3(at.x + Math.cos(a) * r * 1.5, Math.max(0.05, at.y + Math.sin(a) * r), at.z + (Math.random() - 0.6) * 1.2), dark = k % 4 === 3;
-      this.bolt(at, end, dark ? 0.03 : 0.028 + Math.random() * 0.045, life * (0.6 + Math.random() * 0.8), color, dark);
-      const mid = at.clone().lerp(end, 0.35 + Math.random() * 0.35);
-      for (let b = 0; b < 2; b++) { const c = a + (b ? 1 : -1) * (0.35 + Math.random() * 0.8), q = r * (0.25 + Math.random() * 0.4); this.bolt(mid, new THREE.Vector3(mid.x + Math.cos(c) * q * 1.4, Math.max(0.05, mid.y + Math.sin(c) * q), mid.z), dark ? 0.016 : 0.014 + Math.random() * 0.02, life * (0.5 + Math.random() * 0.7), color, dark); }
+    const n = Math.max(3, Math.ceil(arms * 0.8)), turn = Math.random() * 6.3;
+    for (let k = 0; k < n; k++) {
+      const a = turn + (k / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.7, r = reach * (0.7 + Math.random() * 0.8), end = new THREE.Vector3(at.x + Math.cos(a) * r * 1.4, Math.max(0.03, at.y + Math.sin(a) * r), at.z + (Math.random() - 0.5) * 0.5);
+      this.arcs.strike(at, end, 0.045 + reach * 0.022 * (0.7 + Math.random() * 0.7), life * (0.55 + Math.random() * 0.5), color, { forks: 0.8, dark: k % 5 === 4 });
     }
-    this.emit(at, 30, new THREE.Color(color), 12, 0.16, 0.8, 1, 2);
+    this.emit(at, 24, new THREE.Color(color), 12, 0.13, 0.7, 1, 2);
   }
   /** Recolour the ice for whoever calls it. */
   iceTint(shadow: boolean) { if (this.ice) (this.ice.material as THREE.ShaderMaterial).uniforms.uRed!.value = shadow ? 1 : 0; }
@@ -671,7 +626,7 @@ export class Effects {
       if (!s.flat) s.mesh.quaternion.copy(camera.quaternion); else s.mesh.quaternion.identity();
       s.mesh.rotateZ(s.angle);
     }
-    for (const b of this.bolts) b.update(dt);
+    this.arcs.update(dt);
     for (const b of this.beams) b.update(dt);
     for (const c of this.cols) c.update(dt, camera);
     this.void.update(dt, camera.position.x);

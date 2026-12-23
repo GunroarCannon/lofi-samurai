@@ -34,8 +34,8 @@ const OWN_FACE = (own: Own) => /* glsl */ `
   float climb = smoothstep(0.0, 0.05, uBlaze * 1.3 - ${high('vBind.y', own)} - 0.05 * sin(vBind.x * 19.0 + uFireT * 11.0) - 0.12);
   if (climb > 0.0) {
     vec3 tone = ${vec(own.tone)}; float side = dot(normalize(vNormal), normalize(vec3(0.35, 0.65, 0.55))) + 0.07 * sin(vBind.y * 30.0 + vBind.x * 13.0 - uFireT * 7.0), light = smoothstep(0.1, 0.14, side), deepest = smoothstep(-0.42, -0.38, side);
-    vec3 fire = mix(mix(fireSrc * 0.4 + tone * 0.03, fireSrc * 0.68 + tone * 0.07, deepest), fireSrc * 1.1 + tone * 0.1, light);
-    fire = mix(fire, tone * 1.5 + 0.1, smoothstep(0.3, 0.46, rimTerm));
+    vec3 fire = mix(mix(fireSrc * 0.42 + tone * 0.006, fireSrc * 0.72 + tone * 0.014, deepest), fireSrc * (1.06 + tone * 0.22) + tone * 0.02, light);
+    fire = mix(fire, tone * 1.6 + 0.14, smoothstep(0.26, 0.42, rimTerm));
     outgoingLight = mix(outgoingLight, fire, climb);
   }`;
 export const FIRE_FACE = (kind: Fuel, own?: Own) => (own ? OWN_FACE(own) : /* glsl */ `
@@ -87,7 +87,7 @@ export function flameShell(radius: number, fire: FireUniforms, kind: Fuel, own?:
           float lick = pow(smoothstep(0.46, 0.84, n), 1.5);`}
           float on = smoothstep(0.0, 0.2, uBlaze * 1.3 - ${high('position.y', own)} - 0.1);
           // some skeletons count in centimetres: the lick is measured in the world
-          transformed += (0.98 / length(modelMatrix[0].xyz)) * ((out3 * (${kind !== 'ice' ? '0.012 + 0.07 * lick' : '0.016 + 0.13 * lick'}) + up * ${kind !== 'ice' ? '0.34' : '0.26'} * lick * lick) * ${radius.toFixed(4)} * on + out3 * ${(radius * (kind !== 'ice' ? 0.011 : 0.014) * edge).toFixed(5)} * on); }`)
+          transformed += (0.98 / length(modelMatrix[0].xyz)) * ((out3 * (${own ? '0.012 + 0.03 * lick' : kind !== 'ice' ? '0.012 + 0.07 * lick' : '0.014 + 0.07 * lick'}) + up * ${own ? '0.2' : kind !== 'ice' ? '0.34' : '0.2'} * lick * lick) * ${radius.toFixed(4)} * on + out3 * ${(radius * (kind !== 'ice' ? 0.011 : 0.014) * edge).toFixed(5)} * on); }`)
         // it burns behind him: a lick that rises in front of his chest must not cover his face
         .replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 back = projectionMatrix * (mvPosition - vec4(0.0, 0.0, ${(0.7 + edge * 0.1).toFixed(2)}, 0.0)); gl_Position.z = back.z / back.w * gl_Position.w; }`);

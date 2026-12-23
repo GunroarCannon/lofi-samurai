@@ -804,6 +804,8 @@ export class FighterView {
 
   hitFlash(strength = 0.85) { this.flash = strength; }
 
+  /** Where lightning can jump from and to: the ends of him, and the places in between. */
+  joint(name: 'Head' | 'LeftHand' | 'RightHand' | 'LeftArm' | 'RightArm' | 'LeftForeArm' | 'RightForeArm' | 'LeftLeg' | 'RightLeg' | 'LeftFoot' | 'RightFoot' | 'Spine2' | 'Hips', out = new THREE.Vector3()) { const b = this.bones.get(name); return b ? b.getWorldPosition(out) : null; }
   /** The middle of the head, wherever the head is. */
   skull(out = new THREE.Vector3()) { const a = this.bones.get('Head'), b = this.bones.get('HeadTop_End'); if (!a || !b) return this.face(out); a.getWorldPosition(out); return out.lerp(b.getWorldPosition(new THREE.Vector3()), 0.42); }
   /** World point of the head, for close shots and portraits. */

@@ -14,7 +14,7 @@ import { Link, asCode, newCode } from '../net/link';
 import { Lockstep, print as fingerprint } from '../net/lockstep';
 import { Memory, learn, loadLocal, loadWalrus, saveLocal, saveWalrus } from '../net/memory';
 import { Line, STORY } from '../story';
-import { Sound } from './audio';
+import { Sound, type Cry } from './audio';
 import { Backdrop } from './backdrop';
 import { P, canvas as sheet } from './brush';
 import { BLOW_SHOTS, Director, Follow, KO_SHOTS, PARRY_SHOT, WIN_SHOTS, DANCE_SHOTS } from './camera';
@@ -248,7 +248,7 @@ function showOnly(sides: number[]) {
   const on = new Set(sides.map((i) => game.f[i as 0 | 1]!.char + i));
   for (const [k, v] of views) { v.root.visible = on.has(k); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.lit = false; v.stroll = false; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
 }
-function blank() { acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); }
+function blank() { acting?.quiet(); acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); }
 
 // ---------------------------------------------------------------- screens
 /** Everyone on this page is a black shape. */
@@ -564,7 +564,9 @@ function nextLine() {
   if (t.lines[t.at]![0] === '*') { t.now = null; hud.scene(); CUES[t.lines[t.at]![1]]!(() => { if (talking === t) nextLine(); }); return; }
   const [who, text] = t.lines[t.at]!, i = who === game.f[0].char ? 0 : who === game.f[1].char ? 1 : -1, final = t.at === t.lines.length - 1;
   t.now = hud.line(ROSTER[who]!.name, text, i === 0 ? 0 : 1);
-  sound.play('swing', { vol: 0.25, rate: 0.9 }); sound.slam(0.35, 1.1);
+  sound.play('swing', { vol: 0.25, rate: 0.9 }); sound.slam(0.25, 1.1);
+  // the words are read; what is heard is the mood
+  if (i >= 0) cry(i, 'hm', 0.75, 1, 0); else sound.voice(LOOKS[who]?.body ?? who, 'hm', { vol: 0.4, rate: PITCH[who] ?? 1, rest: 0 });
   if (i < 0) { director.play([{ eye: [0.5, 0.45, 4.2], look: [0, 1.0, 0], fov: 38, secs: 99 }], 0, 1); return; }
   const p = game.f[i as 0 | 1]!, odd = t.at % 2, tilt = odd ? 0.03 : -0.02;
   film(i);
@@ -809,7 +811,24 @@ function kindle(i = 1) {
 
 /** A second form has the first one's throat, deeper or tighter. */
 const PITCH: Record<string, number> = { fomo: 1.13, deep: 0.8, lava: 0.82, backup: 0.9, harder: 0.88 };
-function cry(i: number, kind: 'go' | 'ow' | 'big', vol = 1, rate = 1, rest?: number) { const c = game.f[i as 0 | 1]!.char; sound.voice(LOOKS[c]?.body ?? c, kind, { vol, rate: rate * (PITCH[c] ?? 1), pan: panOf(game.f[i as 0 | 1]!.x / 1000), key: `${c}${i}`, ...(rest === undefined ? {} : { rest }) }); }
+function cry(i: number, kind: Cry, vol = 1, rate = 1, rest?: number) { const c = game.f[i as 0 | 1]!.char; sound.voice(LOOKS[c]?.body ?? c, kind, { vol, rate: rate * (PITCH[c] ?? 1), pan: panOf(game.f[i as 0 | 1]!.x / 1000), key: `${c}${i}`, ...(rest === undefined ? {} : { rest }) }); }
+/** A foot of this one, on this ground. Who floats, or rides, has none. */
+function tread(i: number, vol = 0.5, heavy = false) { const p = game.f[i as 0 | 1]!, l = LOOKS[p.char]!, pan = panOf(p.x / 1000); if (l.hover) sound.play('splash', { vol: vol * 0.5, pan }); else if (!l.float) sound.step(heavy, pan, vol, ROSTER[p.char]!.half / 260, (l.body ?? p.char) === 'lofi'); }
+/** What runs on as long as something is so: water under Blub, fire on whoever burns, the hum of full aura, her rocket. */
+const lay = [false, false];
+function hum() {
+  const on = !paused && !black && (mode === 'fight' || mode === 'lab' || mode === 'talk'), talkative = mode === 'talk' ? 0.6 : 1;
+  sound.air(mode === 'fight' || mode === 'lab' || mode === 'talk' || mode === 'play' ? stage.place : null, mode === 'talk' ? 1 : mode === 'play' ? 0.6 : 0.42); sound.still(paused);
+  game.f.forEach((p, i) => {
+    const v = viewOf(i), l = LOOKS[p.char]!, here = on && v.root.visible && p.y > -1000, fast = Math.min(1, Math.abs(p.vx) / 200), hot = v instanceof FighterView && v.blaze > 0.4, fire = l.burning || (hot && (v as FighterView).look.fuel === 'fire'), m = moveOf(p);
+    sound.loop(`water${i}`, 'water', here && l.hover ? (0.14 + 0.4 * fast) * talkative : 0, 0.9 + 0.35 * fast);
+    sound.loop(`fire${i}`, 'fire', here && fire ? (0.2 + 0.2 * fast) * talkative : 0, 1 + 0.2 * fast);
+    sound.loop(`aura${i}`, 'aura', here && hot && !fire ? (0.1 + 0.08 * fast) * talkative : 0, 0.85 + i * 0.12 + 0.2 * fast);
+    sound.loop(`ride${i}`, 'fire', here && p.state === 'attack' && m?.fx === 'ride' ? 0.6 : 0, 1.7, 5000, 0.06);
+    // and the moment a body meets the ground
+    const lying = p.state === 'down' || (p.state === 'ko' && p.y <= 0 && p.frame > 4); if (lying && !lay[i] && mode === 'fight') sound.fall(panOf(p.x / 1000), ROSTER[p.char]!.half / 260); lay[i] = lying;
+  });
+}
 function onEvent(e: GameEvent) {
   at.set(e.x / 1000, e.y / 1000, 0.25);
   const actor = game.f[e.who as 0 | 1], x = e.x / 1000, pan = panOf(x);
@@ -845,7 +864,7 @@ function onEvent(e: GameEvent) {
       const look = LOOKS[actor!.char]!, victim = 1 - e.who, m = ROSTER[actor!.char]!.moves[e.move!]!, heavy = !!e.heavy, ko = game.f[victim as 0 | 1]!.hp <= 0, special = !!m.fx;
       fx.hit(at, look.trail, heavy && special, e.dir ?? 1, e.trail, look.blunt);
       viewOf(victim).hitFlash(heavy ? 1 : 0.75); viewOf(victim).bend(heavy ? 0.72 : 0.88); viewOf(e.who).bend(1.07);
-      sound.hit(heavy, pan, look.blunt); hud.struck(victim, heavy);
+      sound.hit(heavy, pan, look.blunt); sound.play('thud', { vol: heavy ? 0.6 : 0.26, rate: heavy ? 0.85 : 1.2, pan }); if (stage.place === 'ring' && heavy && Math.random() < 0.4) sound.play('cheer', { vol: 0.3, delay: 0.1 }); hud.struck(victim, heavy);
       if (ko) cry(victim, 'ow', 1, 0.74, 0); else if (heavy || Math.random() < 0.3) cry(victim, 'ow', heavy ? 0.9 : 0.6, 1, 0.55);
       if (ko || (heavy && game.f[victim as 0 | 1]!.hp < ROSTER[game.f[victim as 0 | 1]!.char]!.hp * 0.65)) loseHat(victim, e.dir ?? 1, ko ? 1.5 : 1);
       director.shake(heavy ? 0.78 : 0.36); director.kick({ x: (e.dir ?? 1) * (heavy ? 0.34 : 0.1), z: heavy ? -0.9 : -0.2, roll: (e.dir ?? 1) * (heavy ? -0.07 : -0.015), fov: heavy ? -5 : 0 });
@@ -890,22 +909,22 @@ function onEvent(e: GameEvent) {
     case 'ko':
       if (game.timer === 0) { hud.call('time'); sound.slam(1, 0.7); sound.play('boom', { vol: 1, rate: 0.6 }); break; }
       hud.call('ko', LOOKS[actor!.char]!.trail); later(1.0, () => { slow = 1.1; slowRate = 0.26; }); silhouette(0.2, SNOW, true); sound.ko(); fx.lift();
-      post.blow(onScreen(at), 1); post.lines(1, 1.4); post.cut(onScreen(at), -0.5 + Math.random(), 1);
+      post.blow(onScreen(at), 1); post.lines(1, 1.4); if (stage.place === 'ring') sound.play('cheer', { vol: 1, delay: 0.5 }); post.cut(onScreen(at), -0.5 + Math.random(), 1);
       director.play(KO_SHOTS(Math.max(0.8, at.y + 0.6)), at.x, actor!.facing); director.shake(1);
       later(0.27, () => { post.ink('night', 0.1, true); post.blow(v2.set(0.5, 0.5), 0.8); sound.slam(1, 0.6); });
       later(0.54, () => { silhouette(0.1, SKY, true); post.lines(0.8); sound.slam(1, 0.5); director.shake(0.6); });
       break;
-    case 'wall': fx.dust(at, 26, e.dir); fx.ink('splash', at, 2.8, 2.8, 0, 0.5, '#cfe6ee'); fx.ink('ring', at, 1.8, 4.2, 0, 0.5, '#cfe6ee'); post.blow(onScreen(at), 0.9); director.shake(0.8); director.kick({ x: -(e.dir ?? 1) * 0.5, roll: (e.dir ?? 1) * 0.09 }); sound.quake(); viewOf(e.who).bend(1.25); break;
-    case 'bounce': fx.cracks(x, 5); fx.dust(at.setY(0.05), 28); post.blow(onScreen(at), 0.6); director.shake(0.7); director.kick({ y: -0.25 }); sound.quake(); viewOf(e.who).bend(0.62); break;
-    case 'land': fx.dust(at.setY(0.05), e.heavy ? 22 : 8); if (LOOKS[actor!.char]!.hover && !e.heavy) sound.swish(1, pan); else if (LOOKS[actor!.char]!.float && !e.heavy) sound.play('swing', { vol: 0.25, rate: 0.6, pan }); else sound.step(!!e.heavy, pan); viewOf(e.who).bend(e.heavy ? 0.7 : 0.8); if (e.heavy) { director.shake(0.45); fx.cracks(x, 3); } break;
+    case 'wall': fx.dust(at, 26, e.dir); fx.ink('splash', at, 2.8, 2.8, 0, 0.5, '#cfe6ee'); fx.ink('ring', at, 1.8, 4.2, 0, 0.5, '#cfe6ee'); post.blow(onScreen(at), 0.9); director.shake(0.8); director.kick({ x: -(e.dir ?? 1) * 0.5, roll: (e.dir ?? 1) * 0.09 }); sound.quake(); sound.play('rubble', { vol: 0.6, pan, delay: 0.05 }); viewOf(e.who).bend(1.25); break;
+    case 'bounce': fx.cracks(x, 5); fx.dust(at.setY(0.05), 28); post.blow(onScreen(at), 0.6); director.shake(0.7); director.kick({ y: -0.25 }); sound.quake(); sound.play('rubble', { vol: 0.5, pan, delay: 0.05 }); viewOf(e.who).bend(0.62); break;
+    case 'land': fx.dust(at.setY(0.05), e.heavy ? 22 : 8); if (LOOKS[actor!.char]!.hover && !e.heavy) sound.swish(1, pan); else if (LOOKS[actor!.char]!.float && !e.heavy) sound.play('swing', { vol: 0.25, rate: 0.6, pan }); else tread(e.who, 1, !!e.heavy); viewOf(e.who).bend(e.heavy ? 0.7 : 0.8); if (e.heavy) { director.shake(0.45); fx.cracks(x, 3); } break;
     case 'jump': {
       // the second one kicks off the air itself; the high one leaves a mark on the ground
       const v = viewOf(e.who), up = e.y > 0;
       if (up) { fx.ink('ring', at.setY(e.y / 1000 + 0.05), 1.5, 0.42, 0, 0.32, LOOKS[game.f[e.who as 0 | 1]!.char]!.trail); v.ghosts.stamp(0.35); v.ghosts.stamp(0.3); } else fx.dust(at.setY(0.05), e.heavy ? 26 : 9);
       if (e.heavy) { v.ghosts.stamp(0.4); director.shake(0.22); sound.play('dash', { vol: 0.5, rate: 1.25, pan }); }
-      v.bend(up ? 1.16 : e.heavy ? 1.42 : 1.22); sound.play('swing', { vol: up ? 0.4 : 0.25, rate: up ? 1.75 : 1.4, pan }); break;
+      v.bend(up ? 1.16 : e.heavy ? 1.42 : 1.22); sound.play('swing', { vol: up ? 0.4 : 0.25, rate: up ? 1.75 : 1.4, pan }); if (!up) tread(e.who, 0.9); break;
     }
-    case 'dash': fx.dust(at.setY(Math.max(0.05, at.y)), 16, e.dir); sound.dash(pan); viewOf(e.who).bend(0.86); viewOf(e.who).ghosts.stamp(0.3); director.kick({ x: -(e.dir ?? 1) * 0.16, fov: 3.5 }); break;
+    case 'dash': fx.dust(at.setY(Math.max(0.05, at.y)), 16, e.dir); sound.dash(pan); if (at.y < 0.1) tread(e.who, 1); viewOf(e.who).bend(0.86); viewOf(e.who).ghosts.stamp(0.3); director.kick({ x: -(e.dir ?? 1) * 0.16, fov: 3.5 }); break;
   }
 }
 
@@ -1035,7 +1054,7 @@ function render(dt: number) {
     acc += dt; while (acc >= STEP && playing) { acc -= STEP; playing.tick(controls.read()); }
     playing?.draw(dt);
   } else { presses(dt); acting?.update(dt); picture.update(dt); }
-  draw(dt, dt * speed);
+  draw(dt, dt * speed); hum(); sound.breathe(dt);
   // over your own head, while there is a fight to follow
   const mark = mode === 'fight' && bout.kind !== 'demo' && bout.kind !== 'local' && game.phase === 'fight' && !director.busy && game.freeze === 0 && !game.qte && !wipe.busy;
   if (mark) { const p = game.f[you]!, c = onScreen(viewOf(you).skull(at)); hud.you({ x: c.x * innerWidth, y: (1 - c.y) * innerHeight - innerHeight * 0.1 }, LOOKS[p.char]!.trail); } else hud.you(null);
@@ -1077,13 +1096,13 @@ function draw(dt = 0, slowDt = 0) {
     if (v instanceof FighterView && v.look.dances) v.dancing = groove(i, q, slowDt);
     v.sync(q, slowDt, frozen || held, held); if (picture.on && !capsule.on) picture.settle(v);
     // a step is heard when that foot comes down, here and in the scenes
-    if (v.footfall() && !frozen && print <= 0) { if (acting) acting.foot(i); else if (mode === 'fight' || mode === 'lab') { sound.step(false, panOf(p.x / 1000)); fx.dust(v3.set(p.x / 1000, 0.05, 0.1).clone(), 2); } }
+    if (v.footfall() && !frozen && print <= 0) { if (acting) acting.foot(i); else if (mode === 'fight' || mode === 'lab') { tread(i, 0.5); fx.dust(v3.set(p.x / 1000, 0.05, 0.1).clone(), 2); } }
     if (game.hitstop > 0 && ['hit', 'airHit', 'ko'].includes(p.state)) v.root.position.x += (game.hitstop % 2 ? 1 : -1) * Math.min(0.06, 0.014 + game.hitstop * 0.0014);
     const printed = mode === 'result' && game.wins[0] < game.wins[1];
     if (v instanceof FighterView) v.twin(i === 1 && game.f[0].char === p.char);
     v.poster(printed ? 1 : 0); const shape = black || (!!picking && i === 1 && picking.side === 0); v.ink(print > 0 || shape ? 1 : 0, dt, shape);
     if ((LOOKS[p.char]!.burning || (v instanceof FighterView && v.blaze > 0.4 && v.look.fuel !== 'ice')) && !shape && !frozen && print <= 0) burn(v, slowDt, v instanceof FighterView && !v.look.fuel ? inTone(v.look.trail) : FLAME);
-    if (v instanceof FighterView && v.blaze > 0.6 && v.look.fuel === 'ice' && v.root.visible && !shape && !frozen && print <= 0) crackle(v, slowDt);
+    if (v instanceof FighterView && v.blaze > 0.6 && (v.look.fuel === 'ice' || game.glow) && !shape && !frozen && print <= 0) electric(v, i, slowDt);
     const m = moveOf(q), live = !!m && m.trail !== 'none' && !LOOKS[p.char]!.fists && q.frame >= m.startup - 4 && q.frame <= m.startup + m.active + 4;
     trail.reach = m?.fx ? 0.75 : 0.28; frozen ||= held;
     if (!frozen) trail.update(slowDt, v.bladeBase, v.bladeTip, live); else if (held) trail.update(slowDt, v.bladeBase, v.bladeTip, false);
@@ -1102,12 +1121,26 @@ function draw(dt = 0, slowDt = 0) {
 }
 /** Flames that come off him wherever he goes. */
 let heat = 0; const FLAME = [new THREE.Color('#ff5a14'), new THREE.Color('#ffb030'), new THREE.Color('#ffe6a0')];
-/** And one who is wide awake: small lightning walks round him, and now and then finds the ground. */
-let spark = 0;
-function crackle(v: Actor, dt: number) {
-  spark -= dt; if (spark > 0) return; spark = 0.03 + Math.random() * 0.07;
-  const h = v.height, c = v.chest(at).clone(), a = Math.random() * Math.PI * 2, r = h * (0.26 + Math.random() * 0.16), p = new THREE.Vector3(c.x + Math.cos(a) * r, Math.max(0.05, c.y + Math.sin(a) * h * 0.5), 0.2), b = a + (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.7);
-  fx.bolt(p, Math.random() < 0.22 ? new THREE.Vector3(p.x + (Math.random() - 0.5) * 1.4, 0.02, 0.2) : new THREE.Vector3(c.x + Math.cos(b) * r * 1.15, Math.max(0.05, c.y + Math.sin(b) * h * 0.55), 0.2), 0.05 + Math.random() * 0.06, 0.2, '#6fc4ff');
+/** And whoever is wide awake: lightning that breaks out of him in bursts, climbs past his head, runs off the blade, and finds the ground. */
+const live = [{ rest: 0, left: 0, ground: 0.8 }, { rest: 0.4, left: 0, ground: 1.6 }], OUT = ['Head', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'Spine2', 'Hips', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot'] as const;
+const j0 = new THREE.Vector3(), j1 = new THREE.Vector3(), any = (a: number, b: number) => a + Math.random() * (b - a);
+function electric(v: FighterView, i: number, dt: number) {
+  const s = live[i as 0 | 1]!, own = v.look.fuel === 'ice', tone = own ? '#2f9bff' : v.look.trail, big = v.height / 1.7, pan = panOf(v.root.position.x), c = v.chest(at).clone(), z = c.z + 0.36 * big;
+  s.rest -= dt; s.ground -= dt;
+  if (s.rest <= 0) {
+    if (s.left <= 0) { s.left = own ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 2); if (Math.random() < 0.6) sound.zap(own ? 0.16 : 0.1, pan); }
+    // out of a joint and away from the middle of him, always a little upwards
+    if (own && Math.random() < 0.2) { j0.copy(v.bladeBase); j1.copy(v.bladeTip).lerp(v.bladeBase, -0.35); j0.z = j1.z = z; }
+    else if (v.joint(OUT[Math.floor(Math.random() * OUT.length)]!, j0)) {
+      const d = Math.abs(j0.x - c.x) > 0.06 ? Math.sign(j0.x - c.x) : Math.random() < 0.5 ? -1 : 1, a = any(-0.15, 1.25) + (j0.y > c.y ? 0.25 : 0), r = any(0.5, 0.95) * big; j0.z = z; j1.set(j0.x + d * Math.cos(a) * r, Math.max(0.03, j0.y + Math.sin(a) * r), z);
+    }
+    fx.arcs.strike(j0, j1, (own ? any(0.07, 0.11) : any(0.05, 0.075)) * big, any(0.16, 0.26), tone, { forks: 0.75, bow: any(-0.22, 0.22) });
+    s.left--; s.rest = s.left > 0 ? any(0.03, 0.07) : own ? any(0.12, 0.45) : any(0.4, 1.1);
+  }
+  if (s.ground > 0) return; s.ground = (own ? 0.9 : 1.8) + Math.random() * 1.6;
+  // the ground is always the shortest way out
+  const d = Math.random() < 0.5 ? -1 : 1; j0.set(c.x + d * 0.2 * big, c.y * any(0.9, 1.25), z); j1.set(c.x + d * any(0.8, 1.35) * big, 0.02, z + any(0, 0.3));
+  fx.arcs.strike(j0, j1, (own ? 0.13 : 0.1) * big, 0.32, tone, { forks: 1, bow: -d * 0.2 }); fx.emit(j1, 12, new THREE.Color(tone), 4.2, 0.08, 0.4, 8, 1.8); fx.glow(j1, tone, own ? 12 : 8, 8); sound.zap(own ? 0.42 : 0.28, pan);
 }
 const TONES = new Map<string, THREE.Color[]>();
 function inTone(c: string) { let t = TONES.get(c); if (!t) { const o = new THREE.Color(c); TONES.set(c, t = [o, o.clone().lerp(new THREE.Color('#ffffff'), 0.35), o.clone().lerp(new THREE.Color('#ffffff'), 0.7)]); } return t; }
@@ -1125,7 +1158,7 @@ const lab = {
   get game() { return game; }, set game(g: Game) { game = g; },
   get mode() { return mode; }, set mode(m: Mode) { mode = m; },
   get bout() { return bout; }, set bout(b: Bout) { bout = b; }, get lesson() { return lesson; }, get sharp() { return sharp; },
-  get you() { return you; }, get room() { return room; }, viewOf, showOnly, afterStep, setPaper, silhouette, onScreen, go, blank, toTitle, toMenu, toSelect, toVs, toFight, toResult, toEnd, startChapter, startLesson, talk, later, pose, film, toFriends, toRoom, askPlace, startArcade, kindle, loseHat, toPlay, toWall, toSign, toGames, posing: (i: number) => show[i], get playing() { return playing; },
+  get you() { return you; }, get room() { return room; }, viewOf, showOnly, afterStep, setPaper, silhouette, onScreen, go, blank, cry, toTitle, toMenu, toSelect, toVs, toFight, toResult, toEnd, startChapter, startLesson, talk, later, pose, film, toFriends, toRoom, askPlace, startArcade, kindle, loseHat, toPlay, toWall, toSign, toGames, posing: (i: number) => show[i], get playing() { return playing; },
   slowmo(s: number, r: number) { slow = s; slowRate = r; },
 };
 export type Lab = typeof lab;
