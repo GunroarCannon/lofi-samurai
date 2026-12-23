@@ -24,6 +24,7 @@ import { Capsule, Pillow } from './setpieces';
 import { Picture } from './picture';
 import { Actor, DummyView } from './dummy';
 import { FighterView, LOOKS } from './fighter';
+import { NINE } from './dance';
 import { MiniGame } from './minigames';
 import { HOME, PLACES } from './places';
 import { PRINT, burst } from './print';
@@ -44,7 +45,7 @@ const FORMS: Record<string, string> = { fud: 'fomo', blub: 'deep', sudeng: 'lava
 const STEP = 1 / 60;
 type Mode = 'where' | 'play' | 'wall' | 'rite' | 'loading' | 'title' | 'menu' | 'pick' | 'talk' | 'vs' | 'fight' | 'result' | 'end' | 'lab';
 /** One fight and what it is for. */
-interface Bout { kind: 'versus' | 'story' | 'lesson' | 'demo' | 'arcade' | 'local' | 'online'; seed?: number; you: string; foe: string; level: number; bars?: number; ghost?: boolean; chapter?: number; /** Both are alight from the first moment. */ ablaze?: boolean; /** Where, when it is not at the rival's own place. */ place?: string; then?: () => void }
+interface Bout { kind: 'versus' | 'story' | 'lesson' | 'demo' | 'arcade' | 'local' | 'online'; seed?: number; you: string; foe: string; level: number; bars?: number; ghost?: boolean; chapter?: number; /** Both are alight from the first moment. */ ablaze?: boolean; /** Full aura, agreed on over the network. */ glow?: boolean; /** Where, when it is not at the rival's own place. */ place?: string; then?: () => void }
 
 const params = new URLSearchParams(location.search);
 /** ?demo: the CPU plays both sides, straight into the fight. /dev or ?dev: the lab. */
@@ -244,7 +245,7 @@ let shown: number[] = [];
 function showOnly(sides: number[]) {
   shown = sides;
   const on = new Set(sides.map((i) => game.f[i as 0 | 1]!.char + i));
-  for (const [k, v] of views) { v.root.visible = on.has(k); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
+  for (const [k, v] of views) { v.root.visible = on.has(k); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.lit = false; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
 }
 function blank() { acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); }
 
@@ -290,13 +291,13 @@ function toMenu(at = 0) {
   sound.music('title');
   const ch = Math.min(STORY.length, Number(keep.get(TOLD) ?? 0)), g = ghost;
   const list: Item[] = [
-    { label: 'STORY', note: ch >= STORY.length ? 'Finished. Play it again.' : `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', () => askHard(() => startChapter(ch >= STORY.length ? 0 : ch))); } },
+    { label: 'STORY', note: ch >= STORY.length ? 'Finished. Play it again.' : `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', () => askHard(() => startChapter(ch >= STORY.length ? 0 : ch), true)); } },
     { label: 'VERSUS', note: 'Pick a fight', run: () => { sound.pick(); against = 'cpu'; go('cut', () => toSelect()); } },
     { label: 'ARCADE', note: keep.get('best.run') ? `One life. Best ${keep.get('best.run')}` : 'One life. How far can you go?', run: () => { sound.pick(); against = 'arcade'; go('cut', () => toSelect()); } },
     { label: 'TWO PLAYERS', note: 'Here, or over the network', run: () => { sound.pick(); go('cut', () => toFriends()); } },
     { label: 'TRAINING', note: 'Learn the controls', run: () => { sound.pick(); go('cut', () => startLesson(() => toMenu(2))); } },
     { label: 'MOVES', note: 'Every string and special', run: () => openMoves('lofi') },
-    { label: 'CONTROLS', note: 'Gamepad and keyboard', run: openPads },
+    { label: 'CONTROLS', note: TOUCH ? 'Swipe, joystick or D-pad' : 'Gamepad and keyboard', run: openPads },
   ];
   if (ALL_GAMES.some(met) || bestOf('run')) list.splice(4, 0, { label: 'GAMES', note: 'And the wall', run: () => { sound.pick(); go('cut', () => toGames()); } });
   if (g) list.unshift({ label: 'GHOST', note: 'Fight a copy of the player who sent you here', run: () => { sound.pick(); go('cut', () => taught(() => toVs({ kind: 'versus', you: 'lofi', foe: g.char, level: 2.5, ghost: true }))); } });
@@ -304,11 +305,14 @@ function toMenu(at = 0) {
 }
 
 /** Easy, normal, hard: only how well the rival thinks. Blows cost the same on every one. Remembered. */
-const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1 }, { label: 'NORMAL', note: 'They know how to fight.', level: 0 }, { label: 'HARD', note: 'They read you.', level: 1.3 }];
-const hard = () => HARD[Number(keep.get('hard') ?? 1)] ?? HARD[1]!;
-function askHard(next: () => void) {
+const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1 }, { label: 'NORMAL', note: 'They know how to fight.', level: 0 }, { label: 'HARD', note: 'They read you.', level: 1.3 }, { label: 'FULL AURA', note: 'Everyone is alight, and the supers never stop.', level: 0.8 }];
+const AURA = 3;
+/** Full aura belongs to the story; everywhere else it is a switch on the page where the fighters are chosen. */
+const hard = (story: boolean) => HARD[Math.min(Number(keep.get('hard') ?? 1), story ? AURA : AURA - 1)] ?? HARD[1]!;
+const glows = (b: Bout) => (b.kind === 'story' ? Number(keep.get('hard') ?? 1) === AURA : b.kind === 'online' ? !!b.glow : ['versus', 'arcade', 'local'].includes(b.kind) && keep.get('glow') === '1');
+function askHard(next: () => void, story = false) {
   blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
-  hud.sheet('DIFFICULTY', HARD.map((h, i) => ({ label: h.label, note: h.note, run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.2); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.25); }, Number(keep.get('hard') ?? 1));
+  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: h.note, run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.2); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.25); }, Math.min(Number(keep.get('hard') ?? 1), story ? AURA : AURA - 1));
 }
 
 /** The tutorial comes first, once. */
@@ -322,7 +326,9 @@ let lastPick: [number, number] = [0, 1];
 function toSelect(side: 0 | 1 = 0) {
   blank(); mode = 'pick'; stage.go('shrine'); hud.poster(true); setPaper(true, SKY); backdrop.show(true); sound.music('title');
   picking = { side, at: [...lastPick], page: null! };
-  picking.page = new Select(hud, CAST, { focus: (i) => pickMove(i), choose: () => pickThis() }, against === 'local' ? { ask: ['PLAYER 1, CHOOSE', 'PLAYER 2, CHOOSE'], stamp: ['P1', 'P2'] } : { ask: ['CHOOSE A FIGHTER', 'CHOOSE A RIVAL'], stamp: ['YOU', 'RIVAL'] });
+  picking.page = new Select(hud, CAST, { focus: (i) => pickMove(i), choose: () => pickThis() }, against === 'local' ? { ask: ['PLAYER 1, CHOOSE', 'PLAYER 2, CHOOSE'], stamp: ['P1', 'P2'] } : { ask: ['CHOOSE A FIGHTER', 'CHOOSE A RIVAL'], stamp: ['YOU', 'RIVAL'] },
+    // over the network the one who made the room decides
+    against === 'online' && !room?.link.host ? null : { on: keep.get('glow') === '1', flip: (on) => { keep.set('glow', on ? '1' : '0'); sound.pick(); if (on) { sound.fire(0.7, 1.2); director.shake(0.4); } else sound.swing(true); } });
   lineUp(); if (side) picking.page.lock(0, picking.at[0]);
   picking.page.show(side, picking.at[side]);
 }
@@ -352,7 +358,7 @@ function pickThis() {
 function pickKey(code: string) {
   const s = picking!; if (wipe.busy) return;
   const n = CAST.length, x = ['ArrowLeft', 'KeyA'].includes(code) ? -1 : ['ArrowRight', 'KeyD'].includes(code) ? 1 : 0;
-  if (x) pickMove((s.at[s.side] + x + n) % n); else if (['Enter', 'Space', 'KeyJ', 'KeyK'].includes(code)) pickThis();
+  if (['ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'].includes(code)) s.page.flip(); else if (x) pickMove((s.at[s.side] + x + n) % n); else if (['Enter', 'Space', 'KeyJ', 'KeyK'].includes(code)) pickThis();
 }
 
 /** Where to fight: the place itself is the picture. */
@@ -394,7 +400,7 @@ function runResult(g: Game, won: boolean) {
 /** Who the next fight is against. */
 let against: 'cpu' | 'arcade' | 'local' | 'online' = 'cpu';
 /** The two games must be the same game. */
-const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash']));
+const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura']));
 interface Room { link: Link; code: string; lock: Lockstep | null; mine: string | null; theirs: string | null; again: [boolean, boolean] }
 let room: Room | null = null;
 function leave() { room?.link.close(); room = null; you = 0; against = 'cpu'; }
@@ -433,16 +439,16 @@ function hear(r: Room, m: Record<string, unknown>) {
     case 'me': if (inCast(m.char)) { r.theirs = String(m.char); pair(); } return;
     case 'again': r.again[1 - you as 0 | 1] = true; rematch(); return;
     case 'change': r.mine = r.theirs = null; r.lock = null; soon('cut', () => toSelect()); return;
-    case 'go': if (r.link.host || !inCast(m.a) || !inCast(m.b) || !(String(m.place) in PLACES) || !Number.isInteger(m.seed)) return; begin(r, Number(m.seed), String(m.place), String(m.a), String(m.b)); return;
+    case 'go': if (r.link.host || !inCast(m.a) || !inCast(m.b) || !(String(m.place) in PLACES) || !Number.isInteger(m.seed)) return; begin(r, Number(m.seed), String(m.place), String(m.a), String(m.b), m.glow === true); return;
   }
 }
 /** The host waits for both choices, throws the dice and says go. */
 function pair() { const r = room; if (r?.link.host && r.mine && r.theirs) deal(r); }
 function rematch() { const r = room; if (r?.link.host && r.again[0] && r.again[1]) deal(r); }
-function deal(r: Room) { const seed = 1 + Math.floor(Math.random() * 65000), place = anywhere(); r.link.send({ t: 'go', seed, place, a: r.mine, b: r.theirs }); begin(r, seed, place, r.mine!, r.theirs!); }
-function begin(r: Room, seed: number, place: string, a: string, b: string) {
+function deal(r: Room) { const seed = 1 + Math.floor(Math.random() * 65000), place = anywhere(), glow = keep.get('glow') === '1'; r.link.send({ t: 'go', seed, place, a: r.mine, b: r.theirs, glow }); begin(r, seed, place, r.mine!, r.theirs!, glow); }
+function begin(r: Room, seed: number, place: string, a: string, b: string, glow: boolean) {
   r.lock = new Lockstep(you, (p) => r.link.send(p)); r.again = [false, false]; [r.mine, r.theirs] = you ? [b, a] : [a, b];
-  soon('cut', () => toVs({ kind: 'online', you: a, foe: b, level: 0, seed, place }));
+  soon('cut', () => toVs({ kind: 'online', you: a, foe: b, level: 0, seed, place, glow }));
 }
 /** One frame over the line. The world stands still while the other side is late. */
 function onlineFrame() {
@@ -569,9 +575,12 @@ function toFight() {
   kindling = 0; kindled = answer = false; if (canKindle()) renderer.compile(scene, camera);
   if (b.bars) game.f[1].meter = b.bars * 1000;
   if (b.ablaze) { kindled = true; game.f[0].meter = game.f[1].meter; }
-  const h = b.kind === 'versus' || b.kind === 'story' ? hard() : HARD[1]!;
+  const h = b.kind === 'versus' || b.kind === 'story' ? hard(b.kind === 'story') : HARD[1]!;
+  // full aura. Who only catches fire in the middle of the last fight still does it there, and not before
+  const waits = canKindle() && b.kind === 'story';
+  game.glow = glows(b); if (game.glow) { for (const p of game.f) p.meter = 3000; if (!waits) kindled = true; }
   hud.poster(false); setPaper(false); showOnly([0, 1]);
-  if (b.ablaze) for (const i of [0, 1]) { const v = viewOf(i); if (v instanceof FighterView && v.look.fuel) v.blaze = 1; }
+  for (const i of [0, 1]) { const v = viewOf(i); if (v instanceof FighterView && ((b.ablaze && v.look.fuel) || (game.glow && !waits))) v.blaze = 1; }
   if (b.kind !== 'demo') game.qteFor = b.kind === 'local' || b.kind === 'online' ? 2 : you;
   if (b.kind === 'arcade' && run) { game.need = 1; game.f[0].hp = run.hp; }
   controls.two = b.kind === 'local'; hud.prompts(controls.two ? [controls.names(0), controls.names(1)] : null);
@@ -708,7 +717,9 @@ function pause() {
 }
 function resume() { hud.resume(); paused = false; controls.reset(); sound.unduck(); sound.swing(); }
 function openMoves(char: string) { sound.page(); hud.moves(char, () => { sound.page(); if (paused) { paused = false; pause(); } else { hud.resume(); controls.reset(); } }); }
-function openPads() { sound.page(); hud.pads(() => { sound.page(); if (paused) { paused = false; pause(); } else { hud.resume(); controls.reset(); } }); }
+function openPads() { sound.page(); hud.pads(() => { sound.page(); if (paused) { paused = false; pause(); } else { hud.resume(); controls.reset(); } }, { at: controls.mode, pick: (m) => { keep.set('touch', m); controls.mode = m; controls.reset(); sound.pick(); } }); }
+controls.mode = hud.thumb = (['swipe', 'stick', 'dpad'] as const).find((m) => m === keep.get('touch')) ?? 'swipe';
+controls.onPad = (s) => hud.toast(`${s === 'ps' ? 'PLAYSTATION' : 'XBOX'} PAD READY`);
 
 controls.menus = () => hud.overlayOpen || (mode !== 'fight' && mode !== 'play' && mode !== 'lab');
 controls.anyKey = () => { sound.unlock(); advance = true; };
@@ -1018,13 +1029,14 @@ function render(dt: number) {
 const bored = [0, 0], turns = [0, 0];
 function groove(i: number, p: Game['f'][0], dt: number): number | null {
   const o = game.f[1 - i as 0 | 1]!, was = bored[i]!;
-  if (p.state === 'win') return 0;
+  if (p.state === 'win') return NINE;
+  if (lab.wish !== null && mode === 'lab' && i === 0 && p.state === 'idle') return lab.wish;
   if (acting || p.state !== 'idle' || (mode === 'fight' && game.phase !== 'fight')) { bored[i] = 0; return null; }
   bored[i] = was + dt;
   const on = mode === 'pick' ? !!picking && !(i === 1 && picking.side === 0) : mode === 'result' ? game.wins[i as 0 | 1] > game.wins[1 - i as 0 | 1] : mode === 'fight' || mode === 'lab' ? bored[i]! > 2.4 || (o.state === 'down' && bored[i]! > 0.05) : false;
   if (!on) return null;
   if (mode === 'fight' && was <= 0.07) turns[i]!++;
-  return mode === 'fight' ? turns[i]! : 0;
+  return mode === 'fight' || mode === 'lab' ? turns[i]! : 0;
 }
 
 function draw(dt = 0, slowDt = 0) {
@@ -1045,6 +1057,7 @@ function draw(dt = 0, slowDt = 0) {
     } else if (s) show[i] = null;
     // struck a pose: the body stops dead, only the cloth still moves
     frozen ||= i === 0 && capsule.holds;
+    if (v instanceof FighterView) v.lit = (game.glow && mode === 'fight') || (blitz && i === you);
     if (v instanceof FighterView && v.look.dances) v.dancing = groove(i, q, slowDt);
     v.sync(q, slowDt, frozen || held, held); if (picture.on && !capsule.on) picture.settle(v);
     // a step is heard when that foot comes down, here and in the scenes
@@ -1053,7 +1066,7 @@ function draw(dt = 0, slowDt = 0) {
     const printed = mode === 'result' && game.wins[0] < game.wins[1];
     if (v instanceof FighterView) v.twin(i === 1 && game.f[0].char === p.char);
     v.poster(printed ? 1 : 0); const shape = black || (!!picking && i === 1 && picking.side === 0); v.ink(print > 0 || shape ? 1 : 0, dt, shape);
-    if ((LOOKS[p.char]!.burning || (v instanceof FighterView && v.blaze > 0.4 && v.look.fuel === 'fire')) && !shape && !frozen && print <= 0) burn(v, slowDt);
+    if ((LOOKS[p.char]!.burning || (v instanceof FighterView && v.blaze > 0.4 && v.look.fuel !== 'ice')) && !shape && !frozen && print <= 0) burn(v, slowDt, v instanceof FighterView && !v.look.fuel ? inTone(v.look.trail) : FLAME);
     if (v instanceof FighterView && v.blaze > 0.6 && v.look.fuel === 'ice' && v.root.visible && !shape && !frozen && print <= 0) crackle(v, slowDt);
     const m = moveOf(q), live = !!m && m.trail !== 'none' && !LOOKS[p.char]!.fists && q.frame >= m.startup - 4 && q.frame <= m.startup + m.active + 4;
     trail.reach = m?.fx ? 0.75 : 0.28; frozen ||= held;
@@ -1080,13 +1093,17 @@ function crackle(v: Actor, dt: number) {
   const h = v.height, c = v.chest(at).clone(), a = Math.random() * Math.PI * 2, r = h * (0.26 + Math.random() * 0.16), p = new THREE.Vector3(c.x + Math.cos(a) * r, Math.max(0.05, c.y + Math.sin(a) * h * 0.5), 0.2), b = a + (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.7);
   fx.bolt(p, Math.random() < 0.22 ? new THREE.Vector3(p.x + (Math.random() - 0.5) * 1.4, 0.02, 0.2) : new THREE.Vector3(c.x + Math.cos(b) * r * 1.15, Math.max(0.05, c.y + Math.sin(b) * h * 0.55), 0.2), 0.05 + Math.random() * 0.06, 0.2, '#6fc4ff');
 }
-function burn(v: Actor, dt: number) { heat += dt * 70; while (heat > 1) { heat--; const h = v.height; fx.emit(v.chest(at).add(v3.set((Math.random() - 0.5) * 0.6, (Math.random() - 0.35) * h * 0.75, (Math.random() - 0.5) * 0.3)), 1, FLAME[Math.floor(Math.random() * 3)]!, 0.7, 0.16 + Math.random() * 0.22, 0.45, -4.5, 1.2); } }
+const TONES = new Map<string, THREE.Color[]>();
+function inTone(c: string) { let t = TONES.get(c); if (!t) { const o = new THREE.Color(c); TONES.set(c, t = [o, o.clone().lerp(new THREE.Color('#ffffff'), 0.35), o.clone().lerp(new THREE.Color('#ffffff'), 0.7)]); } return t; }
+function burn(v: Actor, dt: number, colors: THREE.Color[]) { heat += dt * 70; while (heat > 1) { heat--; const h = v.height; fx.emit(v.chest(at).add(v3.set((Math.random() - 0.5) * 0.6, (Math.random() - 0.35) * h * 0.75, (Math.random() - 0.5) * 0.3)), 1, colors[Math.floor(Math.random() * 3)]!, 0.7, 0.16 + Math.random() * 0.22, 0.45, -4.5, 1.2); } }
 fx.onBreak = (n) => sound.ice(Math.min(0.7, 0.15 + n * 0.05), 1.5);
 
 /** Everything the lab needs to show any part of the game by itself. */
 const lab = {
   /** Checks only: run the fight forward without drawing it. */
   quick: false,
+  /** The lab asks for a dance: which entrance (see dance.ts). */
+  wish: null as number | null,
   speed: 1, tick: () => {}, capsule, pillow, picture, edges, card,
   THREE, renderer, scene, camera, stage, fx, post, director, sound, hud, controls, words, views, trails, wipe, CAST, FORMS, ensure, rite, askHard, still, get picking() { return picking; },
   get game() { return game; }, set game(g: Game) { game = g; },

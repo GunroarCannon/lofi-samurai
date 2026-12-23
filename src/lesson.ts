@@ -5,8 +5,8 @@ import { ROSTER } from './sim/moves';
 
 export interface Step {
   title: string;
-  /** Keys as glyphs (see GLYPH in hud.ts); touch players read `touch` instead. */
-  keys: string; hint: string; touch: string;
+  /** Keys as glyphs (see GLYPH in hud.ts), and the line under them; on glass the line is `touch`, by how the left thumb moves him. */
+  keys: string; hint: string; touch: string | Record<'swipe' | 'stick' | 'dpad', string>;
   /** What the opponent does: nothing, or swing at you now and then. */
   foe?: 'swing' | 'slow';
   /** Fill the frost. */
@@ -19,23 +19,23 @@ const started = (g: Game, ...ids: string[]) => g.events.some((e) => e.type === '
 const hit = (g: Game, ...ids: string[]) => g.events.some((e) => e.type === 'hit' && e.who === 0 && ids.includes(e.move!));
 
 export const STEPS: Step[] = [
-  { title: 'MOVE', keys: '←→', hint: 'Both ways.', touch: 'Drag on the left side, both ways.', done: (g, l) => { const s = g.f[0].state; if (s === 'walkF') l.a++; if (s === 'walkB') l.b++; return l.a > 18 && l.b > 18; } },
-  { title: 'JUMP', keys: 'j', hint: '', touch: 'Drag up.', done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0) },
-  { title: 'JUMP TWICE', keys: 'jj', hint: 'Again, in the air.', touch: 'Drag up, let go, drag up again.', done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.y > 0) },
-  { title: 'JUMP HIGH', keys: 'dj', hint: 'Down, then up.', touch: 'Drag down, then straight up.', done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.heavy) },
-  { title: 'DASH', keys: 'x', hint: 'Or tap a direction twice. Works in the air.', touch: 'The DASH button.', done: (g) => g.events.some((e) => e.type === 'dash' && e.who === 0) },
-  { title: 'LIGHT', keys: 'aa', hint: 'Two quick taps. Hit him.', touch: 'Tap the top right twice.', done: (g) => hit(g, '5JJ') },
-  { title: 'HEAVY', keys: 'k', hint: 'A different special every time.', touch: 'Tap the bottom right. A different special every time.', done: (g) => started(g, '5K', '6K', '4K', '2K', '8K') },
-  { title: 'HEAVY + DIRECTION', keys: '→k', hint: 'Hold one to pick the special yourself.', touch: 'Flick on the bottom right.', done: (g) => started(g, '6K', '4K', '2K', '8K', 'jK') },
+  { title: 'MOVE', keys: '←→', hint: 'Both ways.', touch: { swipe: 'Slide a thumb on the left, both ways.', stick: 'Push the stick, both ways.', dpad: 'Hold ← and then →.' }, done: (g, l) => { const s = g.f[0].state; if (s === 'walkF') l.a++; if (s === 'walkB') l.b++; return l.a > 18 && l.b > 18; } },
+  { title: 'JUMP', keys: 'j', hint: '', touch: { swipe: 'Swipe up.', stick: 'Push it up.', dpad: 'Press ↑.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0) },
+  { title: 'JUMP TWICE', keys: 'jj', hint: 'Again, in the air.', touch: { swipe: 'Swipe up, and up again.', stick: 'Push it up, let go, up again.', dpad: 'Press ↑ twice.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.y > 0) },
+  { title: 'JUMP HIGH', keys: 'dj', hint: 'Down, then up.', touch: { swipe: 'Swipe down, then straight up.', stick: 'Pull it down, then straight up.', dpad: 'Press ↓, then ↑.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.heavy) },
+  { title: 'DASH', keys: 'x', hint: 'Or tap a direction twice. Works in the air.', touch: { swipe: 'Swipe the same way twice. Works in the air.', stick: 'Push the same way twice. Works in the air.', dpad: 'Tap ← or → twice. Works in the air.' }, done: (g) => g.events.some((e) => e.type === 'dash' && e.who === 0) },
+  { title: 'LIGHT', keys: 'aa', hint: 'Two quick taps. Hit him.', touch: 'Two quick taps. Hit him.', done: (g) => hit(g, '5JJ') },
+  { title: 'HEAVY', keys: 'k', hint: 'A different special every time.', touch: 'A different special every time.', done: (g) => started(g, '5K', '6K', '4K', '2K', '8K') },
+  { title: 'HEAVY + DIRECTION', keys: '→k', hint: 'Hold one to pick the special yourself.', touch: 'Hold a direction, or flick A2 that way.', done: (g) => started(g, '6K', '4K', '2K', '8K', 'jK') },
   { title: 'STYLE', keys: 'akk', hint: 'Land different moves. The three marks fill up.', touch: 'Land different moves. The three marks fill up.', cold: true, done: (g) => rankOf(g.f[0]) >= 1 },
-  { title: 'THREE CUTS', keys: 'aaa', hint: 'One mark opens the third cut.', touch: 'Tap the top right three times.', done: (g) => hit(g, '5JJJ') },
-  { title: 'KEEP TAPPING', keys: 'aaaaaa', hint: 'Two marks open the rush.', touch: 'Keep tapping the top right.', done: (g) => started(g, 'RUSH') },
-  { title: 'MIX THEM', keys: 'aka', hint: 'Light, heavy, light.', touch: 'Top, bottom, top.', done: (g) => started(g, 'CROSS') },
-  { title: 'THROW HIM UP', keys: 'j+a', hint: 'Both together.', touch: 'Flick up on the top right.', done: (g) => hit(g, '8J') },
-  { title: 'JUGGLE', keys: 'j+ajaaa', hint: 'Throw him up. Jump after him. Keep cutting.', touch: 'Throw him up, drag up to follow, keep tapping.', done: (g, l) => { if (g.f[0].combo === 0) l.a = 0; if (g.f[0].y > 0 && g.events.some((e) => e.type === 'hit' && e.who === 0)) l.a++; return l.a >= 3; } },
-  { title: 'BLOCK', keys: 'b', hint: 'Hold away from him.', touch: 'Hold the left side away from him.', foe: 'swing', done: (g) => g.events.some((e) => e.type === 'block' && e.who === 1) },
-  { title: 'PARRY', keys: 'p', hint: 'Just before it lands.', touch: 'PARRY, just before it lands.', foe: 'slow', done: (g) => g.events.some((e) => e.type === 'parry' && e.who === 0) },
-  { title: 'SUPER', keys: 'a+k', hint: 'Both together. Add → for the cheap one, ↓ for the big one. Then press the keys it shows you.', touch: 'Two fingers, top and bottom.', frost: true, done: (g) => started(g, 'L', 'L6', 'L2') },
+  { title: 'THREE CUTS', keys: 'aaa', hint: 'One mark opens the third cut.', touch: 'One mark opens the third cut.', done: (g) => hit(g, '5JJJ') },
+  { title: 'KEEP TAPPING', keys: 'aaaaaa', hint: 'Two marks open the rush.', touch: 'Two marks open the rush.', done: (g) => started(g, 'RUSH') },
+  { title: 'MIX THEM', keys: 'aka', hint: 'Light, heavy, light.', touch: 'A1, A2, A1.', done: (g) => started(g, 'CROSS') },
+  { title: 'THROW HIM UP', keys: 'j+a', hint: 'Both together.', touch: 'Flick A1 up, or both together.', done: (g) => hit(g, '8J') },
+  { title: 'JUGGLE', keys: 'j+ajaaa', hint: 'Throw him up. Jump after him. Keep cutting.', touch: 'Throw him up. Jump after him. Keep tapping A1.', done: (g, l) => { if (g.f[0].combo === 0) l.a = 0; if (g.f[0].y > 0 && g.events.some((e) => e.type === 'hit' && e.who === 0)) l.a++; return l.a >= 3; } },
+  { title: 'BLOCK', keys: 'b', hint: 'Hold away from him.', touch: 'Hold away from him.', foe: 'swing', done: (g) => g.events.some((e) => e.type === 'block' && e.who === 1) },
+  { title: 'PARRY', keys: 'p', hint: 'Just before it lands.', touch: { swipe: 'Tap the left side, just before it lands.', stick: 'Tap the stick, just before it lands.', dpad: 'Tap the middle of the cross, just before it lands.' }, foe: 'slow', done: (g) => g.events.some((e) => e.type === 'parry' && e.who === 0) },
+  { title: 'SUPER', keys: 'a+k', hint: 'Both together. Add → for the cheap one, ↓ for the big one. Then press the keys it shows you.', touch: 'Both together. Add → for the cheap one, ↓ for the big one. Then press what it shows you.', frost: true, done: (g) => started(g, 'L', 'L6', 'L2') },
 ];
 
 export class Lesson {

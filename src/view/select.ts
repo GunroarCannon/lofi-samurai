@@ -3,7 +3,8 @@
 import gsap from 'gsap';
 import { ROSTER } from '../sim/moves';
 import { LOOKS } from './fighter';
-import { Hud, TOUCH, TRAITS, letters } from './hud';
+import { Hud, TRAITS, letters } from './hud';
+import { both, cap, currentDevice } from './pads';
 
 const reach = (id: string) => { const b = ROSTER[id]!.moves['5J']!.box; return b.x + b.w; };
 /** 0..1 against everyone who can be picked, never quite empty. */
@@ -19,23 +20,28 @@ function stats(id: string, all: string[]): [string, number][] {
 
 export class Select {
   private root: HTMLElement; private cards: HTMLElement[]; private tiles: HTMLElement[]; private at = -1;
-  constructor(private hud: Hud, private cast: readonly string[], on: { focus: (i: number) => void; choose: () => void }, private words: { ask: [string, string]; stamp: [string, string] }) {
+  constructor(private hud: Hud, private cast: readonly string[], on: { focus: (i: number) => void; choose: () => void }, private words: { ask: [string, string]; stamp: [string, string] }, private glow: { on: boolean; flip: (on: boolean) => void } | null = null) {
     const card = (c: string) => `<div class="card ${c}"><div class="nm worn"></div><ul class="traits"></ul><div class="stats4"></div><div class="chosen">${words.stamp[c === 'a' ? 0 : 1]}</div></div>`;
-    const k = (t: string) => `<b class="k">${t}</b>`;
-    this.root = hud.open('pickp', `${card('a')}${card('b')}<div class="turn"></div><div class="strip">${cast.map((c) => `<button class="tile"><img alt=""><span class="tag">${words.stamp[0]}</span><b>${ROSTER[c]!.name}</b></button>`).join('')}</div>
-      <div class="help">${TOUCH ? '' : `${k('A')}${k('D')} choose ${k('SPACE')} take ${k('ESC')} back`}</div>`);
+    const k = (t: string) => cap(t);
+    this.root = hud.open('pickp', `${card('a')}${card('b')}<div class="turn"></div>${glow ? '<button class="glow"><i></i><span>FULL AURA</span><b></b></button>' : ''}<div class="strip">${cast.map((c) => `<button class="tile"><img alt=""><span class="tag">${words.stamp[0]}</span><b>${ROSTER[c]!.name}</b></button>`).join('')}</div>
+      <div class="help">${both(`${k('A')}${k('D')} choose ${glow ? `${k('W')} full aura ` : ''}${k('SPACE')} take ${k('ESC')} back`, '')}</div>`);
     this.cards = [...this.root.querySelectorAll<HTMLElement>('.card')]; this.tiles = [...this.root.querySelectorAll<HTMLElement>('.tile')];
     this.tiles.forEach((t, i) => {
       t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') on.focus(i); });
       // a finger first looks, then takes
-      t.addEventListener('click', (e) => { e.stopPropagation(); if (TOUCH && this.at !== i) on.focus(i); else on.choose(); });
+      t.addEventListener('click', (e) => { e.stopPropagation(); if (currentDevice() === 'touch' && this.at !== i) on.focus(i); else on.choose(); });
     });
+    this.root.querySelector('.glow')?.addEventListener('click', (e) => { e.stopPropagation(); this.flip(); }); this.mark();
     this.faces();
     gsap.timeline()
       .fromTo(this.tiles, { y: 460, rotation: (i: number) => (i % 2 ? 24 : -20) }, { y: 0, rotation: 0, duration: 0.44, stagger: 0.05, ease: 'back.out(1.35)' }, 0.1)
       .fromTo(this.root.querySelector('.turn'), { yPercent: -260, rotation: -9 }, { yPercent: 0, rotation: 0, duration: 0.34, ease: 'back.out(1.7)' }, 0.2)
       .fromTo(this.root.querySelector('.help'), { yPercent: 300 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' }, 0.5);
   }
+
+  /** Full aura on or off. */
+  flip() { const g = this.glow; if (!g) return; g.on = !g.on; this.mark(); g.flip(g.on); gsap.fromTo(this.root.querySelector('.glow'), { scale: 1.3, rotation: g.on ? -7 : 5 }, { scale: 1, rotation: -2, duration: 0.34, ease: 'back.out(3)' }); }
+  private mark() { const e = this.root.querySelector('.glow'); if (!e) return; e.classList.toggle('on', this.glow!.on); e.querySelector('b')!.textContent = this.glow!.on ? 'ON' : 'OFF'; }
 
   /** Put in whatever portraits are ready; the rest follow as their fighters arrive. */
   faces() { this.tiles.forEach((t, i) => { const img = t.querySelector('img')!, src = this.hud.faces[this.cast[i]!]; img.style.visibility = src ? '' : 'hidden'; if (src && img.src !== src) img.src = src; }); }

@@ -83,7 +83,7 @@ export function startLab(l: Lab) {
           ['Parry a cut', play(() => { place(); queue = [0, 0, PAR, 0]; dq = [ATK, 0]; })],
           ['Clash', play(() => { place(); queue = [SPC, 0]; dq = [SPC, 0]; })],
           ['Wall bounce', play(() => { place(); training.f[0].x = 3300; training.f[1].x = 4300; queue = presses(training.f[0].char, '5JJJ', 1); })],
-          ['Knock out', play(() => { place(); training.f[1].hp = 1; queue = [ATK, 0]; })], ['Lose the hat', play(() => { l.showOnly([0, 1]); l.loseHat(0, -1); })], ['Catch fire (Try-Hard) or wake up (Lofi)', play(() => { l.showOnly([0, 1]); l.kindle(0); })],
+          ['Knock out', play(() => { place(); training.f[1].hp = 1; queue = [ATK, 0]; })], ['Dance: sassy (Blast Girl)', play(() => { place(); l.wish = 0; })], ['Dance: 9mm (Blast Girl)', play(() => { place(); l.wish = 1; })], ['Lose the hat', play(() => { l.showOnly([0, 1]); l.loseHat(0, -1); })], ['Catch fire (Try-Hard) or wake up (Lofi)', play(() => { l.showOnly([0, 1]); l.kindle(0); })],
         ]],
       ];
     },

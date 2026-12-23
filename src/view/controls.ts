@@ -15,6 +15,12 @@ const RIGHT_HALF: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT,
 const PAD: [number, number][] = [[0, UP], [1, DSH], [2, ATK], [3, SPC], [4, PAR], [5, PAR], [6, SUP], [7, SUP], [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT]];
 const PAD_KEY: [number, string][] = [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight'], [0, 'Enter'], [2, 'Enter'], [1, 'Escape'], [9, 'Escape']];
 
+export type TouchMode = 'swipe' | 'stick' | 'dpad';
+/** A circle cut out with a knife. */
+export function rough(x: number, y: number, r: number, seed: number): string {
+  const n = 22; return `${Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, k = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453, q = r * (0.965 + 0.07 * (k - Math.floor(k))); return `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; }).join(' ')} Z`;
+}
+
 export class Controls {
   /** Two players share this machine. */
   two = false;
@@ -30,11 +36,13 @@ export class Controls {
   anyKey: (() => void) | null = null;
   /** Keys that are not part of the fight: Escape, Enter, M... Return true to swallow it. */
   onKey: ((code: string) => boolean) | null = null;
+  /** A pad has been plugged in or woken up. */
+  onPad: ((style: 'xbox' | 'ps') => void) | null = null;
   readonly touchLayer: HTMLDivElement;
 
   constructor() {
     addEventListener('keydown', (e) => {
-      if (e.repeat) return; using('keys');
+      if (e.repeat) return; using('keys'); this.touchLayer.classList.remove('on');
       if (this.onKey?.(e.code)) { e.preventDefault(); return; }
       if (this.two) { const a = LEFT_HALF[e.code] ?? 0, b = RIGHT_HALF[e.code] ?? 0; this.held |= a; this.latched |= a; this.held2 |= b; this.latched2 |= b; if (a || b) e.preventDefault(); this.anyKey?.(); return; }
       const bit = KEYS[e.code];
@@ -44,7 +52,8 @@ export class Controls {
     addEventListener('keyup', (e) => { if (this.two) { this.held &= ~(LEFT_HALF[e.code] ?? 0); this.held2 &= ~(RIGHT_HALF[e.code] ?? 0); return; } const bit = KEYS[e.code]; if (bit) this.held &= ~bit; });
     addEventListener('blur', () => { this.held = this.held2 = 0; });
     this.touchLayer = this.buildTouch();
-    addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') this.touchLayer.classList.add('on'); this.anyKey?.(); });
+    addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { using('touch'); this.touchLayer.classList.add('on'); } this.anyKey?.(); });
+    addEventListener('gamepadconnected', (e) => { this.onPad?.(padStyle((e as GamepadEvent).gamepad.id)); }); if (currentDevice() === 'touch') this.touchLayer.classList.add('on');
   }
 
   /** Forget everything held: after a pause or a change of screen no old press may count. */
@@ -54,14 +63,17 @@ export class Controls {
   names(side: number): [string, string] { return this.two ? (side ? ['K', 'L'] : ['F', 'G']) : currentDevice() === 'keys' ? ['J', 'K'] : [label('J'), label('K')]; }
   /** Pads do not send events: look at them once a frame. One pad with two players belongs to the second. */
   poll() {
-    this.pads = [0, 0]; const live = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
+    let said = false; this.pads = [0, 0]; const live = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
     live.forEach((p, k) => {
       const down = (i: number) => (p.buttons[i]?.pressed ? 1 : 0), [x = 0, y = 0] = p.axes; let m = 0, raw = 0;
       for (const [i, bit] of PAD) if (down(i)) m |= bit;
+      const was = this.padWas[p.index] ?? 0;
       m |= (x < -0.5 ? LEFT : x > 0.5 ? RIGHT : 0) | (y < -0.65 ? UP : y > 0.55 ? DOWN : 0);
-      for (let i = 0; i < 16; i++) raw |= down(i) << i; if (y < -0.65) raw |= 1 << 12; if (y > 0.55) raw |= 1 << 13; if (x < -0.5) raw |= 1 << 14; if (x > 0.5) raw |= 1 << 15;
-      const fresh = raw & ~(this.padWas[p.index] ?? 0), who = this.two ? (live.length > 1 ? Math.min(k, 1) : 1) : 0; this.padWas[p.index] = raw;
-      if (fresh) { using(padStyle(p.id)); this.anyKey?.(); const key = PAD_KEY.find(([i]) => fresh & (1 << i)); if (key && (this.menus() || key[0] === 9)) { this.onKey?.(key[1]); return; } }
+      for (let i = 0; i < 16; i++) raw |= down(i) << i; 
+      // a stick that trembles on the line is still one push: it has to come most of the way back first
+      const lean = (v: number, line: number, bit: number) => { if (v > (was & (1 << bit) ? line * 0.55 : line)) raw |= 1 << bit; }; lean(-y, 0.65, 12); lean(y, 0.55, 13); lean(-x, 0.5, 14); lean(x, 0.5, 15);
+      const fresh = raw & ~was, who = this.two ? (live.length > 1 ? Math.min(k, 1) : 1) : 0; this.padWas[p.index] = raw;
+      if (fresh) { using(padStyle(p.id)); this.touchLayer.classList.remove('on'); this.anyKey?.(); const key = PAD_KEY.find(([i]) => fresh & (1 << i)); if (key && (this.menus() || key[0] === 9)) { if (!said) this.onKey?.(key[1]); /* one controller can show up as two */ said = true; return; } }
       this.pads[who]! |= m; let edge = 0; for (const [i, bit] of PAD) if (fresh & (1 << i)) edge |= bit; if (who) this.latched2 |= edge; else this.latched |= edge;
     });
   }
@@ -75,61 +87,71 @@ export class Controls {
     return v;
   }
 
+  /** How the left thumb moves him. */
+  private how: TouchMode = 'swipe';
+  get mode() { return this.how; }
+  set mode(m: TouchMode) { this.how = m; this.touchDir = 0; this.touchLayer.dataset.mode = m; }
+
+  /** The left thumb moves, the right one has two buttons. Nothing else: a dash is the same way twice, a parry is a tap on the left. */
   private buildTouch(): HTMLDivElement {
-    const layer = document.createElement('div');
-    layer.className = 'touch';
-    const stick = document.createElement('div');
-    stick.className = 'stick';
-    stick.innerHTML = '<i></i>';
-    const rest = document.createElement('div'); rest.className = 'rest';
-    layer.append(rest, stick);
-    for (const [label, bit, cls] of [['DASH', DSH, 'dash'], ['PARRY', PAR, 'parry']] as const) {
-      const b = document.createElement('button');
-      b.textContent = label;
-      b.className = cls;
-      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.touchButtons |= bit; });
-      layer.append(b);
-    }
-    // the right side is two pads: light on top, heavy below; both at once is a super
-    const pads = (['hi', 'lo'] as const).map((c) => { const p = document.createElement('div'); p.className = `pad ${c}`; p.textContent = c === 'hi' ? 'LIGHT' : 'HEAVY'; layer.append(p); return p; });
-    const split = () => (pads[0]!.getBoundingClientRect().bottom + pads[1]!.getBoundingClientRect().top) / 2;
-    const light = (y: number) => { const p = pads[y < split() ? 0 : 1]!; p.classList.add('lit'); setTimeout(() => p.classList.remove('lit'), 90); };
-    const pause = document.createElement('button');
-    pause.className = 'pausebtn'; pause.textContent = 'II'; pause.setAttribute('aria-label', 'Pause');
-    pause.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.onKey?.('Escape'); });
-    layer.append(pause);
-    let moveId = -1, ox = 0, oy = 0;
-    const attacks = new Map<number, { x: number; y: number; t: number }>();
+    const layer = document.createElement('div'); layer.className = 'touch'; layer.dataset.mode = this.how;
+    const arrow = (a: number) => `<path class="way${a / 90}" transform="rotate(${a} 60 60)" d="M46 41 L45 12 Q60 3 75 12 L74 41 L60 54 Z"/><path class="t" transform="rotate(${a} 60 60)" d="M60 16 L68 27 L52 27 Z"/>`;
+    layer.innerHTML = `<div class="base"><svg viewBox="0 0 120 120"><path class="ring" d="${rough(60, 60, 52, 3)}"/><path class="gate" d="M60 14 L67 23 L53 23 Z M60 106 L67 97 L53 97 Z M14 60 L23 53 L23 67 Z M106 60 L97 53 L97 67 Z"/></svg><i class="knob"><svg viewBox="0 0 60 60"><path d="${rough(30, 30, 26, 8)}"/></svg></i></div>
+      <div class="cross"><svg viewBox="0 0 120 120"><path class="under" d="M41 4 L80 3 L82 39 L118 41 L117 80 L81 82 L79 118 L40 116 L39 81 L3 79 L4 40 L39 38 Z"/>${[0, 90, 180, 270].map(arrow).join('')}<circle cx="60" cy="60" r="8"/></svg></div>
+      ${(['a1', 'a2'] as const).map((c, k) => `<div class="act ${c}"><svg viewBox="0 0 120 120"><path class="under" d="${rough(60, 62, 57, 5 + k * 6)}"/><path class="face" d="${rough(60, 59, 49, 12 + k * 5)}"/><path class="cut" d="${k ? 'M22 84 L96 30 L101 37 L30 93 Z M34 96 L104 46 L107 51 L42 101 Z' : 'M24 90 L98 31 L102 36 Z'}"/></svg><b>${c.toUpperCase()}</b></div>`).join('')}
+      <button class="pausebtn" aria-label="Pause"><i></i><i></i></button>`;
+    const q = <T extends HTMLElement>(s: string) => layer.querySelector(s) as T, base = q('.base'), knob = q('.knob'), cross = q('.cross'), acts = [q('.act.a1'), q('.act.a2')];
+    q('.pausebtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); this.onKey?.('Escape'); });
+    let id = -1, ox = 0, oy = 0, moved = false, since = 0, side = 0, lastSide = 0, lastAt = -1e9;
+    const size = () => Math.min(innerWidth, innerHeight);
+    /** (`now` is when the finger moved, not when a slow frame got round to it.) Eight ways. A new push to one side soon after the last one to the same side is a dash. */
+    const steer = (dx: number, dy: number, dead: number, now: number) => {
+      const far = Math.hypot(dx, dy), a = Math.atan2(dy, dx), was = this.touchDir; let d = 0;
+      if (far > dead) d = (Math.cos(a) > 0.42 ? RIGHT : Math.cos(a) < -0.42 ? LEFT : 0) | (Math.sin(a) < -0.5 ? UP : Math.sin(a) > 0.5 ? DOWN : 0);
+      if (d === was) return; this.touchDir = d; if (d) moved = true;
+      const h = d & (LEFT | RIGHT);
+      if (h && h !== side) { this.latched |= h; if (h === lastSide && now - lastAt < 340 && !(d & (UP | DOWN))) { this.touchButtons |= DSH; lastAt = -1e9; this.buzz(12); } else { lastSide = h; lastAt = now; } }
+      if (d & UP && !(was & UP)) this.latched |= UP;
+      side = h; cross.dataset.on = [d & UP && 'u', d & RIGHT && 'r', d & DOWN && 'd', d & LEFT && 'l'].filter(Boolean).join('');
+    };
+    const middle = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] as const; };
+    const push = (dx: number, dy: number) => { const far = Math.hypot(dx, dy), max = size() * 0.085, k = far > max ? max / far : 1; knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`; };
+    const held = new Map<number, { x: number; y: number; which: number; done: boolean }>();
+    const hit = (f: { which: number; done: boolean }, dir = 0) => { if (f.done) return; f.done = true; this.touchButtons |= f.which ? SPC : ATK; if (dir) this.latched |= dir; };
     layer.addEventListener('pointerdown', (e) => {
-      if (e.clientX < innerWidth / 2 && moveId < 0) {
-        moveId = e.pointerId; ox = e.clientX; oy = e.clientY;
-        stick.style.display = 'block'; stick.style.left = `${ox}px`; stick.style.top = `${oy}px`; layer.classList.add('held');
-      } else { attacks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); light(e.clientY); }
+      if (e.clientX < innerWidth / 2) {
+        if (id >= 0) return;
+        id = e.pointerId; moved = false; since = e.timeStamp; layer.classList.add('held'); [ox, oy] = [e.clientX, e.clientY];
+        // the stick and the cross stay where they are; a swipe starts wherever the thumb comes down
+        if (this.how === 'swipe') { base.style.left = `${ox}px`; base.style.top = `${oy}px`; }
+        else { [ox, oy] = middle(this.how === 'dpad' ? cross : base); push(e.clientX - ox, e.clientY - oy); steer(e.clientX - ox, e.clientY - oy, size() * (this.how === 'dpad' ? 0.045 : 0.05), e.timeStamp); }
+        return;
+      }
+      // whichever button is nearer: nobody looks at their thumb
+      const [a, b] = acts.map((n) => { const [x, y] = middle(n); return Math.hypot(e.clientX - x, e.clientY - y); }), f = { x: e.clientX, y: e.clientY, which: a! <= b! ? 0 : 1, done: false };
+      held.set(e.pointerId, f); acts[f.which]!.classList.add('lit'); this.buzz(6);
+      // a flick needs a moment to show itself; everything else goes off at once
+      if (this.touchDir) hit(f); else setTimeout(() => hit(f), 60);
     });
     layer.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== moveId) return;
-      const dx = e.clientX - ox, dy = e.clientY - oy, dead = Math.min(innerWidth, innerHeight) * 0.035;
-      this.touchDir = (dx < -dead ? LEFT : dx > dead ? RIGHT : 0) | (dy < -dead * 1.6 ? UP : dy > dead * 1.6 ? DOWN : 0);
-      const knob = stick.firstChild as HTMLElement;
-      const len = Math.min(1, Math.hypot(dx, dy) / (dead * 3));
-      const a = Math.atan2(dy, dx);
-      knob.style.transform = `translate(${Math.cos(a) * len * 8}vmin, ${Math.sin(a) * len * 8}vmin)`;
+      const f = held.get(e.pointerId);
+      if (f) { const dx = e.clientX - f.x, dy = e.clientY - f.y; if (!f.done && Math.hypot(dx, dy) > size() * 0.045) hit(f, Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? LEFT : RIGHT) : dy < 0 ? UP : DOWN); return; }
+      if (e.pointerId !== id) return;
+      let dx = e.clientX - ox, dy = e.clientY - oy; const dead = size() * (this.how === 'swipe' ? 0.03 : this.how === 'dpad' ? 0.045 : 0.05);
+      // the middle comes along behind the thumb, so turning round is one short move and not a long way back
+      if (this.how === 'swipe') { const far = Math.hypot(dx, dy), max = size() * 0.085; if (far > max) { ox += dx * (1 - max / far); oy += dy * (1 - max / far); dx = e.clientX - ox; dy = e.clientY - oy; base.style.left = `${ox}px`; base.style.top = `${oy}px`; } }
+      push(dx, dy); steer(dx, dy, dead, e.timeStamp);
     });
     const up = (e: PointerEvent) => {
-      if (e.pointerId === moveId) { moveId = -1; this.touchDir = 0; stick.style.display = 'none'; (stick.firstChild as HTMLElement).style.transform = ''; layer.classList.remove('held'); return; }
-      const start = attacks.get(e.pointerId);
-      if (!start) return;
-      attacks.delete(e.pointerId);
-      // a flick on the right half is a directional attack; a tap is neutral (or whatever the stick holds)
-      const dx = e.clientX - start.x, dy = e.clientY - start.y, far = Math.min(innerWidth, innerHeight) * 0.06;
-      let dir = 0;
-      if (Math.hypot(dx, dy) > far) dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? LEFT : RIGHT) : dy < 0 ? UP : DOWN;
-      this.touchButtons |= start.y < split() ? ATK : SPC;
-      if (dir) { this.latched |= dir; }
+      const f = held.get(e.pointerId);
+      if (f) { held.delete(e.pointerId); if (e.type === 'pointerup') hit(f); if (![...held.values()].some((o) => o.which === f.which)) acts[f.which]!.classList.remove('lit'); return; }
+      if (e.pointerId !== id) return;
+      if (!moved && e.type === 'pointerup' && e.timeStamp - since < 260) { this.touchButtons |= PAR; this.buzz(10); }
+      id = -1; this.touchDir = side = 0; cross.dataset.on = ''; knob.style.transform = ''; layer.classList.remove('held'); base.style.left = base.style.top = '';
     };
-    layer.addEventListener('pointerup', up);
-    layer.addEventListener('pointercancel', up);
+    layer.addEventListener('pointerup', up); layer.addEventListener('pointercancel', up);
     document.body.append(layer);
     return layer;
   }
+  private buzz(ms: number) { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); }
 }

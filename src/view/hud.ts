@@ -8,7 +8,8 @@ import { RANKS, ROSTER } from '../sim/moves';
 import { rankOf } from '../sim/game';
 import { P, canvas, dice, enso, swipe } from './brush';
 import { Logo, logoHtml } from './logo';
-import { cap, padPicture } from './pads';
+import { both, cap, currentDevice, padPicture } from './pads';
+import { TouchMode, rough } from './controls';
 
 export const TRAITS: Record<string, string[]> = { lofi: ['KATANA', 'LONG REACH', 'ICE'], fud: ['CANE', 'COUNTERS', 'GOLD'], tryhard: ['KATANA', 'FASTEST', 'FIRE'], blub: ['TRIDENT', 'QUICK', 'WATER'], sudeng: ['HAMMER', 'HEAVY', 'WATER'], walrus: ['GLOVES', 'READS YOU', 'WATER'], blast: ['RAY GUN', 'HAS A ROCKET', 'PINK'], bear: ['PAWS', 'HEAVIEST', 'NEEDS SLEEP'],
   fomo: ['CANE', 'RUSHES IN', 'GOLD'], deep: ['TRIDENT', 'LONGEST REACH', 'WATER'], lava: ['HAMMER', 'BAD MOOD', 'FIRE'], backup: ['GLOVES', 'LEAVES AND RETURNS', 'WATER'], harder: ['KATANA', 'ALWAYS WARM', 'FIRE'] };
@@ -57,6 +58,13 @@ interface Side {
 const MARKS = ['M6 62 C16 40 26 22 47 3 C43 24 33 47 18 66 C14 68 9 67 6 62 Z', 'M47 66 C56 38 68 18 92 0 C90 26 78 50 60 70 C55 73 49 72 47 66 Z', 'M88 70 C98 36 114 12 146 -8 C142 26 126 54 103 75 C97 79 90 77 88 70 Z'];
 export interface Item { label: string; note?: string; /** Greyed out: cannot be chosen yet. */ locked?: boolean; run: () => void | Promise<void> }
 
+/** The steel of the life bar, from its edge down. His has been in the fire. */
+const STEEL: Record<string, string[]> = { any: ['#f6fdff', '#9fdcff', '#4bb0f0', '#1c78c8'], tryhard: ['#fff1e6', '#ff9a86', '#ee2f22', '#a50d10'], harder: ['#fff6dc', '#ffb06a', '#f2451a', '#b01408'] };
+/** CHAPTER 2: the word on one stroke of the brush, the number cut out of a red seal. */
+function chapterTag(t: string): string {
+  const [, word = t, n] = /^(.*?) ?(\d+)?$/.exec(t) ?? [];
+  return `<div class="tag ${n ? 'sealed' : ''}"><i style="background-image:url(${swipe(900, 190, 23, '#040a18', 0.4, 0.1)})"></i><span class="worn">${letters(word, 0.5)}</span>${n ? `<b><svg viewBox="0 0 120 120"><path d="M9 14 L38 7 L83 11 L112 6 L116 42 L111 80 L114 111 L74 115 L41 110 L7 115 L4 71 L10 44 Z"/><path class="in" d="M17 20 L60 16 L104 17 L106 60 L103 104 L60 106 L16 105 L15 62 Z"/></svg><u>${n}</u></b>` : ''}</div>`;
+}
 export class Hud {
   private fight: HTMLElement; private sides: Side[]; private clock: HTMLElement; private ring: HTMLElement; private digits: HTMLElement;
   private stageText: HTMLElement; private flashEl: HTMLElement; private flashV = 0; private shownTime = -1;
@@ -89,7 +97,7 @@ export class Hud {
         <div class="plate"><span class="name"></span><span class="who"></span></div>
         <div class="wins">${Array.from({ length: ROUNDS_TO_WIN }, () => '<svg viewBox="0 0 40 60"><path d="M22 1 C14 20 8 34 3 58 L12 50 C20 38 30 18 37 4 Z"/></svg>').join('')}</div>
         <div class="hits"></div><div class="note"></div>`);
-      const f = el(`frost p${n}`, this.fight, `<div class="count"><u>0</u></div><div class="sheath"><i></i></div><div class="ready">${TOUCH ? 'BOTH' : SUPER} <b>SUPER</b></div><div class="style"><svg viewBox="0 -12 152 92"><defs>${MARKS.map((d, i) => `<clipPath id="m${n}${i}"><path d="${d}"/></clipPath>`).join('')}</defs>${MARKS.map((d, i) => `<g class="mark"><path class="back" d="${d}"/><g clip-path="url(#m${n}${i})"><rect class="fill" x="0" y="-12" width="152" height="92"/></g></g>`).join('')}</svg><span>STYLE</span></div>`);
+      const f = el(`frost p${n}`, this.fight, `<div class="count"><u>0</u></div><div class="sheath"><i></i></div><div class="ready">${SUPER} <b>SUPER</b></div><div class="style"><svg viewBox="0 -12 152 92"><defs>${MARKS.map((d, i) => `<clipPath id="m${n}${i}"><path d="${d}"/></clipPath>`).join('')}</defs>${MARKS.map((d, i) => `<g class="mark"><path class="back" d="${d}"/><g clip-path="url(#m${n}${i})"><rect class="fill" x="0" y="-12" width="152" height="92"/></g></g>`).join('')}</svg><span>STYLE</span></div>`);
       const q = <T extends Element = HTMLElement>(s: string, from: Element = r) => from.querySelector(s) as T;
       return {
         root: r, blade: q('.blade'), lag: q('.lag'), lost: q('.lost'), face: q('.face'), name: q('.name'), who: q('.who'), wins: [...r.querySelectorAll<HTMLElement>('.wins svg')],
@@ -110,10 +118,11 @@ export class Hud {
   poster(on: boolean) { document.body.classList.toggle('poster', on); }
 
   /** Which keys make a super, when two share a keyboard. */
-  prompts(two: [string, string][] | null) { this.fight.classList.toggle('duel', !!two); this.fight.querySelectorAll('.ready').forEach((e, i) => { e.innerHTML = `${TOUCH ? 'BOTH' : two ? two[i]!.join('+') : SUPER} <b>SUPER</b>`; }); }
+  prompts(two: [string, string][] | null) { this.fight.classList.toggle('duel', !!two); this.fight.querySelectorAll('.ready').forEach((e, i) => { e.innerHTML = `${two ? two[i]!.join('+') : SUPER} <b>SUPER</b>`; }); }
   setup(g: Game, you: number, tags?: [string?, string?]) {
     this.sides.forEach((s, i) => {
       const char = g.f[i]!.char;
+      s.blade.querySelectorAll('stop').forEach((e, k) => e.setAttribute('stop-color', (STEEL[char] ?? STEEL.any!)[k]!));
       s.name.innerHTML = letters(ROSTER[char]!.name, 0.6);
       s.who.textContent = tags?.[i] ?? (i === you ? 'YOU' : 'CPU');
       const img = s.face.querySelector('img')!; if (this.faces[char]) img.src = this.faces[char]!;
@@ -288,7 +297,7 @@ export class Hud {
 
   /** The opening. A press while it plays jumps to its end; the next one goes on. */
   title(on: { pen: () => void; brush: () => void; stamp: () => void; letter: (i: number) => void }, skip = false) {
-    const s = this.open('title', `<div class="dark"></div><div class="mark">${logoHtml()}</div><div class="go"><i class="ink"></i><span>${TOUCH ? 'TAP' : 'CLICK'} TO CONTINUE</span></div>`), q = gsap.utils.selector(s);
+    const s = this.open('title', `<div class="dark"></div><div class="mark">${logoHtml()}</div><div class="go"><i class="ink"></i><span>${both('CLICK', 'TAP')} TO CONTINUE</span></div>`), q = gsap.utils.selector(s);
     gsap.set(q('.go'), { visibility: 'hidden' });
     const tl = this.tl = new Logo(s).opening({ ...on, stamp: () => { gsap.set(q('.dark'), { opacity: 0 }); on.stamp(); } });
     tl.set(q('.go'), { visibility: 'visible' }, '-=0.05')
@@ -302,7 +311,7 @@ export class Hud {
 
   /** A page of big choices on the left third; the fighter has the right one. */
   sheet(head: string, list: Item[], onFocus: (i: number) => void, at = 0, traits?: (i: number) => string[], cls = '') {
-    const s = this.open(`sheet ${list.length > 5 ? 'many' : ''} ${cls}`, `<h2 class="worn">${letters(head, 0.7)}</h2><nav></nav><ul class="traits"></ul><div class="help">${TOUCH ? '' : `${key('W')}${key('S')} choose ${key('SPACE')} go ${key('ESC')} back`}</div>`), q = gsap.utils.selector(s);
+    const s = this.open(`sheet ${list.length > 5 ? 'many' : ''} ${cls}`, `<h2 class="worn">${letters(head, 0.7)}</h2><nav></nav><ul class="traits"></ul><div class="help">${both(`${key('W')}${key('S')} choose ${key('SPACE')} go ${key('ESC')} back`, '')}</div>`), q = gsap.utils.selector(s);
     const els = this.menu(s.querySelector('nav')!, list, true, (i) => {
       onFocus(i);
       if (!traits) return;
@@ -317,7 +326,7 @@ export class Hud {
 
   /** The first page: the list hangs on a slant, and the chosen word is thrown across the screen on a brush stroke. */
   main(list: Item[], onFocus: (i: number) => void, at = 0) {
-    const s = this.open(`sheet main ${list.length > 7 ? 'eight' : ''}`, `<div class="mark">${logoHtml()}</div><nav></nav><div class="help">${TOUCH ? '' : `${key('W')}${key('S')} choose ${key('SPACE')} go`}</div>`), q = gsap.utils.selector(s);
+    const s = this.open(`sheet main ${list.length > 7 ? 'eight' : ''}`, `<div class="mark">${logoHtml()}</div><nav></nav><div class="help">${both(`${key('W')}${key('S')} choose ${key('SPACE')} go`, '')}</div>`), q = gsap.utils.selector(s);
     new Logo(s.querySelector('.mark')!).whole();
     this.strokes ??= [5, 17, 29].map((n) => `url(${swipe(1400, 250, n, '#040a18', 0.42, n === 17 ? -0.1 : 0.12)})`);
     let was = -1;
@@ -365,7 +374,7 @@ export class Hud {
       x.globalAlpha = 1;
       return c;
     };
-    const s = this.open('vs', `<div class="half a"></div><div class="half b"></div><div class="grime"></div>${names.map((n, i) => `<div class="who ${i ? 'b' : 'a'}"><div class="gear" style="background-image:url(${enso(560, '#0a1a30', 15 + i * 8)})"></div><div class="gear in" style="background-image:url(${enso(420, '#7fb4d2', 40 + i * 5)})"></div><div class="nm worn" style="--fit:${Math.min(1, 6 / n.length)}">${letters(n, 1.15)}</div></div>`).join('')}<div class="tag">${tag}</div>`), q = gsap.utils.selector(s);
+    const s = this.open('vs', `<div class="half a"></div><div class="half b"></div><div class="grime"></div>${names.map((n, i) => `<div class="who ${i ? 'b' : 'a'}"><div class="gear" style="background-image:url(${enso(560, '#0a1a30', 15 + i * 8)})"></div><div class="gear in" style="background-image:url(${enso(420, '#7fb4d2', 40 + i * 5)})"></div><div class="nm worn" style="--fit:${Math.min(1, 6 / n.length)}">${letters(n, 1.15)}</div></div>`).join('')}${chapterTag(tag)}`), q = gsap.utils.selector(s);
     s.querySelector('.half.a')!.append(tear(left, true)); s.querySelector('.half.b')!.append(tear(right, false));
     this.tl = gsap.timeline()
       .fromTo(q('.half.a'), { xPercent: -105, yPercent: -12, rotation: -7 }, { xPercent: 0, yPercent: 0, rotation: 0, duration: 0.26, ease: 'power4.in' }, 0)
@@ -377,7 +386,9 @@ export class Hud {
       .fromTo(q('.who.a .l u'), { scale: 5, opacity: 0, rotation: -40 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.16, stagger: 0.04, ease: 'power4.in' }, 0.75)
       .fromTo(q('.who.b .l u'), { scale: 5, opacity: 0, rotation: 40 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.16, stagger: 0.04, ease: 'power4.in' }, 1.0)
       .add(() => hits(2), 1.2)
-      .fromTo(q('.tag'), { scaleX: 0 }, { scaleX: 1, duration: 0.25, ease: 'expo.out' }, 1.35);
+      .fromTo(q('.tag > i'), { scaleX: 0, transformOrigin: '0 50%' }, { scaleX: 1, duration: 0.26, ease: 'expo.out' }, 1.3)
+      .fromTo(q('.tag > span .l u'), { yPercent: -180, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.2, stagger: 0.025, ease: 'back.out(1.6)' }, 1.4);
+    if (tag !== 'VERSUS' && q('.tag b').length) this.tl.fromTo(q('.tag b'), { scale: 4.5, opacity: 0, rotation: -60 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.17, ease: 'power4.in' }, 1.62);
     return this.tl;
   }
 
@@ -400,7 +411,7 @@ export class Hud {
   scene() { this.stageTalk().querySelector('.box')!.innerHTML = ''; }
   private stageTalk() {
     let s = this.screen;
-    if (!s?.classList.contains('talk')) { s = this.open('talk', `<i class="bar t"></i><i class="bar b"></i><div class="box"></div><div class="help">${TOUCH ? 'tap' : key('SPACE')}</div>`); gsap.fromTo(s.querySelectorAll('.bar'), { scaleY: 0 }, { scaleY: 1, duration: 0.35, ease: 'expo.out' }); }
+    if (!s?.classList.contains('talk')) { s = this.open('talk', `<i class="bar t"></i><i class="bar b"></i><div class="box"></div><div class="help">${both(key('SPACE'), 'tap')}</div>`); gsap.fromTo(s.querySelectorAll('.bar'), { scaleY: 0 }, { scaleY: 1, duration: 0.35, ease: 'expo.out' }); }
     return s;
   }
   line(name: string, text: string, side: number) {
@@ -415,10 +426,12 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- the tutorial
+  /** How the left thumb moves him on glass (see controls.ts). */
+  thumb: TouchMode = 'swipe';
   lesson(step: Step | null, n = 0, total = 0) {
     this.lessonEl?.remove(); this.lessonEl = null;
     if (!step) return;
-    const e = this.lessonEl = el('lesson', document.body, `<div class="n">${n + 1}<small>/${total}</small></div><h2 class="worn">${letters(step.title, 0.6)}</h2>${TOUCH ? '' : `<div class="keys">${glyphs(step.keys)}</div>`}<p>${TOUCH ? step.touch : step.hint}</p>`), q = gsap.utils.selector(e);
+    const e = this.lessonEl = el('lesson', document.body, `<div class="n">${n + 1}<small>/${total}</small></div><h2 class="worn">${letters(step.title, 0.6)}</h2><div class="keys">${glyphs(step.keys)}</div><p>${both(step.hint, typeof step.touch === 'string' ? step.touch : step.touch[this.thumb])}</p>`), q = gsap.utils.selector(e);
     gsap.timeline()
       .fromTo(q('.n'), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: 0.3, ease: 'back.out(2)' }, 0)
       .fromTo(q('h2 .l u'), { x: -500, skewX: 40 }, { x: 0, skewX: 0, duration: 0.3, stagger: 0.018, ease: 'expo.out' }, 0.04)
@@ -438,10 +451,10 @@ export class Hud {
   /** A column of choices worked with keys, touch or mouse. */
   private menu(root: HTMLElement, list: Item[], big = false, onFocus?: (i: number) => void, at = 0) {
     const els = list.map((it, i) => {
-      const b = el(`item ${it.locked ? 'locked' : ''}`, root, `<i class="ink"></i><span>${big ? letters(it.label, 0.5) : it.label}</span>${it.note ? `<small>${it.note}</small>` : ''}`, 'button');
+      const b = el(`item ${it.locked ? 'locked' : ''}`, root, `<i class="ink"></i><span>${big ? letters(it.label, 0.5) : it.label}</span>${it.note ? `<small><em>${it.note}</em></small>` : ''}`, 'button');
       // the list moves when a line is chosen: a mouse lying still under it has not pointed at anything
       b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && this.items?.at !== i) { this.focus(i); this.onTick?.(); } });
-      b.addEventListener('click', (e) => { e.stopPropagation(); if (TOUCH && big && this.items?.at !== i) { this.focus(i); this.onTick?.(); return; } this.focus(i); this.nav(0); });
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (currentDevice() === 'touch' && big && this.items?.at !== i) { this.focus(i); this.onTick?.(); return; } this.focus(i); this.nav(0); });
       return b;
     });
     this.items = { els, list, at: -1, big, onFocus };
@@ -485,7 +498,7 @@ export class Hud {
     if (!q) { const e = this.keyEl; if (!e) return; this.keyEl = null; this.keyAt = -1; gsap.to(e, { scale: 1.7, opacity: 0, duration: 0.2, ease: 'power3.in', onComplete: () => e.remove() }); return; }
     const e = this.keyEl ??= el('qte', document.body, `<div class="tick"></div><b class="cap"></b><div class="pips">${'<i></i>'.repeat(q.total)}</div>`);
     if (q.at !== this.keyAt) {
-      this.keyAt = q.at; const cap = e.querySelector<HTMLElement>('.cap')!; cap.textContent = TOUCH ? (q.light ? 'TOP' : 'BOTTOM') : q.names[q.light ? 0 : 1]; cap.className = `cap ${q.light ? 'light' : 'heavy'}`;
+      this.keyAt = q.at; const cap = e.querySelector<HTMLElement>('.cap')!; cap.textContent = q.names[q.light ? 0 : 1]; cap.className = `cap ${q.light ? 'light' : 'heavy'}`;
       e.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < q.hits));
       gsap.fromTo(cap, { scale: 2.6, rotation: q.at % 2 ? 26 : -26, opacity: 0 }, { scale: 1, rotation: q.at % 2 ? 4 : -4, opacity: 1, duration: 0.14, ease: 'power3.out', overwrite: true });
     }
@@ -538,18 +551,18 @@ export class Hud {
   }
   /** One line under a picture. The next one takes its place. */
   tale(text: string) {
-    let s = this.screen; if (!s?.classList.contains('tale')) s = this.open('talk tale', `<p></p><div class="help">${TOUCH ? 'tap' : key('SPACE')}</div>`);
+    let s = this.screen; if (!s?.classList.contains('tale')) s = this.open('talk tale', `<p></p><div class="help">${both(key('SPACE'), 'tap')}</div>`);
     const p = s.querySelector('p')!; p.innerHTML = text.split(' ').map((w) => `<span>${w}</span>`).join(' ');
     gsap.fromTo(p.querySelectorAll('span'), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.2, stagger: 0.05, ease: 'power2.out' });
   }
   /** Black, and one line. */
   card(text: string) {
-    const s = this.open('talk card', `<p>${text.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</p><div class="help">${TOUCH ? 'tap' : key('SPACE')}</div>`);
+    const s = this.open('talk card', `<p>${text.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</p><div class="help">${both(key('SPACE'), 'tap')}</div>`);
     gsap.fromTo(s.querySelectorAll('p span'), { opacity: 0 }, { opacity: 1, duration: 0.12, stagger: 0.09, delay: 0.35 });
   }
   /** The end of the story. */
   end(text: string) {
-    const s = this.open('end', `<h2 class="worn">${letters(text, 0.8)}</h2><div class="help">${TOUCH ? 'tap' : key('SPACE')}</div>`);
+    const s = this.open('end', `<h2 class="worn">${letters(text, 0.8)}</h2><div class="help">${both(key('SPACE'), 'tap')}</div>`);
     gsap.fromTo(s.querySelectorAll('.l u'), { scale: 4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, stagger: 0.05, ease: 'power4.in', delay: 0.4 });
   }
 
@@ -573,7 +586,7 @@ export class Hud {
       <div class="cols"><section class="s1"><h4>STRINGS</h4><ul>${def.strings.map((s) => one(s.keys, s.name, s.note)).join('')}</ul></section>
       <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${one('jk', n['8K']!, 'On the ground.')}${one('k', n.jK!, 'In the air.')}</ul>
       <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul></section>
-      <section><h4>CONTROLS</h4><p class="keysline">${TOUCH ? 'Left side: move<br>Top right: light<br>Bottom right: heavy<br>Both at once: super<br>Flick: add a direction' : `${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('SHIFT')} dash, air dash<br>${key('Q')} parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
+      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('SHIFT')} dash, air dash<br>${key('Q')} parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>${key('PARRY', 'w')} on the left: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
     const b = o.querySelector<HTMLElement>('.back')!;
     b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
     this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0);
@@ -586,7 +599,23 @@ export class Hud {
       .fromTo(q('.keysline, .back'), { y: 160, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, stagger: 0.08, ease: 'power3.out' }, 0.35);
   }
   /** What every button does: the pad, drawn, and the keyboard beside it. */
-  pads(back: () => void) {
+  /** On glass: the three ways to move, each drawn, and what the two buttons do. */
+  private glass(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void }) {
+    const says: Record<TouchMode, string[]> = {
+      swipe: ['Slide a thumb anywhere on the left', 'Swipe the same way twice'], stick: ['Push the stick', 'Push the same way twice'], dpad: ['Hold an arrow', 'Tap the same arrow twice'],
+    }, taps: Record<TouchMode, string> = { swipe: 'Tap the left side', stick: 'Tap the stick', dpad: 'Tap the middle' };
+    const o = this.over = el('over moves glass', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters('CONTROLS', 0.7)}</h2><nav></nav>
+      <div class="hands"><svg viewBox="0 0 400 210"><path class="phone" d="M14 8 L388 5 L395 24 L391 196 L382 205 L16 203 L6 190 L9 20 Z"/><path class="half" d="M200 14 L198 198"/><g class="m swipe"><path class="go" d="M54 134 C74 100 112 98 146 112"/><path class="tip" d="M160 118 L139 119 L150 100 Z"/><path class="thumb" d="${rough(54, 138, 17, 3)}"/></g><g class="m stick"><path class="ring" d="${rough(94, 128, 46, 4)}"/><path class="thumb" d="${rough(112, 122, 21, 7)}"/></g><g class="m dpad"><path class="ring" d="M78 82 L111 81 L112 111 L142 112 L141 145 L112 146 L111 175 L78 174 L77 146 L47 145 L48 112 L77 111 Z"/></g><path class="b1" d="${rough(294, 150, 32, 5)}"/><path class="b2" d="${rough(350, 96, 32, 9)}"/><text x="294" y="162">A1</text><text x="350" y="108">A2</text></svg>
+      <ul></ul></div>`), q = gsap.utils.selector(o), modes: TouchMode[] = ['swipe', 'stick', 'dpad'], hands = o.querySelector<HTMLElement>('.hands')!, u = hands.querySelector('ul')!;
+    const show = (m: TouchMode) => { hands.dataset.mode = m; u.innerHTML = [['Move', says[m][0]!], ['Dash', says[m][1]!], ['Parry', taps[m]], ['A1', 'Light'], ['A2', 'Heavy'], ['A1+A2', 'Super'], ['Flick', 'Add a direction to A1 or A2']].map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join(''); gsap.fromTo(u.children, { x: 260, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, stagger: 0.02, ease: 'power4.out' }); };
+    let at = touch.at; const list: Item[] = [...modes.map((m, i) => ({ label: ['SWIPE', 'JOYSTICK', 'D-PAD'][i]!, run: () => { at = m; touch.pick(m); this.thumb = m; mark(); show(m); } })), { label: 'BACK', run: back }];
+    const els = this.menu(o.querySelector('nav')!, list, false, (i) => show(modes[i] ?? at), modes.indexOf(at)), mark = () => els.forEach((e, i) => e.classList.toggle('chosen', modes[i] === at)); mark();
+    gsap.timeline().fromTo(q('.veil'), { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0).fromTo(q('.band'), { scaleX: 0, rotation: 8 }, { scaleX: 1, rotation: 0, duration: 0.34, ease: 'expo.out' }, 0)
+      .fromTo(q('h2 .l u'), { yPercent: -300, rotation: 40 }, { yPercent: 0, rotation: 0, duration: 0.32, stagger: 0.04, ease: 'back.out(1.8)' }, 0.05)
+      .fromTo(els, { x: -700, rotation: -8 }, { x: 0, rotation: 0, duration: 0.34, stagger: 0.05, ease: 'back.out(1.4)' }, 0.1).fromTo(q('.hands svg'), { scale: 1.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.24, ease: 'power4.in' }, 0.12);
+  }
+  pads(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void }) {
+    if (currentDevice() === 'touch') { if (!this.over) this.kept = this.items; this.over?.remove(); this.over = null; this.items = null; this.glass(back, touch); return; }
     if (!this.over) this.kept = this.items;
     this.over?.remove(); this.over = null; this.items = null;
     const row = (k: string, what: string) => `<li><span class="keys">${k}</span><b>${what}</b></li>`, raw = (t: string, c = '') => `<b class="k ${c}">${t}</b>`;
@@ -606,6 +635,8 @@ export class Hud {
       .fromTo(q('li'), { x: 460, opacity: 0 }, { x: 0, opacity: 1, duration: 0.3, stagger: 0.025, ease: 'power4.out' }, 0.16)
       .fromTo(q('.keysline, .back'), { y: 160, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, stagger: 0.08, ease: 'power3.out' }, 0.35);
   }
+  /** A word in the corner that goes away by itself. */
+  toast(t: string) { document.querySelector('.toast')?.remove(); const e = el('toast', document.body, `<span>${t}</span>`); gsap.timeline({ onComplete: () => e.remove() }).fromTo(e, { yPercent: -220, rotation: -6 }, { yPercent: 0, rotation: -2, duration: 0.3, ease: 'back.out(1.8)' }).to(e, { yPercent: -260, duration: 0.24, ease: 'power3.in' }, 2.2); }
   private dropOverlay() { this.over?.remove(); this.over = null; this.items = null; }
   /** The overlay leaves the way it came, and a menu under it takes the keys again. */
   resume() {

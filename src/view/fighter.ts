@@ -9,7 +9,7 @@ import { TUMBLE, moveOf } from '../sim/game';
 import { PRINT, PRINT_INK, PRINT_MAP, PRINT_PARS } from './print';
 import { Ghosts } from './fx';
 import { Wave } from './wave';
-import { FIRE_FACE, FIRE_PARS, FIRE_VERT, FireUniforms, Fuel, flameShell } from './blaze';
+import { FIRE_FACE, FIRE_PARS, FIRE_VERT, FireUniforms, Fuel, Own, flameShell } from './blaze';
 import { Hair } from './hair';
 import { Hat } from './hat';
 import { Aura } from './aura';
@@ -192,7 +192,7 @@ const FLOW: Partial<Record<SimFighter['state'], number>> = { idle: 0.26, walkF: 
 /** The far ends of the body arrive a little after the middle. */
 const LATE: [RegExp, number][] = [[/Hand|Foot|Toe/, 1.35], [/ForeArm|Head|Neck|Leg/, 1.15], [/Hips|Spine/, 0.85]];
 interface Joint { bone: THREE.Bone; raw: THREE.Quaternion; shown: THREE.Quaternion; off: THREE.Quaternion; late: number }
-const STILL = new THREE.Quaternion(), OUT = new THREE.Vector3(0, 0, 1), ABOVE = new THREE.Vector3(0, 1, 0);
+const STILL = new THREE.Quaternion(), OUT = new THREE.Vector3(0, 0, 1), ABOVE = new THREE.Vector3(0, 1, 0), SCALE = new THREE.Vector3();
 
 const ramp = (filter: THREE.MagnificationTextureFilter) => {
   const t = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]), 3, 1);
@@ -202,12 +202,12 @@ const ramp = (filter: THREE.MagnificationTextureFilter) => {
 };
 const gradient = ramp(THREE.NearestFilter), rolled = ramp(THREE.LinearFilter);
 
-export function toon(src: THREE.Material, rim: THREE.Color, paint: Look['paint'] = undefined, tails: Record<string, { value: unknown }> | null = null, fire: FireUniforms | null = null, fuel: Fuel = 'fire'): THREE.MeshToonMaterial {
+export function toon(src: THREE.Material, rim: THREE.Color, paint: Look['paint'] = undefined, tails: Record<string, { value: unknown }> | null = null, fire: FireUniforms | null = null, fuel: Fuel = 'fire', own?: Own): THREE.MeshToonMaterial {
   const s = src as THREE.MeshStandardMaterial;
   // both sides: where a seam in the skin opens a hair, the far wall shows instead of the ink shell
   const m = new THREE.MeshToonMaterial({ side: THREE.DoubleSide, map: s.map ?? null, color: s.color ?? new THREE.Color('#fff'), gradientMap: gradient });
   // the two looks compile to different programs; three.js would otherwise share the first one
-  m.customProgramCacheKey = () => `toon${paint ? JSON.stringify(paint) : ''}${tails ? '-tails' : ''}${fire ? `-${fuel}` : ''}`;
+  m.customProgramCacheKey = () => `toon${paint ? JSON.stringify(paint) : ''}${tails ? '-tails' : ''}${fire ? `-${fuel}${own ? JSON.stringify(own) : ''}` : ''}`;
   m.userData.flash = { value: 0 };
   m.userData.rim = { value: rim };
   m.userData.ink = { value: 0 };
@@ -245,7 +245,7 @@ export function toon(src: THREE.Material, rim: THREE.Color, paint: Look['paint']
         vec3 printed = mix(vec3(0.0015, 0.004, 0.012), vec3(0.008, 0.045, 0.13), smoothstep(0.42, 0.46, key + lum * 0.12));
         printed = mix(printed, vec3(0.9, 1.35, 1.6), smoothstep(0.34, 0.4, lum) * smoothstep(0.76, 0.8, key + lum * 0.1));
         printed += vec3(0.25, 0.7, 1.1) * smoothstep(0.55, 0.62, rimTerm);
-        ${fire ? FIRE_FACE(fuel) : ''}
+        ${fire ? FIRE_FACE(fuel, own) : ''}
         ${PRINT_INK}
         outgoingLight = mix(outgoingLight, printed, uPoster);
         outgoingLight = mix(outgoingLight, vec3(1.6), uFlash);
@@ -307,7 +307,9 @@ export class FighterView {
   shut = false; private flames: THREE.Object3D[] = [];
   /** The water under someone without legs. */
   wave: Wave | null = null;
-  private aura: Aura | null = null; private aloft = 0;
+  private aura: Aura | null = null; private aloft = 0; /** How much of the model's height is the floating, taken off again before the feet are measured. */ private raised = 0;
+  /** Stands in the flame, whoever it is. */
+  lit = false;
   /** Looks this way (radians) whatever the fight says: for scenes. */
   heading: number | null = null; private lastD = 0;
   private swim: { bone: THREE.Bone; rest: THREE.Quaternion; frame: THREE.Quaternion }[] = []; private stroke = 0;
@@ -350,12 +352,14 @@ export class FighterView {
     this.root.add(this.pivot); this.pivot.add(this.inner); this.inner.add(this.model);
     const rim = new THREE.Color(this.look.rim), tails = this.look.tails ? this.bend3 : null;
     let radius = 1;
+    // whoever has no fire of their own burns in the colour of their blade
+    const own = (mesh: THREE.Mesh): Own | undefined => { if (this.look.fuel) return undefined; const g = mesh.geometry; g.computeBoundingBox(); const b = g.boundingBox!; return { tone: this.look.trail, lo: b.min.y, hi: b.max.y }; };
     this.model.traverse((o) => {
       if ((o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone);
       const mesh = o as THREE.SkinnedMesh;
       if (!mesh.isMesh) return;
       mesh.frustumCulled = false;
-      const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => toon(m, rim, this.look.paint, tails, this.look.fuel ? this.fire : null, this.look.fuel));
+      const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => toon(m, rim, this.look.paint, tails, this.fire, this.look.fuel ?? 'own', own(mesh)));
       if (this.look.soft) for (const m of mats) m.gradientMap = rolled;
       this.materials.push(...mats);
       mesh.material = mats.length === 1 ? mats[0]! : mats;
@@ -372,7 +376,7 @@ export class FighterView {
       line.frustumCulled = false;
       mesh.parent!.add(line);
     }
-    if (this.look.fuel) for (const mesh of meshes) for (const m of flameShell(radius, this.fire, this.look.fuel)) {
+    for (const mesh of meshes) for (const m of flameShell(radius, this.fire, this.look.fuel ?? 'own', own(mesh))) {
       const f = new THREE.SkinnedMesh(mesh.geometry, m);
       f.position.copy(mesh.position); f.quaternion.copy(mesh.quaternion); f.scale.copy(mesh.scale); f.bind(mesh.skeleton, mesh.bindMatrix);
       f.frustumCulled = false; f.visible = false; mesh.parent!.add(f); this.flames.push(f);
@@ -399,7 +403,6 @@ export class FighterView {
     // a tail instead of legs: remember how each of its bones lies, so it can swim from there
     for (let i = 0; this.bones.has(`Tail${i}`); i++) { const b = this.bones.get(`Tail${i}`)!; this.swim.push({ bone: b, rest: b.quaternion.clone(), frame: b.parent!.getWorldQuaternion(new THREE.Quaternion()) }); }
     if (this.bones.has('Hair0_0')) this.hair = new Hair(this.bones, this.bones.get('Head')!);
-    if (this.look.float || this.look.aura) { this.aura = new Aura(this.look.trail, this.height); this.root.add(this.aura.group); }
     if (this.look.hover) { this.wave = new Wave(this.look.trail); this.wave.mesh.visible = false; }
     for (const clip of gltf.animations) {
       this.inPlace(clip);
@@ -725,12 +728,13 @@ export class FighterView {
     const wide = 1 / Math.sqrt(Math.max(0.4, this.squash));
     this.root.scale.set(wide, this.squash, wide);
 
+    this.model.position.y -= this.raised; this.raised = 0;
     this.root.updateMatrixWorld(true);
     if (!frozen) {
       const lying = ['down', 'getup', 'ko'].includes(p.state) && p.y === 0;
       const standing = this.feet.length > 0 && p.y === 0 && !lying && !['airHit', 'dash', 'backdash'].includes(p.state);
       // a body on the floor touches it with whatever part is lowest, not with its feet
-      const off = lying ? -(this.lowestSkin() - this.groundFix) : standing ? this.footRest - (this.lowestFoot() - this.groundFix) : 0;
+      const off = lying ? -(this.lowestSkin() - this.groundFix) : standing ? this.footRest + (this.dancer?.air ?? 0) * this.model.getWorldScale(SCALE).y - (this.lowestFoot() - this.groundFix) : 0;
       // in the middle of a somersault the feet are nowhere near the floor, and must not be pulled to it
       if (!(turning && Math.abs(flip) + Math.abs(roll) > 1e-3)) {
       const next = this.groundFix + (Math.max(-1.2, Math.min(0.6, off)) - this.groundFix) * Math.min(1, dt * (lying ? 40 : 25));
@@ -742,13 +746,17 @@ export class FighterView {
     if (this.look.float) {
       const down = ['down', 'getup', 'ko', 'airHit', 'hit'].includes(p.state), want = down || p.y > 0 ? 0 : p.state === 'attack' || p.state === 'crouch' ? 0.4 : 1;
       if (!frozen) this.aloft += (want - this.aloft) * Math.min(1, dt * 7);
-      const up = this.look.float * this.aloft; this.model.position.y += up + 0.03 * this.aloft * Math.sin(this.clock * 2.1);
+      const c = this.clock, k = this.aloft; this.raised = this.look.float * k + 0.045 * k * Math.sin(c * 1.9); this.model.position.y += this.raised;
+      // nobody stands on air: one knee is drawn up, the other leg trails, both drift, and at speed they stream out behind
+      const go = dt > 0 && !frozen ? THREE.MathUtils.clamp(((x - this.lastX) / dt) * p.facing, -5, 9) : this.glide; this.glide += (go - this.glide) * Math.min(1, dt * 6);
+      const s = this.glide * 0.085 * k, a = 0.09 * Math.sin(c * 1.9 + 0.7) * k, b = 0.09 * Math.sin(c * 1.9 + 2.4) * k, drawn = k * Math.max(0.15, 1 - Math.abs(this.glide) * 0.16);
+      this.swing('LeftUpLeg', -0.72 * drawn + s + a); this.swing('LeftLeg', 1.12 * drawn + Math.abs(s) * 0.5 + a); this.swing('RightUpLeg', -0.06 * drawn + s * 1.15 + b); this.swing('RightLeg', 0.42 * drawn + Math.abs(s) * 0.7 - b);
       // toes hang when nothing is under them
-      for (const b of this.toes) b.rotateX(0.55 * this.aloft);
+      for (const t of this.toes) t.rotateX(0.62 * k);
       this.root.updateMatrixWorld(true);
-      this.aura?.update(frozen ? 0 : dt, this.yaw, y, dt > 0 ? (x - this.lastX) / dt : 0, this.inkV > 0.4 || this.posterV > 0 || p.state === 'ko' || p.state === 'down' ? 0 : 1);
     }
-    if (this.look.aura) this.aura?.update(frozen ? 0 : dt, this.yaw, y, dt > 0 ? (x - this.lastX) / dt : 0, this.inkV > 0.4 || this.posterV > 0 || p.state === 'ko' || p.state === 'down' ? 0 : 1);
+    if (!this.aura && (this.lit || this.look.aura || this.look.float)) { this.aura = new Aura(this.look.trail, this.height, this.girth()); this.root.add(this.aura.group); }
+    if (this.aura) this.burnRound(p, x, y, dt, frozen, !!(this.lit || this.look.aura || this.look.float));
     this.weapon.visible = !this.seat;
     if (this.seat) {
       // in the cockpit: small, tipped with it, and looking a little more our way
@@ -793,5 +801,25 @@ export class FighterView {
   face(out = new THREE.Vector3()) { return (this.bones.get('Head') ?? this.root).getWorldPosition(out); }
 
   /** World point near the chest, for sparks and the camera. */
+  private glide = 0;
+  /** Half the width of the body at the belt, in metres, from the model as it was made. */
+  private girth() {
+    const m = this.skin[0]?.mesh; if (!m) return 0.26;
+    const a = m.geometry.attributes.position!, xs: number[] = []; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!, tall = b.max.y - b.min.y;
+    for (let i = 0; i < a.count; i += 3) { const k = (a.getY(i) - b.min.y) / tall; if (k > 0.32 && k < 0.48) xs.push(Math.abs(a.getX(i))); }
+    xs.sort((p, q) => p - q); return Math.min(0.42, (xs[Math.floor(xs.length * 0.95)] ?? 0.13) / tall) * this.height;
+  }
+  /** Turn a bone about the line through both hips: plus is back, minus is forward and up. */
+  private swing(name: string, angle: number) {
+    const b = this.bones.get(name); if (!b?.parent) return;
+    const from = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), axis = new THREE.Vector3(1, 0, 0).applyQuaternion(this.model.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(from);
+    b.quaternion.premultiply(from.setFromAxisAngle(axis, angle)); b.updateMatrixWorld(true);
+  }
+  /** The flame stands where the hips are and leans the way the body does. */
+  private burnRound(p: SimFighter, x: number, y: number, dt: number, frozen: boolean, on: boolean) {
+    const hips = this.bones.get('Hips'), top = this.bones.get('Head'); let at: THREE.Vector3 | undefined, tip = 0;
+    if (hips && top) { const h = hips.getWorldPosition(new THREE.Vector3()), t = top.getWorldPosition(new THREE.Vector3()).sub(h); tip = t.x / Math.max(0.25, Math.abs(t.y)); at = this.root.worldToLocal(h); }
+    this.aura!.update(frozen ? 0 : dt, this.root.rotation.y, y, dt > 0 ? (x - this.lastX) / dt : 0, !on || this.seat || this.inkV > 0.4 || this.posterV > 0 || p.state === 'ko' || p.state === 'down' ? 0 : 1, at, -tip);
+  }
   chest(out = new THREE.Vector3()) { return (this.bones.get('Spine2') ?? this.root).getWorldPosition(out); }
 }

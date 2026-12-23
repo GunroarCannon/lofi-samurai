@@ -89,6 +89,8 @@ export interface Game {
   need: number;
   /** A heavy or a super with no direction held is a surprise. Off only where a test needs one certain move. */
   wild: boolean;
+  /** Full aura: both are alight, every round starts with full bars, and the bars fill by themselves. */
+  glow: boolean;
   /** Who gets to finish an ultimate by hand (-1 nobody, 2 both), and the keys while it runs. */
   qteFor: number; qte: Qte | null;
 }
@@ -99,6 +101,8 @@ export const QTE_BEAT = 50;
 
 export const STAGE_HALF = 5200;
 export const MAX_METER = 3000;
+/** Meter a frame in full aura: a bar about every six seconds, on top of what blows earn. */
+const GLOW_GAIN = 3;
 export const ROUND_TIME = 99;
 /** Rounds to win, unless a game says otherwise (`need`). */
 export const ROUNDS_TO_WIN = 2;
@@ -126,7 +130,7 @@ function fighter(char: CharId, x: number, facing: 1 | -1): Fighter {
 export function createGame(p1: CharId = 'lofi', p2: CharId = 'fud', seed = 1, training = false): Game {
   return {
     frame: 0, hitstop: 0, freeze: 0, freezeOwner: -1, phase: 'intro', phaseFrame: 0, round: 1, wins: [0, 0],
-    timer: ROUND_TIME * 60, winner: -1, f: [fighter(p1, -1400, 1), fighter(p2, 1400, -1)], events: [], seed, training, need: ROUNDS_TO_WIN, wild: true, qteFor: -1, qte: null,
+    timer: ROUND_TIME * 60, winner: -1, f: [fighter(p1, -1400, 1), fighter(p2, 1400, -1)], events: [], seed, training, need: ROUNDS_TO_WIN, wild: true, glow: false, qteFor: -1, qte: null,
   };
 }
 
@@ -352,7 +356,9 @@ function act(g: Game, i: number, input: number) {
   // still in the rocket: round it goes, and back at them
   if (p.state === 'attack' && p.buffer > 0 && p.landed && !p.stopped && !(p.bufferKind & SUP)) {
     const m = moveOf(p)!, o = g.f[1 - i]!;
-    if (m.pass) { if (p.frame > m.startup + 7 && o.state === 'airHit') { if (o.x !== p.x) p.facing = o.x > p.x ? 1 : -1; startMove(g, i, m.pass); p.taps = ''; } return; }
+    if (m.pass) { if (p.frame > m.startup + 7 && o.state === 'airHit') { if (o.x !== p.x) p.facing = o.x > p.x ? 1 : -1; startMove(g, i, m.pass); p.taps = '';
+        // they hang about where the rocket will be when it comes back, neither over it nor on the floor
+        const n = moveOf(p)!.startup + 3; o.vy = Math.max(-70, Math.min(110, Math.trunc((1500 - o.y) / n) + Math.trunc((HIT_GRAVITY * n) / 2))); o.vx = Math.trunc(o.vx / 4); } return; }
   }
   // tap strings run on from any plain cut, hit or miss; the third cut can still turn into the rush while it winds up
   if (p.buffer > 0 && p.bufferKind & SUP && p.state === 'attack' && p.y === 0 && p.frame <= 6 && !moveOf(p)!.cost) {
@@ -736,6 +742,7 @@ export function step(g: Game, inputs: [number, number]) {
     });
   }
   if (g.training) for (const p of g.f) if (p.state === 'idle' && p.hp < ROSTER[p.char]!.hp) p.hp = ROSTER[p.char]!.hp, p.meter = MAX_METER;
+  if (fighting && g.glow && g.hitstop === 0) for (const p of g.f) gain(p, GLOW_GAIN);
   if (fighting) {
     if (!g.training) g.timer = Math.max(0, g.timer - 1);
     const [a, b] = g.f;
@@ -762,7 +769,7 @@ function nextRound(g: Game) {
   const habits = g.f.map((p) => p.habits), style = g.f.map((p) => p.style >> 1);
   g.round++;
   g.f = [fighter(chars[0], -1400, 1), fighter(chars[1], 1400, -1)];
-  g.f.forEach((p, i) => { p.meter = meters[i]!; p.habits = habits[i]!; p.style = style[i]!; });
+  g.f.forEach((p, i) => { p.meter = g.glow ? MAX_METER : meters[i]!; p.habits = habits[i]!; p.style = style[i]!; });
   g.timer = ROUND_TIME * 60; g.phase = 'intro'; g.phaseFrame = 0; g.winner = -1; g.hitstop = 0; g.freeze = 0;
 }
 

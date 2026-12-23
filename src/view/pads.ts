@@ -1,22 +1,29 @@
-// Which thing is in his hands: the keyboard, an Xbox-style pad or a PlayStation pad. Every key drawn on screen follows it.
-export type Device = 'keys' | 'xbox' | 'ps';
-let device: Device = 'keys';
+// Which thing is in his hands: the keyboard, an Xbox-style pad, a PlayStation pad or a piece of glass. Every key drawn on screen follows it.
+export type Device = 'keys' | 'xbox' | 'ps' | 'touch';
+let device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
 export const currentDevice = () => device;
 /** A DualShock or DualSense says so in its name; anything else is labelled as an Xbox pad. */
-export const padStyle = (id: string): Device => (/054c|sony|playstation|dualshock|dualsense/i.test(id) ? 'ps' : 'xbox');
+export const padStyle = (id: string): 'xbox' | 'ps' => (/054c|sony|playstation|dualshock|dualsense/i.test(id) ? 'ps' : 'xbox');
 
 /** What each key of the keyboard is on a pad: [Xbox, PlayStation, which button of the four (its colour)]. */
 const ON_PAD: Record<string, [string, string, string?]> = {
   J: ['X', '□', 'x'], K: ['Y', '△', 'y'], SPACE: ['A', '✕', 'a'], ESC: ['B', '○', 'b'], DASH: ['B', '○', 'b'], SHIFT: ['B', '○', 'b'], PARRY: ['RB', 'R1'], Q: ['RB', 'R1'], I: ['RT', 'R2'],
   W: ['↑', '↑'], S: ['↓', '↓'], A: ['←', '←'], D: ['→', '→'],
 };
-export function label(k: string, on: Device = device): string { const p = ON_PAD[k]; return on === 'keys' || !p ? k : p[on === 'ps' ? 1 : 0]; }
-const tint = (k: string, on: Device = device) => (on === 'keys' ? '' : ON_PAD[k]?.[2] ? `btn-${on}-${ON_PAD[k]![2]}` : '');
+/** And on glass: two buttons, and a thumb that moves. */
+const ON_GLASS: Record<string, string> = { J: 'A1', K: 'A2', SPACE: 'A1', ESC: 'II', DASH: '→→', SHIFT: '→→', PARRY: 'TAP', Q: 'TAP', I: 'A1+A2', W: '↑', S: '↓', A: '←', D: '→' };
+export function label(k: string, on: Device = device): string { if (on === 'touch') return ON_GLASS[k] ?? k; const p = ON_PAD[k]; return on === 'keys' || !p ? k : p[on === 'ps' ? 1 : 0]; }
+const tint = (k: string, on: Device = device) => (on === 'touch' ? (k === 'J' || k === 'K' ? 'btn-touch' : '') : on === 'keys' ? '' : ON_PAD[k]?.[2] ? `btn-${on}-${ON_PAD[k]![2]}` : '');
 /** A key that turns into the pad's button when a pad is picked up. */
 export const cap = (k: string, cls = '') => `<b class="k ${cls} ${tint(k)}" data-k="${k}" data-c="${cls}">${label(k)}</b>`;
-/** Called with every key press and every pad press. */
+/** Words that are different on glass: they change by themselves when the thing in his hands does. */
+const kept = new Map<string, [string, string]>(); let count = 0;
+export function both(keys: string, touch: string): string { const id = `w${count++ % 400}`; kept.set(id, [keys, touch]); return `<span data-both="${id}">${device === 'touch' ? touch : keys}</span>`; }
+document.documentElement.dataset.device = device;
+/** Called with every key press, every pad press and every finger. */
 export function using(d: Device) {
   if (d === device) return; device = d; document.documentElement.dataset.device = d;
+  for (const e of document.querySelectorAll<HTMLElement>('[data-both]')) { const w = kept.get(e.dataset.both!); if (w) e.innerHTML = w[d === 'touch' ? 1 : 0]; }
   for (const e of document.querySelectorAll<HTMLElement>('[data-k]')) { const k = e.dataset.k!; e.textContent = label(k); if (e.dataset.c !== undefined) e.className = `k ${e.dataset.c} ${tint(k)}`; }
 }
 
