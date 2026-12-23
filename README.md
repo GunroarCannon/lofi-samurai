@@ -6,14 +6,20 @@ Play it with no wallet, account or install, on a computer or a phone.
 
 ## Controls
 
-| | Keyboard | Touch |
-|---|---|---|
-| Move, dash | A / D, twice to dash | drag on the left half |
-| Jump | W | drag up |
-| Block | S, or hold away | drag down |
-| Attack, with any direction | J | tap or flick on the right half |
-| Special | K | K button |
-| Super (2 bars) | L | L button |
+| | Keyboard | Gamepad | Phone |
+|---|---|---|---|
+| Move | A / D | stick or D-pad | swipe or hold on the left half |
+| Dash | Shift, or the same way twice | B / ○ | swipe the same way twice |
+| Jump, crouch | W, S | up, down | swipe up, down |
+| Light attack, with any direction | J or Space | X / □ | A1, or flick it |
+| Heavy or special, with any direction | K | Y / △ | A2, or flick it |
+| Super | J and K together | X and Y together | A1 and A2 together |
+| Block | hold away | hold away | hold away |
+| Parry | Q | RB / R1 | tap the left half |
+
+On a phone the left thumb can also be a joystick or a D-pad: CONTROLS in the main menu.
+
+**Full aura** (a difficulty in the story, a switch on the fighter page elsewhere): everyone burns, moves faster, hits harder, and style and super never run dry.
 
 ## Run it
 
@@ -44,5 +50,5 @@ Set `VITE_WALRUS_PUBLISHER`, `VITE_WALRUS_AGGREGATOR` and `VITE_WALRUS_EPOCHS` t
 
 ## Credits
 
-Characters rigged and animated with Mixamo. Props and weapons made with Meshy. Built with Three.js.
+Characters rigged and animated with Mixamo. Props and weapons made with Meshy. The fighters' grunts were made with ElevenLabs. Built with Three.js.
 The Sui ecosystem mascots appear as a fan tribute.

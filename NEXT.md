@@ -1,7 +1,7 @@
 # Where things stand (2026-12-23)
 
 Start the game: `npm run dev -- --port 5193`, then http://localhost:5193 (`/dev` has the test buttons).
-Last full test run: 173 of 173 passed, production build fine.
+Last full test run: 181 of 181 passed, production build fine.
 
 ## Left to do
 
@@ -26,11 +26,21 @@ Last full test run: 173 of 173 passed, production build fine.
 
 ## Done
 
+### 2026-12-23, evening
+- Full aura: 4th difficulty in the story, a switch on the fighter page for versus, arcade, two players and online (`Game.glow`). 30% faster on foot, 25% harder hits, quicker recovery, style and meter stay full (`src/sim/glow.test.ts`). The word crackles (`src/view/crackle.ts`).
+- Story can be started over (STORY, then START OVER). `page` is where the reader is, `told` the furthest they got.
+- Grunts and cries without words for all eight (`tools/pipeline/voices.mjs`, `Sound.voice`). Nobody has judged them by ear yet.
+- Blub's wave is a breaker with a hollow under the crest (`src/view/wave.ts`). The market is built and painted in `src/view/market.ts`, 30 draw calls.
+- The bear is a bear market: red candles and falling charts (`src/view/ticker.ts`), move names to match.
+- Walking in scenes: every walk clip is measured (`roads` in `src/view/fighter.ts`), the planted foot stays where it is.
+- Blast Girl keeps riding the rocket for six passes (6K, then attack on every landing), and dances '9mm'.
+- Phones: only A1 and A2, and a swipe, joystick or D-pad for the left thumb. All texts follow the device in hand.
+
 ### 2026-12-23
 - Blast Girl (`blast`): helmet that is knocked off, bounces and rolls (`hard` in `src/view/hat.ts`), hair on bones with springs (`src/view/hair.ts`), blasts (`Move.travel`, `src/view/shots.ts`).
 - Her ray gun and rocket are built in code (`src/view/toys.ts`), no model files. She rides the rocket in 6K, HEAVEN and METEOR (`fx: 'ride'`), fires a small one in IAI (`fx: 'missile'`), and it is the giant at the end of her supers. Meshy had 0 credits; a generated gun could replace `blasterModel`.
 - She dances (`src/view/dance.ts`, poses written as numbers on a beat): when she wins, on the select and result pages, over a rival on the floor, and when bored. KK is a hip check (`fx: 'bump'`).
-- Bear (`bear`), chapter 7. His giant is a pillow (`fx.solid`).
+- Bear (`bear`), chapter 7. His giant is a red candle (`fx.solid`).
 - Phones: round touch buttons, safe areas, half-size fighter textures, second forms loaded only when met, m4a music for iPhones.
 - Vercel: `sh tools/deploy.sh` builds and sends only `dist` to the project `lofi-samurai`.
 - No generated pictures in the game, by order of the owner. How he slept, the theft and THE END are now scenes (`PROLOGUE` and `ENDING` in `src/view/scenes.ts`). The old pictures lie in `assets/source/art`, outside the build.
