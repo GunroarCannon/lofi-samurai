@@ -9,6 +9,8 @@ import { FighterView } from './fighter';
 const INK = '#05080f', STEP = 0.9, DROP = 0.17, EDGE = -0.4;
 /** How far down the stairs the ground is at this place. */
 const ground = (x: number) => { const s = Math.max(0, (EDGE - x) / STEP), n = Math.floor(s), f = s - n; return -DROP * (n + (s > 0 ? THREE.MathUtils.smoothstep(f, 0, 0.28) : 0)); };
+/** The big ones wait on the balls of their feet. As a black shape that is a gap under the heel: they stand this much deeper in the ground (metres). */
+const SINK: Record<string, number> = { sudeng: 0.075, walrus: 0.075, bear: 0.085 };
 interface Guest { p: Fighter; v: Actor; from: number; wait: number; pace: number; low: number }
 
 export class Picture {
@@ -48,7 +50,7 @@ export class Picture {
       const t = this.t - g.wait, go = g.pace > 0 && Picture.moving(t);
       if (g.pace > 0) g.p.x = Math.round((g.from - (t > 0 ? Picture.tiptoe(t, g.pace) : 0)) * 1000);
       g.p.state = go ? 'walkF' : 'idle'; g.p.vx = go ? -20 : 0; if (g.v instanceof FighterView) g.v.sneak = g.low;
-      g.v.depth = -0.75; g.v.sync(g.p, dt, false); g.v.ink(1, dt, true); g.v.footfall(); this.settle(g.v);
+      g.v.depth = -0.75; g.v.sync(g.p, dt, false); g.v.ink(1, dt, true); g.v.footfall(); this.settle(g.v); if (g.pace === 0) g.v.root.position.y -= SINK[g.p.char] ?? 0;
     }
   }
 }

@@ -7,15 +7,15 @@ import { join } from 'node:path';
 
 const home = homedir(), out = 'public/audio';
 const ffmpeg = process.env.FFMPEG ?? [join(home, 'Downloads/yt-dlp interface/ffmpeg.exe'), 'ffmpeg'].find((p) => p === 'ffmpeg' || existsSync(p));
-const brawl = join(home, 'once-upon-a-brawl/public/audio'), raw = join(home, 'fowl-play/assets/music_raw'), rpg = join(home, 'fun-rpg/assets/sfx');
+const brawl = join(home, 'once-upon-a-brawl/public/audio'), raw = join(home, 'fowl-play/assets/music_raw'), air = join(home, 'fowl-play/assets/sounds/fire');
 const cc0 = join(raw, 'downloaded'), cozy = join(raw, 'sounds/cozy-sfx-sampler');
 const n2 = (n) => String(n).padStart(2, '0');
 
 /** name: the takes to choose from; [takes, seconds kept] when a sound should be cut short. */
 const SFX = {
-  swing: [`${cozy}/rpg/sword-swing-1.wav`, `${rpg}/swing_1.ogg`, `${rpg}/swing_2.ogg`],
-  heavyswing: [`${brawl}/sfx/metal/metal_swing1.ogg`, `${rpg}/swing_2.ogg`],
-  dash: [`${rpg}/dash.ogg`],
+  swing: [`${cozy}/rpg/sword-swing-1.wav`, `${air}/whoosh_03.ogg`, `${air}/whoosh_06.ogg`],
+  heavyswing: [`${brawl}/sfx/metal/metal_swing1.ogg`, `${air}/whoosh_06.ogg`],
+  dash: [`${air}/whoosh_03.ogg`],
   cut: ['sword_1a', 'sword_1b', 'sword_arm_2a', 'sword_arm_2b', 'piercing_1a', 'piercing_1b'].map((f) => `${brawl}/sfx/fleshy/${f}.ogg`),
   hit: [1, 2, 3, 5, 9, 12, 18, 25].map((n) => `${brawl}/sfx/hits/hit${n2(n)}.ogg`),
   heavy: [4, 7, 8, 16, 20, 24].map((n) => `${brawl}/sfx/hits/hit${n2(n)}.ogg`),
@@ -32,7 +32,7 @@ const SFX = {
   quake: [1, 2, 3].map((n) => `${cc0}/oga_breaking_falling/bfh1_rock_breaking_${n2(n)}.ogg`),
   boom: [1, 2, 3].map((n) => `${cc0}/oga_bangs/cannon_${n2(n)}.ogg`),
   slam: [1, 2, 3, 4].map((n) => `${cc0}/oga_wood_metal/wood_slam_${n2(n)}.ogg`),
-  thunder: [`${rpg}/thunder_1.ogg`],
+  thunder: [`${cc0}/oga_bangs/cannon_05.ogg`],
   step: [`${cozy}/footsteps/step-snow-1.wav`],
   // what the ground sounds like (view/air.ts)
   stone: [`${cozy}/footsteps/step-stone-1.wav`, `${cc0}/oga_wood_metal/wood_hit_01.ogg`], gravel: [`${cozy}/footsteps/step-gravel-1.wav`], grass: [`${cozy}/footsteps/step-grass-1.wav`],

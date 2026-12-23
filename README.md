@@ -2,7 +2,9 @@
 
 A 2.5D weapon fighter in the browser. The glacier cracked, Lofi the Yeti walked out, and now he has to cut his frozen friends loose.
 
-Play it with no wallet, account or install, on a computer or a phone.
+**Play: https://lofi-samurai.vercel.app** (no wallet, account or install, on a computer or a phone)
+
+Sui testnet package: `0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889`
 
 ## Controls
 
@@ -15,7 +17,7 @@ Play it with no wallet, account or install, on a computer or a phone.
 | Heavy or special, with any direction | K | Y / △ | A2, or flick it |
 | Super | J and K together | X and Y together | A1 and A2 together |
 | Block | hold away | hold away | hold away |
-| Parry | Q | RB / R1 | tap the left half |
+| Parry | attack just after they do | the same | the same |
 
 On a phone the left thumb can also be a joystick or a D-pad: CONTROLS in the main menu.
 
@@ -35,8 +37,8 @@ npm run build
 ## How Walrus and Sui are used
 
 - **Player memory.** After each duel the game keeps a small count of the moves you lean on, and the CPU guards your favourites. It lives on your device first, so the game never waits on a network.
-- **Walrus.** The result card can save that memory as a public Walrus blob (testnet). `/?memory=<blob id>` starts the game with it. Only move counts are stored.
-- **Sui.** `move/` holds `PlayerMemoryRef`, an object that points at a player's latest memory blob and records arcade clears. Not published yet.
+- **Walrus.** The result card can save that memory as a public Walrus blob (testnet). `/?ghost=<blob id>` lets anyone fight a copy of that player. Only move counts are stored.
+- **Sui.** `move/` holds `PlayerMemoryRef`, an object that points at a player's latest memory blob and records arcade clears. The game does not call it yet. Live on Sui testnet as package [`0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889`](https://testnet.suivision.xyz/package/0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889); tests in `move/tests`.
 
 Set `VITE_WALRUS_PUBLISHER`, `VITE_WALRUS_AGGREGATOR` and `VITE_WALRUS_EPOCHS` to change network.
 
@@ -50,5 +52,5 @@ Set `VITE_WALRUS_PUBLISHER`, `VITE_WALRUS_AGGREGATOR` and `VITE_WALRUS_EPOCHS` t
 
 ## Credits
 
-Characters rigged and animated with Mixamo. Props and weapons made with Meshy. The fighters' grunts were made with ElevenLabs. Built with Three.js.
+Characters rigged and animated with Mixamo. Props and weapons made with Meshy. The fighters' grunts were made with ElevenLabs. Built with Three.js, GSAP and PeerJS. Fonts: Anton and Barlow Condensed (SIL OFL). Music: "Of Far Different Nature - LOOP PACK #2" (CC-BY). Every sound and its licence: `public/audio/CREDITS.txt`.
 The Sui ecosystem mascots appear as a fan tribute.

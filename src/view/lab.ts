@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { cpuInput, newBrain, presses } from '../sim/cpu';
 import { Game, MAX_METER, createGame, hitbox, hurtbox, moveOf, step, world } from '../sim/game';
-import { ATK, DOWN, LEFT, PAR, RIGHT, SPC } from '../sim/input';
+import { ATK, DOWN, LEFT, RIGHT, SPC } from '../sim/input';
 import { ROSTER, moveLength } from '../sim/moves';
 import { BLOW_SHOTS, KO_SHOTS, PARRY_SHOT, SUPER_SHOTS, WIN_SHOTS } from './camera';
 import type { Lab } from './main';
@@ -77,10 +77,10 @@ export function startLab(l: Lab) {
         ['SUPERS', (['L6', 'L', 'L2'] as const).map((m): Entry => [d.names[m]!, doMove(m), ({ L6: 'toward + J+K, 1 bar', L: 'J+K, 2 bars', L2: 'S + J+K, 3 bars' })[m]])],
         ['CUTS', ['5J', '6J', '4J', '8J', '2J'].map((m): Entry => [m, doMove(m)])],
         ['IN THE AIR', ['j5J', 'j6J', 'j8J', 'j2J', 'j4J'].map((m): Entry => [m, doMove(m)])],
-        ['MOVEMENT', [['Dash', doMove('dash')], ['Back dash', doMove('backdash')], ['Jump', play(() => { place(); queue = [1, 1, 0]; })], ['Air dash', play(() => { place(); queue = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0]; })], ['Walk forward', play(() => { place(); queue = Array<number>(50).fill(RIGHT); })], ['Walk back', play(() => { place(); queue = Array<number>(50).fill(LEFT); })], ['Crouch', play(() => { place(); queue = Array<number>(50).fill(DOWN); })], ['Parry (missed)', play(() => { place(); queue = [PAR, 0]; })]]],
+        ['MOVEMENT', [['Dash', doMove('dash')], ['Back dash', doMove('backdash')], ['Jump', play(() => { place(); queue = [1, 1, 0]; })], ['Air dash', play(() => { place(); queue = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0]; })], ['Walk forward', play(() => { place(); queue = Array<number>(50).fill(RIGHT); })], ['Walk back', play(() => { place(); queue = Array<number>(50).fill(LEFT); })], ['Crouch', play(() => { place(); queue = Array<number>(50).fill(DOWN); })]]],
         ['SITUATIONS', [
           ['Block', play(() => { place(); queue = Array<number>(40).fill(LEFT); dq = [ATK, 0]; })],
-          ['Parry a cut', play(() => { place(); queue = [0, 0, PAR, 0]; dq = [ATK, 0]; })],
+          ['Parry a cut', play(() => { place(); queue = [0, 0, ATK, 0]; dq = [ATK, 0]; })],
           ['Clash', play(() => { place(); queue = [SPC, 0]; dq = [SPC, 0]; })],
           ['Wall bounce', play(() => { place(); training.f[0].x = 3300; training.f[1].x = 4300; queue = presses(training.f[0].char, '5JJJ', 1); })],
           ['Knock out', play(() => { place(); training.f[1].hp = 1; queue = [ATK, 0]; })], ['Dance: sassy (Blast Girl)', play(() => { place(); l.wish = 0; })], ['Dance: 9mm (Blast Girl)', play(() => { place(); l.wish = 1; })], ['Lose the hat', play(() => { l.showOnly([0, 1]); l.loseHat(0, -1); })], ['Catch fire (Try-Hard) or wake up (Lofi)', play(() => { l.showOnly([0, 1]); l.kindle(0); })],
@@ -144,7 +144,7 @@ export function startLab(l: Lab) {
     let theirs = dq.length ? dq.shift()! : 0;
     if (!theirs && !dq.length) {
       if (dummy === 'block') theirs = m?.level === 'low' ? away | DOWN : away;
-      else if (dummy === 'parry') theirs = m && a.frame === m.startup - 2 ? PAR : 0;
+      else if (dummy === 'parry') theirs = m && a.frame === m.startup - 4 ? ATK : 0;
       else if (dummy === 'attack') theirs = training.frame % 70 === 0 ? ATK : 0;
       else if (dummy === 'fight back') theirs = cpuInput(training, 1, brain);
     }

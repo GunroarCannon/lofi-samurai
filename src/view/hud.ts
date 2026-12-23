@@ -8,7 +8,7 @@ import { RANKS, ROSTER } from '../sim/moves';
 import { rankOf } from '../sim/game';
 import { P, canvas, dice, enso, swipe } from './brush';
 import { Logo, logoHtml } from './logo';
-import { both, cap, currentDevice, padPicture } from './pads';
+import { both, cap, currentDevice, padPicture, label } from './pads';
 import { TouchMode, rough } from './controls';
 import { crackle } from './crackle';
 
@@ -18,15 +18,16 @@ export const TOUCH = matchMedia('(pointer: coarse)').matches;
 const MOVE_WORD: Record<string, string> = { '5J': 'quick cuts', '5JJ': 'quick cuts', '6J': 'lunge', '4J': 'step-back cut', '8J': 'rising cut', '2J': 'low sweep', '5K': 'heavy', '2K': 'uppercut', L: 'super' };
 
 const el = (cls: string, parent: Element, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; parent.append(e); return e; };
-const arrow = (deg: number) => `<svg class="arrow" viewBox="0 0 20 20" style="transform:rotate(${deg}deg)"><path d="M10 1.5 L17.6 10.6 L12.6 9.8 C12.4 13 12.9 16 13.6 18.6 L7.2 18 C7.6 15.4 7.8 12.6 7.5 9.9 L2.2 11 Z"/></svg>`;
+const arrow = (deg: number, c = '') => `<svg class="arrow ${c}" viewBox="0 0 20 20" style="transform:rotate(${deg}deg)"><path d="M10 1.5 L17.6 10.6 L12.6 9.8 C12.4 13 12.9 16 13.6 18.6 L7.2 18 C7.6 15.4 7.8 12.6 7.5 9.9 L2.2 11 Z"/></svg>`;
 const key = (t: string, c = '') => (/^[A-Z]+$/.test(t) ? cap(t, c) : `<b class="k ${c}">${t}</b>`);
 /** Two buttons at once, in the letters of whatever is in his hands. */
-const SUPER = '<u data-k="J">J</u>+<u data-k="K">K</u>';
+/** Named for the device in hand at that moment: every fight writes it anew. */
+const superKeys = () => `<u data-k="J">${label('J')}</u>+<u data-k="K">${label('K')}</u>`;
 /** Plain words with J and K in them, as keys. */
 export const spell = (t: string) => t.replace(/\b[JK]\b/g, (k) => cap(k, k === 'K' ? 'h' : ''));
 /** One step of an input as a small picture. */
 const GLYPH: Record<string, string> = {
-  a: key('J'), k: key('K', 'h'), _: '<b class="wait">wait</b>', j: key(arrow(0)), d: key(arrow(180)), b: key(arrow(-90)), x: key('DASH', 'w'), p: key('PARRY', 'w'),
+  a: key('J'), k: key('K', 'h'), _: '<b class="wait">wait</b>', j: key(arrow(0)), d: key(arrow(180)), b: key(arrow(-90, 'away')), x: key('DASH', 'w'), p: '<b class="wait">parry</b>',
   '←': key(arrow(-90)), '→': key(arrow(90)), '+': '<b class="plus">+</b>', S: `${key('J')}<b class="plus">+</b>${key('K', 'h')}`,
 };
 const glyphs = (keys: string) => [...keys].map((k) => GLYPH[k] ?? '').join('');
@@ -98,7 +99,7 @@ export class Hud {
         <div class="plate"><span class="name"></span><span class="who"></span></div>
         <div class="wins">${Array.from({ length: ROUNDS_TO_WIN }, () => '<svg viewBox="0 0 40 60"><path d="M22 1 C14 20 8 34 3 58 L12 50 C20 38 30 18 37 4 Z"/></svg>').join('')}</div>
         <div class="hits"></div><div class="note"></div>`);
-      const f = el(`frost p${n}`, this.fight, `<div class="count"><u>0</u></div><div class="sheath"><i></i></div><div class="ready">${SUPER} <b>SUPER</b></div><div class="style"><svg viewBox="0 -12 152 92"><defs>${MARKS.map((d, i) => `<clipPath id="m${n}${i}"><path d="${d}"/></clipPath>`).join('')}</defs>${MARKS.map((d, i) => `<g class="mark"><path class="back" d="${d}"/><g clip-path="url(#m${n}${i})"><rect class="fill" x="0" y="-12" width="152" height="92"/></g></g>`).join('')}</svg><span>STYLE</span></div>`);
+      const f = el(`frost p${n}`, this.fight, `<div class="count"><u>0</u></div><div class="sheath"><i></i></div><div class="ready">${superKeys()} <b>SUPER</b></div><div class="style"><svg viewBox="0 -12 152 92"><defs>${MARKS.map((d, i) => `<clipPath id="m${n}${i}"><path d="${d}"/></clipPath>`).join('')}</defs>${MARKS.map((d, i) => `<g class="mark"><path class="back" d="${d}"/><g clip-path="url(#m${n}${i})"><rect class="fill" x="0" y="-12" width="152" height="92"/></g></g>`).join('')}</svg><span>STYLE</span></div>`);
       const q = <T extends Element = HTMLElement>(s: string, from: Element = r) => from.querySelector(s) as T;
       return {
         root: r, blade: q('.blade'), lag: q('.lag'), lost: q('.lost'), face: q('.face'), name: q('.name'), who: q('.who'), wins: [...r.querySelectorAll<HTMLElement>('.wins svg')],
@@ -119,7 +120,7 @@ export class Hud {
   poster(on: boolean) { document.body.classList.toggle('poster', on); }
 
   /** Which keys make a super, when two share a keyboard. */
-  prompts(two: [string, string][] | null) { this.fight.classList.toggle('duel', !!two); this.fight.querySelectorAll('.ready').forEach((e, i) => { e.innerHTML = `${two ? two[i]!.join('+') : SUPER} <b>SUPER</b>`; }); }
+  prompts(two: [string, string][] | null) { this.fight.classList.toggle('duel', !!two); this.fight.querySelectorAll('.ready').forEach((e, i) => { e.innerHTML = `${two ? two[i]!.join('+') : superKeys()} <b>SUPER</b>`; }); }
   setup(g: Game, you: number, tags?: [string?, string?]) {
     this.sides.forEach((s, i) => {
       const char = g.f[i]!.char;
@@ -440,13 +441,14 @@ export class Hud {
       .fromTo(q('p'), { x: -200, opacity: 0 }, { x: 0, opacity: 1, duration: 0.25, ease: 'expo.out' }, 0.3);
   }
   /** Stamped as learnt. */
-  lessonDone() {
+  lessonDone(word = 'GOOD') {
     const e = this.lessonEl; if (!e) return;
-    const k = el('okay', e, `<i style="background-image:url(${enso(420, '#a9e2ff', 23)})"></i><b class="worn">GOOD</b>`);
+    const k = el('okay', e, `<i style="background-image:url(${enso(420, '#a9e2ff', 23)})"></i><b class="worn">${word}</b>`);
     gsap.fromTo(k, { scale: 3.4, rotation: 24, opacity: 0 }, { scale: 1, rotation: -9, opacity: 1, duration: 0.16, ease: 'power4.in' });
-    gsap.to(e, { x: -900, duration: 0.24, delay: 0.85, ease: 'power3.in' });
+    gsap.to(e, { x: -900, opacity: 0, duration: 0.24, delay: 0.85, ease: 'power3.in' });
   }
-  lessonNow(on: boolean) { this.lessonEl?.classList.toggle('now', on); }
+  /** Which way he faces: "away" is the other one. And out of sight while he walks off. */
+  lessonFaces(facing: 1 | -1, leaving: boolean) { this.lessonEl?.classList.toggle('turned', facing < 0); this.lessonEl?.classList.toggle('left', leaving); }
 
   // ---------------------------------------------------------------- menus
   /** A column of choices worked with keys, touch or mouse. */
@@ -588,7 +590,7 @@ export class Hud {
       <div class="cols"><section class="s1"><h4>STRINGS</h4><ul>${def.strings.map((s) => one(s.keys, s.name, s.note)).join('')}</ul></section>
       <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${one('jk', n['8K']!, 'On the ground.')}${one('k', n.jK!, 'In the air.')}</ul>
       <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul></section>
-      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('SHIFT')} dash, air dash<br>${key('Q')} parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>${key('PARRY', 'w')} on the left: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
+      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('SHIFT')} dash, air dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
     const b = o.querySelector<HTMLElement>('.back')!;
     b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
     this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0);
@@ -605,11 +607,11 @@ export class Hud {
   private glass(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void }) {
     const says: Record<TouchMode, string[]> = {
       swipe: ['Slide a thumb anywhere on the left', 'Swipe the same way twice'], stick: ['Push the stick', 'Push the same way twice'], dpad: ['Hold an arrow', 'Tap the same arrow twice'],
-    }, taps: Record<TouchMode, string> = { swipe: 'Tap the left side', stick: 'Tap the stick', dpad: 'Tap the middle' };
+    };
     const o = this.over = el('over moves glass', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters('CONTROLS', 0.7)}</h2><nav></nav>
       <div class="hands"><svg viewBox="0 0 400 210"><path class="phone" d="M14 8 L388 5 L395 24 L391 196 L382 205 L16 203 L6 190 L9 20 Z"/><path class="half" d="M200 14 L198 198"/><g class="m swipe"><path class="go" d="M54 134 C74 100 112 98 146 112"/><path class="tip" d="M160 118 L139 119 L150 100 Z"/><path class="thumb" d="${rough(54, 138, 17, 3)}"/></g><g class="m stick"><path class="ring" d="${rough(94, 128, 46, 4)}"/><path class="thumb" d="${rough(112, 122, 21, 7)}"/></g><g class="m dpad"><path class="ring" d="M78 82 L111 81 L112 111 L142 112 L141 145 L112 146 L111 175 L78 174 L77 146 L47 145 L48 112 L77 111 Z"/></g><path class="b1" d="${rough(294, 150, 32, 5)}"/><path class="b2" d="${rough(350, 96, 32, 9)}"/><text x="294" y="162">A1</text><text x="350" y="108">A2</text></svg>
       <ul></ul></div>`), q = gsap.utils.selector(o), modes: TouchMode[] = ['swipe', 'stick', 'dpad'], hands = o.querySelector<HTMLElement>('.hands')!, u = hands.querySelector('ul')!;
-    const show = (m: TouchMode) => { hands.dataset.mode = m; u.innerHTML = [['Move', says[m][0]!], ['Dash', says[m][1]!], ['Parry', taps[m]], ['A1', 'Light'], ['A2', 'Heavy'], ['A1+A2', 'Super'], ['Flick', 'Add a direction to A1 or A2']].map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join(''); gsap.fromTo(u.children, { x: 260, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, stagger: 0.02, ease: 'power4.out' }); };
+    const show = (m: TouchMode) => { hands.dataset.mode = m; u.innerHTML = [['Move', says[m][0]!], ['Dash', says[m][1]!], ['A1', 'Light'], ['A2', 'Heavy'], ['A1+A2', 'Super'], ['Parry', 'Attack just after they do'], ['Flick', 'Add a direction to A1 or A2']].map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join(''); gsap.fromTo(u.children, { x: 260, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, stagger: 0.02, ease: 'power4.out' }); };
     let at = touch.at; const list: Item[] = [...modes.map((m, i) => ({ label: ['SWIPE', 'JOYSTICK', 'D-PAD'][i]!, run: () => { at = m; touch.pick(m); this.thumb = m; mark(); show(m); } })), { label: 'BACK', run: back }];
     const els = this.menu(o.querySelector('nav')!, list, false, (i) => show(modes[i] ?? at), modes.indexOf(at)), mark = () => els.forEach((e, i) => e.classList.toggle('chosen', modes[i] === at)); mark();
     gsap.timeline().fromTo(q('.veil'), { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0).fromTo(q('.band'), { scaleX: 0, rotation: 8 }, { scaleX: 1, rotation: 0, duration: 0.34, ease: 'expo.out' }, 0)
@@ -623,8 +625,8 @@ export class Hud {
     const row = (k: string, what: string) => `<li><span class="keys">${k}</span><b>${what}</b></li>`, raw = (t: string, c = '') => `<b class="k ${c}">${t}</b>`;
     const o = this.over = el('over moves pads', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters('CONTROLS', 0.7)}</h2>
       <section class="onpad"><h4>GAMEPAD</h4>${padPicture(import.meta.env.BASE_URL)}</section>
-      <section class="onkeys"><h4>KEYBOARD</h4><ul>${row(raw('A') + raw('D'), 'Move')}${row(raw('W'), 'Jump')}${row(raw('S'), 'Crouch')}${row(raw('J'), 'Light')}${row(raw('K', 'h'), 'Heavy')}${row(raw('J') + raw('K', 'h'), 'Super')}${row(raw('Q'), 'Parry')}${row(raw('SHIFT', 'w'), 'Dash')}${row(raw('ESC', 'w'), 'Pause')}</ul></section>
-      <p class="keysline">Hold away from them to block.</p><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o), b = o.querySelector<HTMLElement>('.back')!;
+      <section class="onkeys"><h4>KEYBOARD</h4><ul>${row(raw('A') + raw('D'), 'Move')}${row(raw('W'), 'Jump')}${row(raw('S'), 'Crouch')}${row(raw('J'), 'Light')}${row(raw('K', 'h'), 'Heavy')}${row(raw('J') + raw('K', 'h'), 'Super')}${row(raw('SHIFT', 'w'), 'Dash')}${row(raw('ESC', 'w'), 'Pause')}</ul></section>
+      <p class="keysline">Hold away from them to block. Attack just after they do to parry.</p><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o), b = o.querySelector<HTMLElement>('.back')!;
     b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
     this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0);
     gsap.timeline()

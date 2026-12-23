@@ -17,7 +17,7 @@ export class DummyView implements Actor {
   private pivot = new THREE.Group(); private materials: THREE.MeshToonMaterial[] = [];
   private tilt = 0; private tiltV = 0; private side = 0; private sideV = 0; private squash = 1; private squashV = 0; private flash = 0; private yaw = 0; private inkV = 0; private posterV = 0; private was = '';
   /** After-images are for the living. */
-  ghosts = { group: new THREE.Group(), stamp() {}, warm() {}, update() {} } as unknown as FighterView['ghosts'];
+  ghosts = { group: new THREE.Group(), stamp() {}, clear() {}, warm() {}, update() {} } satisfies Pick<FighterView['ghosts'], 'group' | 'stamp' | 'clear' | 'warm' | 'update'> as unknown as FighterView['ghosts'];
 
   constructor(gltf: GLTF) {
     const m = gltf.scene.clone(true), rim = new THREE.Color(this.look.rim), solid: THREE.Mesh[] = [];

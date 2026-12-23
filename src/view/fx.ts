@@ -217,6 +217,8 @@ export class Ghosts {
       mesh.visible = true;
     }
   }
+  /** They only fade while their fighter is on the page: one who leaves takes them along. */
+  clear() { for (const g of this.pool) { g.age = g.life; for (const m of g.meshes) m.mesh.visible = false; } }
   /** Show them all once while loading, so their shader is ready. */
   warm(on: boolean) { for (const g of this.pool) for (const m of g.meshes) m.mesh.visible = on; }
   update(dt: number) {

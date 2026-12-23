@@ -1,18 +1,18 @@
 // Keyboard and touch both become one input mask a frame (src/sim/input.ts).
 import { currentDevice, label, padStyle, using } from './pads';
-import { ATK, DOWN, DSH, LEFT, PAR, RIGHT, SPC, SUP, UP } from '../sim/input';
+import { ATK, DOWN, DSH, LEFT, RIGHT, SPC, SUP, UP } from '../sim/input';
 
 const KEYS: Record<string, number> = {
-  KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, Space: ATK, ShiftLeft: DSH, ShiftRight: DSH, KeyQ: PAR, KeyH: PAR,
+  KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, Space: ATK, ShiftLeft: DSH, ShiftRight: DSH,
   ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: UP, ArrowDown: DOWN,
   KeyJ: ATK, KeyL: ATK, KeyK: SPC, KeyI: SUP,
 };
 
 /** Two people on one keyboard: the left half and the right half. */
-const LEFT_HALF: Record<string, number> = { KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, KeyF: ATK, KeyG: SPC, KeyH: PAR, KeyQ: PAR, ShiftLeft: DSH, Space: DSH };
-const RIGHT_HALF: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: UP, ArrowDown: DOWN, KeyK: ATK, KeyL: SPC, Semicolon: PAR, ShiftRight: DSH, Numpad1: ATK, Numpad2: SPC, Numpad3: PAR, Numpad0: DSH };
-/** A pad: left stick or cross to move, X light, Y heavy, A jump, B dash, shoulders parry, triggers super. */
-const PAD: [number, number][] = [[0, UP], [1, DSH], [2, ATK], [3, SPC], [4, PAR], [5, PAR], [6, SUP], [7, SUP], [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT]];
+const LEFT_HALF: Record<string, number> = { KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, KeyF: ATK, KeyG: SPC, ShiftLeft: DSH, Space: DSH };
+const RIGHT_HALF: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: UP, ArrowDown: DOWN, KeyK: ATK, KeyL: SPC, ShiftRight: DSH, Numpad1: ATK, Numpad2: SPC, Numpad0: DSH };
+/** A pad: left stick or cross to move, X light, Y heavy, A jump, B and shoulders dash, triggers super. */
+const PAD: [number, number][] = [[0, UP], [1, DSH], [2, ATK], [3, SPC], [4, DSH], [5, DSH], [6, SUP], [7, SUP], [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT]];
 const PAD_KEY: [number, string][] = [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight'], [0, 'Enter'], [2, 'Enter'], [1, 'Escape'], [9, 'Escape']];
 
 export type TouchMode = 'swipe' | 'stick' | 'dpad';
@@ -83,7 +83,7 @@ export class Controls {
   read(): number {
     const v = this.held | this.latched | this.touchDir | this.touchButtons | this.pads[0]!;
     this.latched = 0;
-    this.touchButtons &= ~(ATK | SPC | SUP | DSH | PAR);
+    this.touchButtons &= ~(ATK | SPC | SUP | DSH);
     return v;
   }
 
@@ -92,7 +92,7 @@ export class Controls {
   get mode() { return this.how; }
   set mode(m: TouchMode) { this.how = m; this.touchDir = 0; this.touchLayer.dataset.mode = m; }
 
-  /** The left thumb moves, the right one has two buttons. Nothing else: a dash is the same way twice, a parry is a tap on the left. */
+  /** The left thumb moves, the right one has two buttons. Nothing else: a dash is the same way twice. */
   private buildTouch(): HTMLDivElement {
     const layer = document.createElement('div'); layer.className = 'touch'; layer.dataset.mode = this.how;
     const arrow = (a: number) => `<path class="way${a / 90}" transform="rotate(${a} 60 60)" d="M46 41 L45 12 Q60 3 75 12 L74 41 L60 54 Z"/><path class="t" transform="rotate(${a} 60 60)" d="M60 16 L68 27 L52 27 Z"/>`;
@@ -102,13 +102,13 @@ export class Controls {
       <button class="pausebtn" aria-label="Pause"><i></i><i></i></button>`;
     const q = <T extends HTMLElement>(s: string) => layer.querySelector(s) as T, base = q('.base'), knob = q('.knob'), cross = q('.cross'), acts = [q('.act.a1'), q('.act.a2')];
     q('.pausebtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); this.onKey?.('Escape'); });
-    let id = -1, ox = 0, oy = 0, moved = false, since = 0, side = 0, lastSide = 0, lastAt = -1e9;
+    let id = -1, ox = 0, oy = 0, side = 0, lastSide = 0, lastAt = -1e9;
     const size = () => Math.min(innerWidth, innerHeight);
     /** (`now` is when the finger moved, not when a slow frame got round to it.) Eight ways. A new push to one side soon after the last one to the same side is a dash. */
     const steer = (dx: number, dy: number, dead: number, now: number) => {
       const far = Math.hypot(dx, dy), a = Math.atan2(dy, dx), was = this.touchDir; let d = 0;
       if (far > dead) d = (Math.cos(a) > 0.42 ? RIGHT : Math.cos(a) < -0.42 ? LEFT : 0) | (Math.sin(a) < -0.5 ? UP : Math.sin(a) > 0.5 ? DOWN : 0);
-      if (d === was) return; this.touchDir = d; if (d) moved = true;
+      if (d === was) return; this.touchDir = d;
       const h = d & (LEFT | RIGHT);
       if (h && h !== side) { this.latched |= h; if (h === lastSide && now - lastAt < 340 && !(d & (UP | DOWN))) { this.touchButtons |= DSH; lastAt = -1e9; this.buzz(12); } else { lastSide = h; lastAt = now; } }
       if (d & UP && !(was & UP)) this.latched |= UP;
@@ -121,7 +121,7 @@ export class Controls {
     layer.addEventListener('pointerdown', (e) => {
       if (e.clientX < innerWidth / 2) {
         if (id >= 0) return;
-        id = e.pointerId; moved = false; since = e.timeStamp; layer.classList.add('held'); [ox, oy] = [e.clientX, e.clientY];
+        id = e.pointerId; layer.classList.add('held'); [ox, oy] = [e.clientX, e.clientY];
         // the stick and the cross stay where they are; a swipe starts wherever the thumb comes down
         if (this.how === 'swipe') { base.style.left = `${ox}px`; base.style.top = `${oy}px`; }
         else { [ox, oy] = middle(this.how === 'dpad' ? cross : base); push(e.clientX - ox, e.clientY - oy); steer(e.clientX - ox, e.clientY - oy, size() * (this.how === 'dpad' ? 0.045 : 0.05), e.timeStamp); }
@@ -146,7 +146,6 @@ export class Controls {
       const f = held.get(e.pointerId);
       if (f) { held.delete(e.pointerId); if (e.type === 'pointerup') hit(f); if (![...held.values()].some((o) => o.which === f.which)) acts[f.which]!.classList.remove('lit'); return; }
       if (e.pointerId !== id) return;
-      if (!moved && e.type === 'pointerup' && e.timeStamp - since < 260) { this.touchButtons |= PAR; this.buzz(10); }
       id = -1; this.touchDir = side = 0; cross.dataset.on = ''; knob.style.transform = ''; layer.classList.remove('held'); base.style.left = base.style.top = '';
     };
     layer.addEventListener('pointerup', up); layer.addEventListener('pointercancel', up);

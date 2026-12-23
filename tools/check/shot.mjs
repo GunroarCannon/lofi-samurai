@@ -5,10 +5,11 @@
 // Without it a step can { "mouse": [x, y] } (move there and stay) and { "key": "ArrowUp" }.
 // A step may first wait: { "until": "expression", "max": seconds }.
 // steps: [{ "js": "expression run in the page", "shot": "name" }, ...]; the dev server must be running on 5193.
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { stop } from './stop.mjs';
 
 const [out, stepsFile, path = '/', width = '1280', height = '720', phone = ''] = process.argv.slice(2);
 const exe = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
@@ -16,11 +17,8 @@ if (!exe) throw new Error('no Chrome or Edge found');
 mkdirSync(out, { recursive: true });
 const steps = JSON.parse(readFileSync(stepsFile, 'utf8'));
 const profile = mkdtempSync(join(tmpdir(), 'lofi-shot-'));
-const browser = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disk-cache-size=1', '--media-cache-size=1', '--disable-gpu-shader-disk-cache', '--disable-component-update', '--disable-background-networking', '--use-angle=d3d11', '--ignore-gpu-blocklist', `--window-size=${width},${height}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-// the browser is many processes: stopping only the first leaves the rest running, and its profile on the disk
-const killAll = () => { if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(browser.pid), '/T', '/F'], { stdio: 'ignore' }); else browser.kill(); };
-const clear = () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 }); } catch { console.log('profile left at', profile); } };
-const deadline = setTimeout(() => { console.error('gave up after 55 s'); killAll(); clear(); process.exit(1); }, 55000);
+const browser = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disk-cache-size=1', '--media-cache-size=1', '--disable-gpu-shader-disk-cache', '--disable-component-update', '--disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,OptimizationGuideOnDeviceModel', '--disable-background-networking', '--use-angle=d3d11', '--ignore-gpu-blocklist', `--window-size=${width},${height}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const deadline = setTimeout(() => { console.error('gave up after 55 s'); stop(profile); process.exit(1); }, 55000);
 const port = await new Promise((ok) => { let s = ''; browser.stderr.on('data', (d) => { s += d; const m = /ws:\/\/127\.0\.0\.1:(\d+)/.exec(s); if (m) ok(m[1]); }); });
 const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
 const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -57,9 +55,5 @@ for (const s of steps) {
   if (s.shot) { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 }); if (r.data) writeFileSync(join(out, `${s.shot}.jpg`), Buffer.from(r.data, 'base64')); else console.log('no picture for', s.shot, JSON.stringify(r)); }
 }
 clearTimeout(deadline);
-const gone = new Promise((r) => { browser.on('exit', r); setTimeout(r, 3000); });
-void send('Browser.close');
-await gone;
-killAll();
-clear();
+stop(profile);
 process.exit(0);

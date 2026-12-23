@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import './ui.css';
 import { Lesson, STEPS } from '../lesson';
 import { CpuBrain, cpuInput, newBrain } from '../sim/cpu';
-import { Fighter, Game, GameEvent, QTE_BEAT, createGame, moveOf, step } from '../sim/game';
+import { Fighter, Game, GameEvent, QTE_BEAT, STAGE_HALF, WAY_OUT, createGame, moveOf, step } from '../sim/game';
 import { ATK } from '../sim/input';
 import { ROSTER, moveLength } from '../sim/moves';
 import { GAMES, GameId, RIVALS } from '../sim/games';
@@ -20,6 +20,7 @@ import { P, canvas as sheet } from './brush';
 import { BLOW_SHOTS, Director, Follow, KO_SHOTS, PARRY_SHOT, WIN_SHOTS, DANCE_SHOTS } from './camera';
 import { Controls } from './controls';
 import { Edges, ROPE } from './edge';
+import { Exit } from './exit';
 import { Capsule, Pillow } from './setpieces';
 import { Picture } from './picture';
 import { Actor, DummyView } from './dummy';
@@ -66,7 +67,7 @@ const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 900);
 const stage = new Stage(scene);
 const openSky = scene.background;
 const fx = new Effects(); scene.add(fx.group);
-const edges = new Edges(); stage.group.add(edges.group);
+const edges = new Edges(), exit = new Exit(); stage.group.add(edges.group); scene.add(exit.group);
 /** The ice and the pillow of the story. */
 const capsule = new Capsule(), pillow = new Pillow(), picture = new Picture(); scene.add(capsule.group, pillow.mesh, picture.group);
 const backdrop = new Backdrop(); scene.add(backdrop.mesh);
@@ -246,7 +247,7 @@ let shown: number[] = [];
 function showOnly(sides: number[]) {
   shown = sides;
   const on = new Set(sides.map((i) => game.f[i as 0 | 1]!.char + i));
-  for (const [k, v] of views) { v.root.visible = on.has(k); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.lit = false; v.stroll = false; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
+  for (const [k, v] of views) { v.root.visible = on.has(k); v.ghosts.clear(); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.lit = false; v.stroll = false; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
 }
 function blank() { acting?.quiet(); acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); }
 
@@ -311,6 +312,12 @@ const AURA = 3;
 /** Full aura belongs to the story; everywhere else it is a switch on the page where the fighters are chosen. */
 const hard = (story: boolean) => HARD[Math.min(Number(keep.get('hard') ?? 1), story ? AURA : AURA - 1)] ?? HARD[1]!;
 const glows = (b: Bout) => (b.kind === 'story' ? Number(keep.get('hard') ?? 1) === AURA : b.kind === 'online' ? !!b.glow : ['versus', 'arcade', 'local'].includes(b.kind) && keep.get('glow') === '1');
+/** How much harder the blows land on the other one, in percent: a little on EASY, and a little in the first three fights of the story, less each time. */
+function softness(b: Bout) {
+  if (b.kind !== 'story' && b.kind !== 'versus') return 100;
+  const nth = b.kind === 'story' ? STORY.slice(0, b.chapter).filter((c) => c.foe).length : 9;
+  return 100 + Math.max(hard(b.kind === 'story') === HARD[0] ? 20 : 0, [25, 18, 12][nth] ?? 0);
+}
 function askHard(next: () => void, story = false) {
   blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
   hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: h.note, spark: h.spark, run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.2); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.25); }, Math.min(Number(keep.get('hard') ?? 1), story ? AURA : AURA - 1));
@@ -401,8 +408,8 @@ function runResult(g: Game, won: boolean) {
 /** Who the next fight is against. */
 let against: 'cpu' | 'arcade' | 'local' | 'online' = 'cpu';
 /** The two games must be the same game. */
-const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura']));
-interface Room { link: Link; code: string; lock: Lockstep | null; mine: string | null; theirs: string | null; again: [boolean, boolean] }
+const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches']));
+interface Room { link: Link; code: string; lock: Lockstep | null; mine: string | null; theirs: string | null; again: [boolean, boolean]; /** Which match this is: both count along. */ n: number }
 let room: Room | null = null;
 function leave() { room?.link.close(); room = null; you = 0; against = 'cpu'; }
 /** A change of screen that does not come from a press waits for the one that is running. */
@@ -418,14 +425,14 @@ function toFriends() {
     { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu(3)); } },
   ], (i) => { const [m, f] = MENU_POSE[(i + 2) % MENU_POSE.length]!; pose(0, m, f); sound.swing(true); director.kick({ z: -0.25, roll: 0.03 }); });
 }
-const KEYS_FOR_TWO = 'Left: <b class="k">W</b><b class="k">A</b><b class="k">S</b><b class="k">D</b> <b class="k">F</b> light <b class="k">G</b> heavy <b class="k">H</b> parry <b class="k">SPACE</b> dash<br>Right: <b class="k">←</b><b class="k">↑</b><b class="k">↓</b><b class="k">→</b> <b class="k">K</b> light <b class="k">L</b> heavy <b class="k">;</b> parry <b class="k">SHIFT</b> dash';
+const KEYS_FOR_TWO = 'Left: <b class="k">W</b><b class="k">A</b><b class="k">S</b><b class="k">D</b> <b class="k">F</b> light <b class="k">G</b> heavy <b class="k">SPACE</b> dash<br>Right: <b class="k">←</b><b class="k">↑</b><b class="k">↓</b><b class="k">→</b> <b class="k">K</b> light <b class="k">L</b> heavy <b class="k">SHIFT</b> dash';
 function toRoom(host: boolean, code: string) {
   leave(); against = 'online';
-  const link = new Link(host, code), r: Room = room = { link, code, lock: null, mine: null, theirs: null, again: [false, false] }, url = `${location.origin}${location.pathname}?room=${code}`;
+  const link = new Link(host, code), r: Room = room = { link, code, lock: null, mine: null, theirs: null, again: [false, false], n: 0 }, url = `${location.origin}${location.pathname}?room=${code}`;
   if (host) page(code, 'Send the link, or read them the letters.', [{ label: 'COPY THE LINK', run: () => { void navigator.clipboard?.writeText(url).then(() => { sound.slam(); director.shake(0.5); }).catch(() => {}); } }, home], true);
   else page('KNOCKING', `Looking for room ${code}.`, [home]);
   const mine = () => room === r;
-  link.onFail = (w) => { if (!mine()) return; if (w === 'taken') { toRoom(true, newCode()); return; } leave(); soon('cut', () => page(w === 'nobody' ? 'NOBODY THERE' : 'NO ANSWER', w === 'nobody' ? 'That room is empty. Check the letters.' : 'The network did not reply.', [{ label: 'TRY AGAIN', run: () => { sound.pick(); go('cut', () => toRoom(host, host ? newCode() : code)); } }, home])); };
+  link.onFail = (w) => { if (!mine()) return; if (w === 'taken') { toRoom(true, newCode()); return; } leave(); soon('cut', () => page(w === 'nobody' ? 'NOBODY THERE' : 'NO ANSWER', w === 'nobody' ? 'That room is empty. Check the letters.' : w === 'blocked' ? 'Your two networks will not connect. Try other Wi-Fi, or both on the same one.' : 'The network did not reply.', [{ label: 'TRY AGAIN', run: () => { sound.pick(); go('cut', () => toRoom(host, host ? newCode() : code)); } }, home])); };
   link.onOpen = () => { if (mine()) link.send({ t: 'hi', v: RULES }); };
   link.onClose = () => { if (mine()) gone('THEY LEFT', 'The other side is gone.'); };
   link.onData = (d) => { if (mine() && d && typeof d === 'object') hear(r, d as Record<string, unknown>); };
@@ -438,7 +445,7 @@ function hear(r: Room, m: Record<string, unknown>) {
     case 'i': case 'sum': r.lock?.take(m); return;
     case 'hi': if (m.v !== RULES) { gone('NOT THE SAME GAME', 'One of you has an older version. Reload the page on both sides.'); return; } you = r.link.host ? 0 : 1; sound.slam(1, 0.9); soon('cut', () => toSelect()); return;
     case 'me': if (inCast(m.char)) { r.theirs = String(m.char); pair(); } return;
-    case 'again': r.again[1 - you as 0 | 1] = true; rematch(); return;
+    case 'again': if (m.n !== r.n) return; r.again[1 - you as 0 | 1] = true; rematch(); return; // a second tap belongs to the match before
     case 'change': r.mine = r.theirs = null; r.lock = null; soon('cut', () => toSelect()); return;
     case 'go': if (r.link.host || !inCast(m.a) || !inCast(m.b) || !(String(m.place) in PLACES) || !Number.isInteger(m.seed)) return; begin(r, Number(m.seed), String(m.place), String(m.a), String(m.b), m.glow === true); return;
   }
@@ -448,7 +455,7 @@ function pair() { const r = room; if (r?.link.host && r.mine && r.theirs) deal(r
 function rematch() { const r = room; if (r?.link.host && r.again[0] && r.again[1]) deal(r); }
 function deal(r: Room) { const seed = 1 + Math.floor(Math.random() * 65000), place = anywhere(), glow = keep.get('glow') === '1'; r.link.send({ t: 'go', seed, place, a: r.mine, b: r.theirs, glow }); begin(r, seed, place, r.mine!, r.theirs!, glow); }
 function begin(r: Room, seed: number, place: string, a: string, b: string, glow: boolean) {
-  r.lock = new Lockstep(you, (p) => r.link.send(p)); r.again = [false, false]; [r.mine, r.theirs] = you ? [b, a] : [a, b];
+  r.lock = new Lockstep(you, (p) => r.link.send(p)); r.again = [false, false]; r.n++; [r.mine, r.theirs] = you ? [b, a] : [a, b];
   soon('cut', () => toVs({ kind: 'online', you: a, foe: b, level: 0, seed, place, glow }));
 }
 /** One frame over the line. The world stands still while the other side is late. */
@@ -586,6 +593,7 @@ function toFight() {
   game = createGame(b.you, b.foe, b.seed ?? (b.kind === 'demo' ? Number(params.get('seed') ?? 7) : (Date.now() & 0xffff) + 1), b.kind === 'lesson');
   kindling = 0; kindled = answer = false; if (canKindle()) renderer.compile(scene, camera);
   if (b.bars) game.f[1].meter = b.bars * 1000;
+  game.take = [100, softness(b)];
   if (b.ablaze) { kindled = true; game.f[0].meter = game.f[1].meter; }
   const h = b.kind === 'versus' || b.kind === 'story' ? hard(b.kind === 'story') : HARD[1]!;
   // full aura: everyone, from the first bell. Who catches fire in the middle of the last fight still has his moment there
@@ -602,7 +610,7 @@ function toFight() {
   hud.setup(game, b.kind === 'demo' ? -1 : you, b.kind === 'local' ? ['PLAYER 1', 'PLAYER 2'] : b.kind === 'online' ? (you ? ['RIVAL', 'YOU'] : ['YOU', 'RIVAL']) : [undefined, b.ghost ? 'GHOST' : undefined]);
   hud.showFight(true); hud.enter();
   sound.music('fight');
-  if (b.kind === 'lesson') { game.phase = 'fight'; game.f[0].x = -900; game.f[1].x = 900; lesson = new Lesson(); hud.lesson(lesson.step, 0, STEPS.length); }
+  if (b.kind === 'lesson') { game.phase = 'fight'; game.open = true; game.f[0].x = -900; game.f[1].x = 900; lesson = new Lesson(); hud.lesson(lesson.step, 0, STEPS.length); }
 }
 
 function toResult() {
@@ -625,7 +633,7 @@ function toResult() {
   game.wins = won || b.kind === 'local' ? [1, 0] : [0, 1]; pose(0, 'REPLY', game.wins[0] && LOOKS[f.char]!.dances ? undefined : 5);
   sound.music('title');
   const list: Item[] = two ? [
-    { label: 'REMATCH', run: () => { sound.pick(); if (b.kind === 'local') { go('brush', toFight); return; } const r = room; if (!r || r.again[you]) return; r.again[you] = true; r.link.send({ t: 'again' }); hud.wait('WAITING FOR THEM'); rematch(); } },
+    { label: 'REMATCH', run: () => { sound.pick(); if (b.kind === 'local') { go('brush', toFight); return; } const r = room; if (!r || r.again[you]) return; r.again[you] = true; r.link.send({ t: 'again', n: r.n }); hud.wait('WAITING FOR THEM'); rematch(); } },
     { label: 'FIGHTERS', run: () => { sound.pick(); if (room) { room.mine = room.theirs = null; room.lock = null; room.link.send({ t: 'change' }); } go('shatter', () => toSelect()); } },
     { label: 'MAIN MENU', run: () => { sound.pick(); go('shatter', () => toMenu(), [0.7, 0.4]); } },
   ] : [
@@ -963,9 +971,9 @@ function tickSim() {
   step(game, [mine, lesson ? lesson.foe(game) : cpuInput(game, 1, brains[1]!)]);
   if (blitz && bout.kind === 'story') overpower();
   if (lesson) {
-    const w = lesson.watch(game), now = lesson.now(game);
-    hud.lessonNow(now); if (now) { slow = 0.05; slowRate = 0.22; }
-    if (w === 'done') { hud.lessonDone(); sound.slam(1, 1); sound.ice(0.6, 1.3); director.shake(0.3); }
+    const said = lesson.step?.praise, w = lesson.watch(game); hud.lessonFaces(game.f[0].facing, leaving());
+    if (walkedOff()) { const next = bout.then; sound.swing(true); go('brush', () => next?.()); }
+    if (w === 'done') { hud.lessonDone(said); sound.slam(1, 1); sound.ice(0.6, 1.3); director.shake(0.3); }
     else if (w === 'next') { hud.lesson(lesson.step, lesson.at, STEPS.length); sound.swing(true); }
     else if (w === 'end') { const next = bout.then; go('brush', () => next?.()); }
   }
@@ -1009,7 +1017,11 @@ function presses(dt: number) {
   else if (mode === 'end' && screenAge > 6) go('dive', () => toTitle(true));
 }
 
+/** In the training he may walk past either end. The camera stays behind and lets him go. */
+const leaving = () => game.open && mode === 'fight' && Math.abs(game.f[0].x) > STAGE_HALF;
+const walkedOff = () => leaving() && (Math.abs(game.f[0].x) >= STAGE_HALF + WAY_OUT || Math.abs(game.f[0].x / 1000 - camera.position.x) > camera.position.z * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect + 0.45);
 function followFight(): Follow {
+  if (leaving()) return { x: Math.sign(game.f[0].x) * (STAGE_HALF / 1000 - 0.4), y: 0.9, z: 5 * narrow() ** 0.8, lookY: 1.08, rate: 4, fov: 36 };
   const [a, b] = game.f, k = narrow() ** 0.8, gap = Math.abs(a.x - b.x) / 1000, high = Math.max(a.y, b.y) / 1000;
   // it leans the way they run and drops lower the closer they are
   const lead = ((a.vx + b.vx) / 2000) * 0.8;
@@ -1112,7 +1124,8 @@ function draw(dt = 0, slowDt = 0) {
   for (const w of words) w.update(dt);
   fx.update(dt * (slow > 0 ? 0.55 : 1) * lab.speed, camera); staging.update(dt * (slow > 0 ? 0.55 : 1) * lab.speed);
   stage.update(slowDt); capsule.update(dt);
-  edges.update(dt, stage.place, mode === 'fight' || mode === 'lab', game.f.map((p) => ({ x: p.x / 1000, out: Math.sign(p.vx) === Math.sign(p.x) && p.vx !== 0 })), (side) => { sound.play('block', { vol: 0.3, rate: 0.7, pan: panOf(side * ROPE) }); fx.dust(new THREE.Vector3(side * (ROPE - 0.35), 0.05, 0.1), 12, -side); fx.ink('ring', new THREE.Vector3(side * ROPE, 0.95, 0.1), 0.5, 1.5, 0, 0.35, '#dff6ff'); });
+  exit.update(dt, mode === 'fight' && game.open && !posterOn, game.f[0].combo > 0 || game.freeze > 0 || !!game.qte, game.f[0].x / 1000, camera);
+  edges.update(dt, stage.place, (mode === 'fight' && !game.open) || mode === 'lab', game.f.map((p) => ({ x: p.x / 1000, out: Math.sign(p.vx) === Math.sign(p.x) && p.vx !== 0 })), (side) => { sound.play('block', { vol: 0.3, rate: 0.7, pan: panOf(side * ROPE) }); fx.dust(new THREE.Vector3(side * (ROPE - 0.35), 0.05, 0.1), 12, -side); fx.ink('ring', new THREE.Vector3(side * ROPE, 0.95, 0.1), 0.5, 1.5, 0, 0.35, '#dff6ff'); });
   director.update(dt * (mode === 'lab' ? lab.speed : 1), follow(), narrow());
   backdrop.follow(camera);
   if (lab.quick) { post.render(dt * lab.speed, true); return; }
@@ -1164,7 +1177,7 @@ const lab = {
 export type Lab = typeof lab;
 const staging = new Staging(lab);
 /** Both of them stay in the picture, whatever the camera is doing. */
-director.both = () => (mode === 'fight' || mode === 'lab' ? game.f.map((p) => ({ x: p.x / 1000, y: p.y / 1000, half: ROSTER[p.char]!.half / 1000 + (Math.abs(p.x) > 4600 ? 0.35 : 0), tall: ROSTER[p.char]!.height / 1000 })) : null);
+director.both = () => ((mode === 'fight' && !leaving()) || mode === 'lab' ? game.f.map((p) => ({ x: p.x / 1000, y: p.y / 1000, half: ROSTER[p.char]!.half / 1000 + (Math.abs(p.x) > 4600 ? 0.35 : 0), tall: ROSTER[p.char]!.height / 1000 })) : null);
 
 load().then(async () => {
   if (LAB) { const { startLab } = await import('./lab'); startLab(lab); }
@@ -1178,6 +1191,6 @@ if (import.meta.env.DEV) {
   // stepping by hand for checks: stop, then advance n frames and draw one picture
   Object.assign(window, { __lofi: Object.assign(lab, {
     stop() { stopped = true; }, start() { if (stopped) { stopped = false; last = performance.now(); requestAnimationFrame(frame); } },
-    advance(n = 1) { const q = lab.quick; lab.quick = true; for (let i = 1; i < n; i++) render(STEP); lab.quick = q; render(STEP); }, pauseGame: pause,
+    advance(n = 1) { const q = lab.quick; lab.quick = true; for (let i = 1; i < n; i++) render(STEP); lab.quick = q; render(STEP); }, pauseGame: pause, still,
   }) });
 }

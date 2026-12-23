@@ -77,7 +77,7 @@ export interface FighterDef {
 }
 
 /**
- * A string of taps. a light attack, k heavy attack, _ a short wait, j up, d down, b back, x dash, p a parry that worked.
+ * A string of taps. a light attack, k heavy attack, _ a short wait, j up, d down, b back, x dash, p a parry (he swung just after the other one).
  * The third quick tap winds up for a moment before it cuts: a fourth tap in that moment turns it into the rush.
  */
 export interface Str { keys: string; move: string; name: string; note: string }
@@ -137,7 +137,7 @@ function named(...n: string[]): Str[] {
     { keys: 'ada', move: 'ROOT', name: n[5]!, note: 'Long range. Hits low.' },
     { keys: 'baa', move: 'IAI', name: n[6]!, note: 'Step back, then cut across the screen.' },
     { keys: 'xa', move: '6K', name: n[7]!, note: 'Attack out of a dash.' },
-    { keys: 'pa', move: 'REPLY', name: n[8]!, note: 'Straight after a parry. Heaviest single hit.' },
+    { keys: 'pa', move: 'REPLY', name: n[8]!, note: 'Swing just after they do, then again. Heaviest single hit.' },
     { keys: 'aka', move: 'CROSS', name: n[9]!, note: 'Down, then up. One mark.' },
     { keys: 'kk', move: 'KK', name: n[10]!, note: 'Full turn. One mark.' },
     { keys: 'kkk', move: 'KKK', name: n[11]!, note: 'Slow. Huge. Hits high. Two marks.' },

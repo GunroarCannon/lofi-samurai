@@ -1,5 +1,5 @@
 // Deterministic fight logic: integers only, no clock, no Math.random, no DOM, no Three.js.
-import { ATK, DIR_MEMORY, DSH, Dir, DOWN, PAR, SPC, SUP, UP, dirOf, holdsBack, holdsForward } from './input';
+import { ATK, DIR_MEMORY, DSH, Dir, DOWN, SPC, SUP, UP, dirOf, holdsBack, holdsForward } from './input';
 import { Box, CharId, Move, NEEDS, RANKS, ROSTER, STRING_BREATH, STRING_GAP, blowsAt, breather, moveLength, stringFor } from './moves';
 
 export type State =
@@ -43,8 +43,6 @@ export interface Fighter {
   stopped: boolean;
   /** Frames until the next attack may start. Moving, blocking and parrying are free. */
   cool: number;
-  /** Frames a pressed parry waits for a body that is still busy. */
-  wantParry: number;
   /** Blows added to the current move by mashing. */
   extra: number;
   /** Thrown at the floor (bounces once), and already bounced off a wall in this combo. */
@@ -86,6 +84,10 @@ export interface Game {
   events: GameEvent[];
   seed: number;
   training: boolean;
+  /** The ends of the stage do not stop the first fighter: he may walk out. */
+  open: boolean;
+  /** Percent of its damage a blow does to each of them. */
+  take: [number, number];
   need: number;
   /** A heavy or a super with no direction held is a surprise. Off only where a test needs one certain move. */
   wild: boolean;
@@ -100,6 +102,8 @@ const QTE_LEAD = 26, QTE_HIT = 34, QTE_ALL = 60;
 export const QTE_BEAT = 50;
 
 export const STAGE_HALF = 5200;
+/** How far past the end he can go when it is open. */
+export const WAY_OUT = 5000;
 export const MAX_METER = 3000;
 /** Meter a frame in full aura: a bar about every six seconds, on top of what blows earn. */
 const GLOW_GAIN = 3;
@@ -111,9 +115,9 @@ export const ROUND_TIME = 99;
 export const ROUNDS_TO_WIN = 2;
 const GRAVITY = 7, HIT_GRAVITY = 5, PREJUMP = 3, LAND = 3, BUFFER = 12, DASH_WINDOW = 17;
 const DASH_FRAMES = 15, BACKDASH_FRAMES = 17, AIRDASH_FRAMES = 11;
-/** A parry catches blows on its first frames; a missed one leaves you open until the end. */
-export const PARRY_WINDOW = 14;
-const WAKE_SAFE = 18, PARRY_FRAMES = 24, PARRY_WAIT = 10, PARRIED_STUN = 40;
+/** Swing second and he runs into it: a blow that arrives in the first frames of an answer to it is parried. There is no button. */
+export const PARRY_WINDOW = 8;
+const WAKE_SAFE = 18, PARRY_FRAMES = 24, PARRIED_STUN = 40;
 /** Air cuts in a row before he has to jump again, or come down. */
 const AIR_CUTS = 4, JUMP_WAIT = 10, DUCK_WAIT = 12;
 export const TUMBLE = 24;
@@ -125,7 +129,7 @@ function fighter(char: CharId, x: number, facing: 1 | -1): Fighter {
   return {
     char, x, y: 0, vx: 0, vy: 0, facing, hp: ROSTER[char]!.hp, meter: 0,
     state: 'idle', frame: 0, move: '', struck: 0, landed: false, stun: 0, push: 0,
-    crouching: false, blocking: false, combo: 0, comboDamage: 0, juggle: 0, airAttack: false, airDashed: false, airJumped: false, airCuts: 0, wantJump: 0, duck: 99, high: false, chase: false, tumble: 0, taps: '', tapsAge: 99, stale: [], drawn: '', style: 0, tier: 0, recent: [], calm: 0, safe: 0, stopped: false, cool: 0, wantParry: 0, extra: 0, bounce: false, walled: false,
+    crouching: false, blocking: false, combo: 0, comboDamage: 0, juggle: 0, airAttack: false, airDashed: false, airJumped: false, airCuts: 0, wantJump: 0, duck: 99, high: false, chase: false, tumble: 0, taps: '', tapsAge: 99, stale: [], drawn: '', style: 0, tier: 0, recent: [], calm: 0, safe: 0, stopped: false, cool: 0, extra: 0, bounce: false, walled: false,
     lastDir: 'n', dirAge: 99, prev: 0, buffer: 0, bufferDir: 'n', bufferKind: 0, sinceA: 99, sinceK: 99, tapDir: 0, tapAge: 99, wantDash: 0, dashWay: 1, habits: {},
   };
 }
@@ -133,7 +137,7 @@ function fighter(char: CharId, x: number, facing: 1 | -1): Fighter {
 export function createGame(p1: CharId = 'lofi', p2: CharId = 'fud', seed = 1, training = false): Game {
   return {
     frame: 0, hitstop: 0, freeze: 0, freezeOwner: -1, phase: 'intro', phaseFrame: 0, round: 1, wins: [0, 0],
-    timer: ROUND_TIME * 60, winner: -1, f: [fighter(p1, -1400, 1), fighter(p2, 1400, -1)], events: [], seed, training, need: ROUNDS_TO_WIN, wild: true, glow: false, qteFor: -1, qte: null,
+    timer: ROUND_TIME * 60, winner: -1, f: [fighter(p1, -1400, 1), fighter(p2, 1400, -1)], events: [], seed, training, open: false, take: [100, 100], need: ROUNDS_TO_WIN, wild: true, glow: false, qteFor: -1, qte: null,
   };
 }
 
@@ -160,7 +164,7 @@ export function rankOf(p: Fighter): number { return Math.max(ROSTER[p.char]!.war
 function earn(p: Fighter, n: number) { p.style = Math.max(0, Math.min(1000, p.style + n)); if (n > 0) p.calm = 0; }
 /** Every hit holds the world still, heavy ones for much longer; the small cuts of a flurry only stutter it. */
 const freezeFor = (m: Move, last: boolean) => ((m.hits ?? 1) > 1 && !last ? (m.cost ? 9 : 6) : m.hitstop >= 12 ? m.hitstop + 15 : m.hitstop + 5);
-const free = (p: Fighter) => p.state === 'idle' || p.state === 'walkF' || p.state === 'walkB' || p.state === 'crouch';
+const free = (p: Fighter) => p.state === 'idle' || p.state === 'walkF' || p.state === 'walkB' || p.state === 'crouch' || p.state === 'parry';
 const airborne = (p: Fighter) => p.state === 'air' || p.state === 'airHit' || (p.state === 'attack' && p.y > 0);
 
 function set(p: Fighter, s: State) { p.state = s; p.frame = 0; }
@@ -273,10 +277,6 @@ function readInput(g: Game, i: number, input: number) {
     p.tapDir = hPressed; p.tapAge = 0;
   } else p.tapAge = Math.min(99, p.tapAge + 1); // held or let go, the clock from the first tap just runs
   const buttons = pressed & (ATK | SPC | SUP);
-  // a parry pressed a little early waits; one pressed behind a guard comes out of it
-  if (pressed & PAR) p.wantParry = PARRY_WAIT;
-  if (p.wantParry > 0) { if (g.hitstop === 0) p.wantParry--; }
-  if ((p.wantParry > 0 || pressed & PAR) && p.y === 0 && (free(p) || ['dash', 'backdash', 'land', 'block'].includes(p.state))) { p.wantParry = 0; set(p, 'parry'); p.vx = 0; p.habits.parry = (p.habits.parry ?? 0) + 1; }
   p.sinceA = buttons & ATK ? 0 : Math.min(99, p.sinceA + 1); p.sinceK = buttons & SPC ? 0 : Math.min(99, p.sinceK + 1);
   const both = (buttons & ATK && p.sinceK <= 4) || (buttons & SPC && p.sinceA <= 4);
   if (buttons & (ATK | SPC) && !both) {
@@ -411,7 +411,7 @@ function act(g: Game, i: number, input: number) {
     if (p.crouching) { if (p.state !== 'crouch') set(p, 'crouch'); p.vx = 0; p.blocking = back || true; return; }
     if (fwd) { if (p.state !== 'walkF') set(p, 'walkF'); p.vx = swift(g, def.walk) * p.facing; }
     else if (back) { if (p.state !== 'walkB') set(p, 'walkB'); p.vx = threat ? 0 : -swift(g, def.back) * p.facing; p.blocking = true; }
-    else { if (p.state !== 'idle') set(p, 'idle'); p.vx = 0; }
+    else { if (p.state !== 'idle' && p.state !== 'parry') set(p, 'idle'); p.vx = 0; }
     return;
   }
   if (p.state === 'air' && p.buffer > 0 && !p.airAttack && p.cool === 0) {
@@ -541,7 +541,7 @@ function separate(g: Game) {
       p.walled = true; p.vx = -Math.trunc(p.vx / 2); p.vy = 66; g.hitstop = Math.max(g.hitstop, 10);
       g.events.push({ type: 'wall', who: i, x: p.x, y: p.y + 600, heavy: true, dir: Math.sign(p.vx) });
     }
-    p.x = Math.max(-STAGE_HALF, Math.min(STAGE_HALF, p.x));
+    const end = g.open && i === 0 ? STAGE_HALF + WAY_OUT : STAGE_HALF; p.x = Math.max(-end, Math.min(end, p.x));
   }
 }
 
@@ -555,6 +555,12 @@ export function scaled(damage: number, combo: number): number {
 export const freshness = (p: Fighter, m: Move) => (m.fx && !m.cost ? [100, 72, 52, 38, 30][p.stale.filter((id) => id === p.move).length]! : 100);
 
 function gain(p: Fighter, n: number) { p.meter = Math.min(MAX_METER, p.meter + n); }
+
+/** Is `d` just answering a swing that began before his own? Nobody parries an ultimate, or with one, or something thrown from afar. */
+function parries(d: Fighter, a: Fighter, m: Move): boolean {
+  const own = moveOf(d);
+  return !!own && !own.cost && !own.counter && !m.cost && !m.travel && d.y === 0 && d.struck === 0 && d.frame <= PARRY_WINDOW && d.frame < a.frame;
+}
 
 function blocks(d: Fighter, m: Move): boolean {
   if (!d.blocking || d.y > 0) return false;
@@ -588,7 +594,8 @@ function resolveHits(g: Game) {
     if (upperSafe(d, hitY)) continue;
     results.push(() => strike(g, i, m, box, hurt, hitY));
   }
-  for (const r of results) r();
+  // whoever has just been parried does not land his own on the same frame
+  for (const r of results) { r(); if (g.events.at(-1)?.type === 'parry') break; }
 }
 
 function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY: number) {
@@ -596,17 +603,17 @@ function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY
   const x = (Math.max(box[0]!, hurt[0]!) + Math.min(box[2]!, hurt[2]!)) >> 1;
   const last = blowAt(a, m) >= (m.hits ?? 1) - 1;
   // the end of an ultimate is in his hands: the world waits for the right keys
-  if (last && (m.cost ?? 0) >= 2000 && (g.qteFor === i || g.qteFor === 2) && !g.qte && a.combo > 0 && !blocks(d, m) && d.state !== 'parry') {
+  if (last && (m.cost ?? 0) >= 2000 && (g.qteFor === i || g.qteFor === 2) && !g.qte && a.combo > 0 && !blocks(d, m)) {
     const n = m.cost! >= 3000 ? 5 : 3; g.qte = { who: i, move: a.move, keys: Array.from({ length: n }, () => (rand(g, 2) ? ATK : SPC)), at: 0, t: -QTE_LEAD, hits: 0, over: false };
     g.events.push({ type: 'qte', who: i, x: d.x, y: d.y, move: 'start' }); return;
   }
   const bonus = g.qte && g.qte.hits === g.qte.keys.length ? QTE_ALL : 0; g.qte = null;
   a.struck = blowAt(a, m) + 1; a.landed = true;
   const dm = moveOf(d);
-  // a parry in time: the blow stops dead, the attacker reels, and the answer is free
-  if (d.state === 'parry' && d.frame <= PARRY_WINDOW) {
+  // he swung first, the other one a moment later: the blow stops dead, the attacker reels, and the answer is free
+  if (parries(d, a, m)) {
     a.move = ''; a.y = 0; a.vy = 0; a.vx = 0; set(a, 'hit'); a.stun = PARRIED_STUN; a.push = -90 * a.facing; a.crouching = false;
-    set(d, 'idle'); d.taps = 'p'; d.tapsAge = 0; d.buffer = 0; d.cool = 0; d.vx = 0;
+    set(d, 'parry'); d.move = ''; d.taps = 'p'; d.tapsAge = 0; d.buffer = 0; d.cool = 0; d.vx = 0; d.habits.parry = (d.habits.parry ?? 0) + 1;
     gain(d, 450); earn(d, 200); earn(a, -80);
     g.hitstop = 38;
     g.events.push({ type: 'parry', who: 1 - i, x, y: hitY, heavy: true, move: a.move });
@@ -638,7 +645,7 @@ function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY
     return;
   }
   a.combo++;
-  const dmg = scaled(Math.max(1, Math.trunc(((last && m.finish ? m.finish : m.damage) * freshness(a, m) * (g.glow ? GLOW_HIT : 100)) / 10000)), a.combo) + bonus;
+  const dmg = scaled(Math.max(1, Math.trunc(((last && m.finish ? m.finish : m.damage) * freshness(a, m) * (g.glow ? GLOW_HIT : 100) * g.take[1 - i]!) / 1000000)), a.combo) + bonus;
   if (last && m.fx) a.stale = [...a.stale, a.move].slice(-4);
   a.comboDamage += dmg;
   d.hp = Math.max(0, d.hp - dmg);

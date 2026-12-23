@@ -1,5 +1,5 @@
 // The tutorial: one thing at a time, done with real buttons against a real opponent. It moves on when you have done it.
-import { Game, moveOf, rankOf } from './sim/game';
+import { Game, rankOf } from './sim/game';
 import { ATK, LEFT, RIGHT } from './sim/input';
 import { ROSTER } from './sim/moves';
 
@@ -7,8 +7,10 @@ export interface Step {
   title: string;
   /** Keys as glyphs (see GLYPH in hud.ts), and the line under them; on glass the line is `touch`, by how the left thumb moves him. */
   keys: string; hint: string; touch: string | Record<'swipe' | 'stick' | 'dpad', string>;
-  /** What the opponent does: nothing, or swing at you now and then. */
-  foe?: 'swing' | 'slow';
+  /** What the opponent does: nothing, swing at you now and then, or only come back when he is knocked away. */
+  foe?: 'swing' | 'back';
+  /** Stamped on it when it is done, instead of GOOD; and how many frames until the next one. */
+  praise?: string; rest?: number;
   /** Fill the frost. */
   frost?: boolean;
   /** Style is left alone up to and including this step; after it, it stays full. */
@@ -34,8 +36,9 @@ export const STEPS: Step[] = [
   { title: 'THROW HIM UP', keys: 'j+a', hint: 'Both together.', touch: 'Flick A1 up, or both together.', done: (g) => hit(g, '8J') },
   { title: 'JUGGLE', keys: 'j+ajaaa', hint: 'Throw him up. Jump after him. Keep cutting.', touch: 'Throw him up. Jump after him. Keep tapping A1.', done: (g, l) => { if (g.f[0].combo === 0) l.a = 0; if (g.f[0].y > 0 && g.events.some((e) => e.type === 'hit' && e.who === 0)) l.a++; return l.a >= 3; } },
   { title: 'BLOCK', keys: 'b', hint: 'Hold away from him.', touch: 'Hold away from him.', foe: 'swing', done: (g) => g.events.some((e) => e.type === 'block' && e.who === 1) },
-  { title: 'PARRY', keys: 'p', hint: 'Just before it lands.', touch: { swipe: 'Tap the left side, just before it lands.', stick: 'Tap the stick, just before it lands.', dpad: 'Tap the middle of the cross, just before it lands.' }, foe: 'slow', done: (g) => g.events.some((e) => e.type === 'parry' && e.who === 0) },
-  { title: 'SUPER', keys: 'a+k', hint: 'Both together. Add → for the cheap one, ↓ for the big one. Then press the keys it shows you.', touch: 'Both together. Add → for the cheap one, ↓ for the big one. Then press what it shows you.', frost: true, done: (g) => started(g, 'L', 'L6', 'L2') },
+  { title: 'SUPER', keys: 'a+k', hint: 'Both together. Toward him is the cheap one, down is the big one. Then press the keys it shows you.', touch: 'Both together. Toward him is the cheap one, down is the big one. Then press what it shows you.', frost: true, rest: 240, done: (g) => started(g, 'L', 'L6', 'L2') },
+  // it is a joke, and it is also true: the early ones lose to it
+  { title: 'OR JUST MASH', keys: 'akakak', hint: 'Forget all that. Hit everything. It works.', touch: 'Forget all that. Hit everything. It works.', praise: 'SEE?', rest: 110, foe: 'back', done: (g, l) => { l.a += g.events.filter((e) => e.type === 'hit' && e.who === 0).length; return l.a >= 10; } },
 ];
 
 export class Lesson {
@@ -48,14 +51,12 @@ export class Lesson {
   /** The opponent's buttons for this frame. */
   foe(g: Game): number {
     this.clock++;
-    const f = g.f[1], away = f.facing === 1 ? LEFT : RIGHT; void away;
+    const f = g.f[1];
     if (this.over || this.rest > 0 || !this.step.foe || g.hitstop > 0) return 0;
     const gap = Math.abs(g.f[0].x - f.x);
-    if (gap > 1150 && f.state !== 'attack') return f.facing === 1 ? RIGHT : LEFT;
-    return this.clock % 95 === 0 ? ATK | (this.step.foe === 'slow' ? (f.facing === 1 ? RIGHT : LEFT) : 0) : 0;
+    if (gap > (this.step.foe === 'back' ? 900 : 1150) && f.state !== 'attack') return f.facing === 1 ? RIGHT : LEFT;
+    return this.step.foe === 'swing' && this.clock % 95 === 0 ? ATK : 0;
   }
-  /** Is this the moment to press parry? The game slows down for it. */
-  now(g: Game) { const m = moveOf(g.f[1]); return !this.over && this.step.foe === 'slow' && !!m && g.f[1].frame >= m.startup - 8 && g.f[1].frame <= m.startup; }
 
   /** Look at what just happened: 'done' the frame a step is finished, 'next' when the next one begins, 'end' after the last. */
   watch(g: Game): 'done' | 'next' | 'end' | null {
@@ -67,7 +68,7 @@ export class Lesson {
     if (this.at > STEPS.findIndex((s) => s.cold)) { g.f[0].style = 1000; g.f[0].calm = 0; }
     if (this.rest > 0) { if (--this.rest > 0) return null; this.at++; this.a = this.b = 0; return this.over ? 'end' : 'next'; }
     if (!this.step.done(g, this)) return null;
-    this.rest = this.at === STEPS.length - 1 ? 300 : 70;
+    this.rest = this.step.rest ?? 70;
     return 'done';
   }
 }

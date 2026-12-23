@@ -13,16 +13,17 @@ Last full test run: 181 of 181 passed, production build fine.
 ### Not checked yet
 4. Done 2026-12-23. The whole new story, bear included, walked by a tapping bot on an emulated phone; all 17 tutorial steps on desktop.
 5. The three mini games actually played (only their first pages were seen). An arcade run of several fights.
-6. Online: a full match to the end, rematch, one side leaving, two different networks.
+6. Online: passed 2026-12-23 in two browsers on one computer (match, rematch, one side leaving). PeerJS' free relay servers are GONE (their addresses no longer exist), so two players whose networks refuse a direct line (many mobile networks) cannot meet; the guest is now told so. Fix: a relay (TURN) account, free tiers exist (Cloudflare, Metered), its address goes into `new Peer(..., { config })` in `src/net/link.ts`. `node tools/check/online.mjs <outDir> relay` tests it. The same three things passed between a computer and an emulated phone.
 7. A real phone (touch, layout and speed were only checked in an emulated one, 844x390 and 390x844), a real gamepad in hand, sound by ear (footsteps above all). Frame rate on this machine: 60 fps, Sudeng against Try-Hard.
 8. Win rates against the CPU since specials became random. Before that: easy first fights on Normal, about 20% at the end for a beginner bot.
 9. Blub's tail fins in idle, Walrus' punches, water and fire columns, the ghost page.
-10. Score board: never tried against the real network. Plan: one test score, "AAA", to the test address.
+10. Done 2026-12-23. Score board: a test score ("AAA", 123) sent to a separate test address on Walrus and read back through Sui 3 seconds later, with the code of `src/net/scores.ts`. The real wall is still empty.
 
 ### Then
-11. Credits (controller drawing `public/ui/controller.png` from the owner's once-upon-a-brawl, Anton, Barlow Condensed, PeerJS, sound sources), README, remove unused fonts.
-12. Sui: install the CLI, compile and publish `move/` (the owner holds the keys). It has never been compiled.
-13. Host on Walrus Sites, video, submit by Dec 30.
+11. Done 2026-12-23. Credits (`public/audio/CREDITS.txt`, README), unused fonts removed. The owner says all remaining sound packs are CC0.
+12. Sui: published on testnet 2026-12-23, package `0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889` (`move/Published.toml`), 5 of 5 tests pass, tried for real (create, record_clear). Publisher address `0xb0f7...a5d4`; its key is only in `%USERPROFILE%/.sui/lofi-testnet`, never in the repo. The game does not call the contract yet (needs a wallet button). Mainnet: publishing costs about 1.04 SUI of real money; Walrus has no free public publisher there, so saving would need a paid server of our own.
+13. Hosted on Vercel (`sh tools/deploy.sh`), the owner's choice; no Walrus Sites. Logos: `node tools/logos.mjs` writes `launch/logos`. The form wants a PUBLIC repo, a square logo and a 3 to 5 minute video (YouTube). Submit by Dec 30.
+14. Done 2026-12-23. The video: `launch/lofi-samurai-demo.mp4` (3:14, not in git), filmed from the game with `tools/film.mjs`. Still the owner's: YouTube, a public repo, the form.
 
 ## Done
 
@@ -75,7 +76,7 @@ Last full test run: 181 of 181 passed, production build fine.
 
 ### Fighting
 - Easier CPU, easy first fight on Normal; difficulty changes only how clever they are.
-- Block comes up at once, and a block is never a parry. Parry has its own button. A standing guard stops lows with a small nick.
+- Block comes up at once, and a block is never a parry. There is no parry button: swing just after they do. A standing guard stops lows with a small nick.
 - Heavy or super with no direction gives a random special, never the same twice running; holding a direction still picks one.
 - The two bigger supers end with keys to press. Style meter drains. Cooldowns between attacks.
 - Spins stop at one turn, around the hips. No camera cuts or heavy effects on basic strikes.

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cpuInput, newBrain, presses } from './cpu';
 import { Game, STAGE_HALF, createGame, step } from './game';
-import { ATK, DOWN, DSH, LEFT, PAR, RIGHT, SPC, SUP } from './input';
+import { ATK, DOWN, DSH, LEFT, RIGHT, SPC, SUP } from './input';
 import { ROSTER } from './moves';
 
 function ready(char = 'lofi', gap = 900): Game {
@@ -76,18 +76,30 @@ describe('heavy, both together, and every direction', () => {
   });
 });
 
+describe('the ends, and who takes more', () => {
+  const walk = (open: boolean, dir: number) => { const g = ready(); g.open = open; for (let i = 0; i < 400; i++) step(g, [dir, 0]); return g; };
+  it('he can only leave when the way out is open, and the other one never can', () => {
+    expect(Math.abs(walk(false, LEFT).f[0].x)).toBe(STAGE_HALF); expect(walk(true, LEFT).f[0].x).toBeLessThan(-STAGE_HALF - 2000);
+    const g = ready(); g.open = true; for (let i = 0; i < 400; i++) step(g, [0, RIGHT]); expect(g.f[1].x).toBe(STAGE_HALF);
+  });
+  it('a softer enemy loses more to the same cut, and hits no softer himself', () => {
+    const hurt = (who: 0 | 1, take: [number, number]) => { const g = ready(); g.take = take; step(g, who ? [0, ATK] : [ATK, 0]); for (let i = 0; i < 40; i++) step(g, [0, 0]); return ROSTER[g.f[1 - who as 0 | 1].char]!.hp - g.f[1 - who as 0 | 1].hp; };
+    expect(hurt(0, [100, 120])).toBe(Math.trunc(hurt(0, [100, 100]) * 1.2)); expect(hurt(1, [100, 120])).toBe(hurt(1, [100, 100]));
+  });
+});
+
 describe('parry', () => {
   function duel(at: number) {
     const g = ready();
     let parried = false, reply = false;
     for (let i = 0; i < 120; i++) {
-      const me = i === at ? PAR : parried && !reply && g.hitstop === 0 ? ATK : 0;
+      const me = i === at ? ATK : parried && !reply && g.hitstop === 0 ? ATK : 0;
       step(g, [me, i === 0 ? ATK : 0]);
       for (const e of g.events) { if (e.type === 'parry') parried = true; if (e.type === 'start' && e.move === 'REPLY') reply = true; }
     }
     return { g, parried, reply };
   }
-  it('in time: no damage, the attacker reels and the reply lands', () => {
+  it('swinging a moment after him: no damage, the attacker reels and the reply lands', () => {
     const r = duel(2);
     expect(r.parried).toBe(true); expect(r.reply).toBe(true);
     expect(r.g.f[0].hp).toBe(ROSTER.lofi!.hp);
@@ -100,10 +112,19 @@ describe('parry', () => {
   it('a guard comes up out of the end of your own swing, and out of a dash', () => {
     for (const mine of [ATK, DSH]) { const g = ready('lofi', 2400), seen: string[] = []; g.f[0].x = -1200; for (let i = 0; i < 80; i++) { if (i === 18) g.f[1].x = g.f[0].x + 900; step(g, [i === 0 ? mine : i > 16 ? LEFT : 0, i === 18 ? ATK : 0]); for (const e of g.events) if (e.who === 1 && ['hit', 'block'].includes(e.type)) seen.push(e.type); } expect(seen[0]).toBe('block'); }
   });
-  it('a parry catches anything pressed in the quarter second before the blow', () => {
-    const lands = (() => { const g = ready(); for (let i = 0; i < 40; i++) { step(g, [0, i === 0 ? ATK : 0]); if (g.events.some((e) => e.type === 'hit')) return i; } return -1; })();
-    for (let early = 1; early < 13; early++) { const g = ready(); let ok = false; for (let i = 0; i < 70; i++) { step(g, [i === 20 + lands - early ? PAR : 0, i === 20 ? ATK : 0]); if (g.events.some((e) => e.type === 'parry')) ok = true; } expect(ok, `${early} frames early`).toBe(true); }
+  /** What the first contact is when he throws `his` on frame 0 and I press `mine` on frame `at`, and who it belongs to. */
+  const first = (his: string, mine: number, at: number, meter = 0) => { const g = ready(), q = presses('fud', his, -1); g.f[0].meter = g.f[1].meter = meter; for (let i = 0; i < 120; i++) { step(g, [i === at ? mine : 0, q[i] ?? 0]); const e = g.events.find((x) => ['hit', 'parry', 'clash'].includes(x.type)); if (e) return `${e.type}${e.type === 'clash' ? '' : e.who}`; } return 'none'; };
+  it('light against light: together they clash, a moment later is a parry', () => {
+    expect(first('5J', ATK, 0)).not.toBe('parry0');
+    for (let late = 1; late < 5; late++) expect(first('5J', ATK, late), `${late} frames later`).toBe('parry0');
   });
+  it('a slow blow is parried just before it lands, by a light or a heavy, and never by swinging far too soon', () => {
+    const lands = ROSTER.fud!.moves['6J']!.startup;
+    for (const mine of [ATK, SPC]) for (let early = 1; early < 6; early++) expect(first('6J', mine, lands - early), `${early} frames early`).toBe('parry0');
+    expect(first('6J', SPC, 1)).toBe('hit1');
+  });
+  it('a shot from across the stage does not make its owner stagger', () => { const g = createGame('blast', 'lofi', 3); for (let i = 0; i < 110; i++) step(g, [0, 0]); g.wild = false; g.f[0].x = -1500; g.f[1].x = 1500; const seen: string[] = []; for (let i = 0; i < 200; i++) { step(g, [i === 0 ? SPC : 0, i % 6 ? 0 : ATK]); seen.push(...g.events.map((e) => e.type)); } expect(seen).not.toContain('parry'); });
+  it('nobody parries an ultimate', () => { for (let at = 1; at < 14; at++) expect(first('L', ATK, at, 3000), `frame ${at}`).not.toBe('parry0'); });
   it('a blocked blow leaves time to hit back', () => {
     const g = ready(); let blocked = false, back = false;
     for (let i = 0; i < 90; i++) { step(g, [blocked && g.hitstop === 0 && i % 3 === 0 ? ATK : blocked ? 0 : LEFT, i === 0 ? ATK : 0]); for (const e of g.events) { if (e.type === 'block') blocked = true; if (e.type === 'hit' && e.who === 0) back = true; } }
@@ -123,12 +144,6 @@ describe('parry', () => {
     expect(run('right', -1).asked).toBe(0); expect(run('right', 1).asked).toBe(0);
     // two people: both of them are asked
     expect(run('right', 2)).toEqual(right);
-  });
-  it('too early misses and gets hit', () => {
-    const g = ready();
-    let hit = false;
-    for (let i = 0; i < 60; i++) { step(g, [i === 0 ? PAR : 0, i === 13 ? ATK : 0]); if (g.events.some((e) => e.type === 'hit')) hit = true; }
-    expect(hit).toBe(true);
   });
 });
 
