@@ -1,5 +1,6 @@
 // Pictures of the running game from a headless browser (own throwaway profile, no dependencies).
 // Usage: node tools/check/shot.mjs <outDir> <steps.json> [path] [width] [height] [phone]
+// LOFI_URL=https://... looks at another copy of the game, such as the live one.
 // With `phone` the page sees a touch screen, two pixels to the point and no mouse; a step can then { "tap": [x, y] }, { "down": [[x, y], ...] } and { "up": true }.
 // Without it a step can { "mouse": [x, y] } (move there and stay) and { "key": "ArrowUp" }.
 // A step may first wait: { "until": "expression", "max": seconds }.
@@ -38,9 +39,9 @@ const run = async (expression) => { const r = await send('Runtime.evaluate', { e
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: +width, height: +height, deviceScaleFactor: phone ? 2 : 1, mobile: !!phone });
 if (phone) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: 'coarse' }, { name: 'hover', value: 'none' }] }); await send('Emulation.setSafeAreaInsetsOverride', { insets: +width > +height ? { left: 47, right: 47, bottom: 21, top: 0 } : { top: 47, bottom: 34, left: 0, right: 0 } }); }
-await send('Page.navigate', { url: `http://localhost:5193${path}` });
+await send('Page.navigate', { url: `${process.env.LOFI_URL ?? 'http://localhost:5193'}${path}` });
 const t0 = Date.now();
-while (Date.now() - t0 < 30000 && !(await run('window.__lofi && window.__lofi.mode !== "loading"'))) await new Promise((r) => setTimeout(r, 200));
+while (Date.now() - t0 < 30000 && !(await run('window.__lofi ? window.__lofi.mode !== "loading" : !!document.querySelector(".title .logo")'))) await new Promise((r) => setTimeout(r, 200));
 console.log(`ready after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 for (const s of steps) {
   // wait for something to become true instead of guessing how long it takes
