@@ -85,6 +85,26 @@ export function paint(x: CanvasRenderingContext2D, pts: P[], s: Stroke) {
   x.restore();
 }
 
+/** The ten digits as the brush goes: each one or two strokes, in a box one high and .9 wide. */
+const DIGITS: P[][][] = [
+  [[[0.5, 0.07], [0.2, 0.2], [0.12, 0.56], [0.3, 0.9], [0.62, 0.88], [0.8, 0.5], [0.68, 0.14], [0.44, 0.08]]],
+  [[[0.24, 0.27], [0.42, 0.14], [0.54, 0.05]], [[0.55, 0.05], [0.51, 0.4], [0.5, 0.7], [0.45, 0.97]]],
+  [[[0.14, 0.28], [0.32, 0.08], [0.62, 0.08], [0.72, 0.3], [0.5, 0.58], [0.12, 0.9]], [[0.12, 0.89], [0.4, 0.84], [0.68, 0.93], [0.9, 0.86]]],
+  [[[0.14, 0.14], [0.46, 0.04], [0.72, 0.18], [0.58, 0.4], [0.32, 0.47]], [[0.34, 0.46], [0.68, 0.5], [0.8, 0.7], [0.56, 0.93], [0.1, 0.9]]],
+  [[[0.5, 0.05], [0.3, 0.34], [0.08, 0.64], [0.5, 0.63], [0.92, 0.59]], [[0.66, 0.34], [0.63, 0.65], [0.6, 0.99]]],
+  [[[0.84, 0.08], [0.55, 0.11], [0.26, 0.12]], [[0.27, 0.12], [0.2, 0.46], [0.52, 0.4], [0.8, 0.58], [0.68, 0.87], [0.1, 0.92]]],
+  [[[0.68, 0.05], [0.34, 0.3], [0.16, 0.66], [0.34, 0.94], [0.68, 0.88], [0.76, 0.64], [0.5, 0.52], [0.2, 0.7]]],
+  [[[0.08, 0.16], [0.45, 0.1], [0.86, 0.1]], [[0.86, 0.1], [0.62, 0.4], [0.46, 0.7], [0.38, 0.98]]],
+  [[[0.7, 0.2], [0.46, 0.05], [0.22, 0.22], [0.46, 0.46], [0.76, 0.7], [0.5, 0.94], [0.16, 0.76], [0.42, 0.48], [0.7, 0.22]]],
+  [[[0.74, 0.26], [0.46, 0.06], [0.18, 0.28], [0.42, 0.5], [0.72, 0.3]], [[0.75, 0.22], [0.7, 0.6], [0.42, 0.97]]],
+];
+/** A whole number painted by hand. Returns the picture and how wide it is for its height. */
+export function numeral(n: string, size: number, color: string): { url: string; wide: number } {
+  const step = 0.82, wide = 0.96 + step * (n.length - 1) + 0.3, [c, x] = canvas(size * wide, size * 1.2);
+  [...n].forEach((d, i) => (DIGITS[Number(d)] ?? []).forEach((s, k) => paint(x, s.map(([a, b]): P => [(a + i * step + 0.15) * size, (b + 0.1) * size]), { width: size * 0.2, color, seed: 11 + Number(d) * 7 + k * 3 + i, dry: 0.42, press: (t) => 0.72 + 0.4 * Math.sin(Math.min(1, t * 1.7) * 2.4) - 0.34 * Math.max(0, t - 0.7) / 0.3 })));
+  return { url: c.toDataURL(), wide: wide / 1.2 };
+}
+
 /** Pictures that become textures live in main memory: a canvas on the graphics chip is wiped when the chip resets, and an empty one draws as solid black. */
 export const KEPT: CanvasRenderingContext2DSettings = { willReadFrequently: true };
 export function canvas(w: number, h: number) {

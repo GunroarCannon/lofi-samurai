@@ -30,7 +30,7 @@ export interface Look {
   float?: number;
   /** Ink outline and rim colours, and the slash trail tint. */
   outline: string; rim: string; trail: string;
-  weapon?: { file: string; length: number; /** In its own colours, whatever the body is painted. */ plain?: boolean };
+  weapon?: { file: string; length: number; /** Which way it points while nothing is being cut (ahead, up, out to their right): a long shaft would go through the body otherwise. */ carry?: [number, number, number]; /** In its own colours, whatever the body is painted. */ plain?: boolean };
   /** The model's own headband tails (measured on its mesh), to be moved by the wind. */
   tails?: TailSpec[];
   /** Whose model this is, when it is not their own: a second form. */
@@ -67,7 +67,7 @@ const LOFI_TAILS: TailSpec[] = [
 export const LOOKS: Record<string, Look> = {
   lofi: { element: 'ice', fuel: 'ice', head: 0.46, outline: '#0d1430', rim: '#8fd3ff', trail: '#4fb9ff', weapon: { file: 'katana', length: 1.05 }, tails: LOFI_TAILS, hat: { file: 'kasa', width: 0.8, under: 0.17, back: 0.24 }, idle: 'idle~breathing-idle', walk: 'walkF~walking-forward' },
   tryhard: { element: 'fire', fuel: 'fire', head: 0.46, outline: '#0a0306', rim: '#ff8a4a', trail: '#ff4a1c', weapon: { file: 'katana', length: 1.08 }, idle: 'idle~breathing-idle', walk: 'walkF~walking-forward', stoop: 0.12, float: 0.17 },
-  blub: { element: 'water', soft: true, head: 0.78, outline: '#04121f', rim: '#a9e6ff', trail: '#2f9dff', weapon: { file: 'trident', length: 1.75 }, hover: 0.36 },
+  blub: { element: 'water', soft: true, head: 0.78, outline: '#04121f', rim: '#a9e6ff', trail: '#2f9dff', weapon: { file: 'trident', length: 1.75, carry: [-0.45, 0.85, 0.2] }, hover: 0.36 },
   sudeng: { element: 'water', head: 0.74, outline: '#070d18', rim: '#bfe2ff', trail: '#35b0ff', weapon: { file: 'hammer', length: 1.45 }, blunt: true },
   walrus: { element: 'water', head: 0.62, outline: '#06151a', rim: '#c9fff2', trail: '#22d3b6', spirit: 'glove', blunt: true, fists: true },
   bear: { element: 'earth', head: 0.8, outline: '#170a06', rim: '#ffd9a8', trail: '#ff9d3c', spirit: 'candle', blunt: true, fists: true },
@@ -170,7 +170,7 @@ const PALM: Strike = { clip: 'fist~cross', at: 0.5, sweep: [0.49, 0.56] };
 const SIT: Strike = { clip: 'idle~breathing-idle', at: 0.2 };
 const BLAST_STRIKES: Record<string, Strike> = { ...FIST_STRIKES,
   '5K': PALM, IAI: { ...PALM, pitch: 0.12 }, '4K': { ...PALM, pitch: -0.3 }, '5JJJ': { ...PALM, pitch: 0.18 }, '6J': { clip: 'fist~mma-kick', at: 0.244 }, '4J': { clip: 'fist~hurricane-kick', at: 0.473 }, KK: { clip: 'idle~breathing-idle', at: 0.2 }, '8K': { clip: 'fist~uppercut', at: 0.225, sweep: [0.21, 0.27] },
-  REPLY: { ...PALM, pitch: -0.1 }, '6K': SIT, HEAVEN: SIT, METEOR: SIT, L6: { ...PALM, sweep: [0.48, 0.57] }, L: { ...PALM, sweep: [0.49, 0.53], pitch: -0.1 }, L2: { clip: 'fist~uppercut', at: 0.225, sweep: [0.21, 0.27], yaw: 1 },
+  REPLY: { ...PALM, pitch: -0.1 }, '6K': SIT, '2K': SIT, HEAVEN: SIT, METEOR: SIT, L6: { ...PALM, sweep: [0.48, 0.57] }, L: { ...PALM, sweep: [0.49, 0.53], pitch: -0.1 }, L2: { clip: 'fist~uppercut', at: 0.225, sweep: [0.21, 0.27], yaw: 1 },
 };
 /** Paws from above. Nothing he does is quick, and most of it ends at the floor. */
 const PAWS: Strike = { clip: 'jJ~mutant-jump-attack-to-idle', at: 0.13, pitch: 0.3 };
@@ -288,7 +288,7 @@ export class FighterView {
   /** How the head sits when the body faces the viewer, to know later where the face points. */
   private headRest = new THREE.Quaternion();
   private bones = new Map<string, THREE.Bone>();
-  readonly weapon = new THREE.Group();
+  readonly weapon = new THREE.Group(); private grip = new THREE.Quaternion(); private carried = 0;
   /** Sitting in something that flies: where, and how small (see toys.ts). */
   seat: Ride | null = null;
   /** Dance instead of standing there. A number says where in the routine to come in. */
@@ -309,7 +309,7 @@ export class FighterView {
   wave: Wave | null = null;
   private aura: Aura | null = null; private aloft = 0; /** How much of the model's height is the floating, taken off again before the feet are measured. */ private raised = 0;
   /** Stands in the flame, whoever it is. */
-  lit = false;
+  lit = false; /** Black against the sky, and still burning round the edges. */ halo = false;
   /** Looks this way (radians) whatever the fight says: for scenes. */
   heading: number | null = null; private lastD = 0;
   private swim: { bone: THREE.Bone; rest: THREE.Quaternion; frame: THREE.Quaternion }[] = []; private stroke = 0;
@@ -357,7 +357,7 @@ export class FighterView {
     const rim = new THREE.Color(this.look.rim), tails = this.look.tails ? this.bend3 : null;
     let radius = 1;
     // whoever has no fire of their own burns in the colour of their blade
-    const own = (mesh: THREE.Mesh): Own | undefined => { if (this.look.fuel) return undefined; const g = mesh.geometry; g.computeBoundingBox(); const b = g.boundingBox!; return { tone: this.look.trail, lo: b.min.y, hi: b.max.y }; };
+    const own = (mesh: THREE.Mesh): Own | undefined => { if (this.look.fuel) return undefined; const g = mesh.geometry; g.computeBoundingBox(); const b = g.boundingBox!; return { tone: this.look.trail, lo: b.min.y, hi: b.max.y, body: this.look.body ?? char, form: !!this.look.paint }; };
     this.model.traverse((o) => {
       if ((o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone);
       const mesh = o as THREE.SkinnedMesh;
@@ -512,7 +512,7 @@ export class FighterView {
     if (h && head) {
       try {
         const model = (await loader.loadAsync(`${base}props/${h.file}.glb`)).scene, rim = new THREE.Color(this.look.rim);
-        model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const t = toon(m.material as THREE.Material, rim); m.material = t; this.materials.push(t); } });
+        model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const b = new THREE.Box3().setFromBufferAttribute(m.geometry.attributes.position as THREE.BufferAttribute), t = this.look.fuel ? toon(m.material as THREE.Material, rim) : toon(m.material as THREE.Material, rim, undefined, null, this.fire, 'own', { tone: this.look.trail, lo: b.min.y - (b.max.y - b.min.y) * 9, hi: b.max.y, body: this.look.body ?? this.char }); m.material = t; this.materials.push(t); } });
         this.root.updateMatrixWorld(true);
         this.hat = new Hat(model, h.width, head, new THREE.Vector3(0, this.height - h.under, this.skull().z), h.back, this.look.outline, h.hard);
       } catch { /* bareheaded */ }
@@ -536,7 +536,7 @@ export class FighterView {
     const handRot = hand.getWorldQuaternion(new THREE.Quaternion());
     hand.add(this.weapon);
     this.weapon.position.copy(hand.worldToLocal(fist.clone()));
-    this.weapon.quaternion.copy(handRot.invert().multiply(worldRot));
+    this.weapon.quaternion.copy(handRot.invert().multiply(worldRot)); this.grip.copy(this.weapon.quaternion);
     // weapons are sized in metres, whatever scale the armature carries
     this.weapon.scale.setScalar(1 / hand.getWorldScale(new THREE.Vector3()).x);
   }
@@ -630,7 +630,8 @@ export class FighterView {
       case 'attack': {
         const m = moveOf(p);
         if (!m) break;
-        const own = OWN[p.char]?.[p.move];
+        // whatever the move was going to look like: whoever is in the cockpit sits
+        const own = this.seat ? SIT : OWN[p.char]?.[p.move];
         const turn = Math.min(1, Math.max(0, (p.frame - m.startup * 0.25) / (m.startup * 0.75 + Math.min(m.active, 40) + m.recovery * 0.3))), eased = turn * turn * (3 - 2 * turn) * Math.PI * 2;
         const s = own === undefined ? STRIKES[p.move] : own;
         key = s && this.has(s.clip) ? s.clip : this.pick(m.clip, '5J');
@@ -774,6 +775,15 @@ export class FighterView {
       this.root.quaternion.setFromAxisAngle(OUT, s.tilt * k).multiply(STILL.setFromAxisAngle(ABOVE, this.yaw - p.facing * 0.45 * k)); this.root.updateMatrixWorld(true);
     }
     if (this.hair) { this.bones.get('Head')!.updateWorldMatrix(true, false); this.hair.update(frozen && !cloth ? 0 : dt); }
+    const carry = this.look.weapon?.carry;
+    if (carry) {
+      if (!frozen) this.carried += ((['idle', 'walkF', 'walkB', 'crouch', 'land', 'block', 'prejump'].includes(p.state) && !this.seat ? 1 : 0) - this.carried) * Math.min(1, dt * 14);
+      this.weapon.quaternion.copy(this.grip);
+      if (this.carried > 0.01) {
+        const s = Math.sin(this.yaw), c = Math.cos(this.yaw), way = new THREE.Vector3(carry[0] * s - carry[2] * c, carry[1], carry[0] * c + carry[2] * s).normalize();
+        this.weapon.quaternion.slerp(this.weapon.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(ABOVE, way)), this.carried);
+      }
+    }
     this.weapon.updateMatrixWorld(true);
     // empty hands cut a shorter stroke than steel
     const long = this.look.weapon ? this.look.weapon.length : this.look.gun ? MUZZLE : 0.42;
@@ -830,7 +840,7 @@ export class FighterView {
   private burnRound(p: SimFighter, x: number, y: number, dt: number, frozen: boolean, on: boolean) {
     const hips = this.bones.get('Hips'), top = this.bones.get('Head'); let at: THREE.Vector3 | undefined, tip = 0;
     if (hips && top) { const h = hips.getWorldPosition(new THREE.Vector3()), t = top.getWorldPosition(new THREE.Vector3()).sub(h); tip = t.x / Math.max(0.25, Math.abs(t.y)); at = this.root.worldToLocal(h); }
-    this.aura!.update(frozen ? 0 : dt, this.root.rotation.y, y, dt > 0 ? (x - this.lastX) / dt : 0, !on || this.seat || this.inkV > 0.4 || this.posterV > 0 || p.state === 'ko' || p.state === 'down' ? 0 : 1, at, -tip);
+    this.aura!.update(frozen ? 0 : dt, this.root.rotation.y, y, dt > 0 ? (x - this.lastX) / dt : 0, !on || this.seat || (this.inkV > 0.4 && !this.halo) || this.posterV > 0 || p.state === 'ko' || p.state === 'down' ? 0 : 1, at, -tip);
   }
   chest(out = new THREE.Vector3()) { return (this.bones.get('Spine2') ?? this.root).getWorldPosition(out); }
 }

@@ -2,15 +2,16 @@
 import { currentDevice, label, padStyle, using } from './pads';
 import { ATK, DOWN, DSH, LEFT, RIGHT, SPC, SUP, UP } from '../sim/input';
 
+// (no Shift: pressed five times in a row Windows opens a window of its own over the game and takes the keyboard with it)
 const KEYS: Record<string, number> = {
-  KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, Space: ATK, ShiftLeft: DSH, ShiftRight: DSH,
+  KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, Space: ATK,
   ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: UP, ArrowDown: DOWN,
   KeyJ: ATK, KeyL: ATK, KeyK: SPC, KeyI: SUP,
 };
 
 /** Two people on one keyboard: the left half and the right half. */
-const LEFT_HALF: Record<string, number> = { KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, KeyF: ATK, KeyG: SPC, ShiftLeft: DSH, Space: DSH };
-const RIGHT_HALF: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: UP, ArrowDown: DOWN, KeyK: ATK, KeyL: SPC, ShiftRight: DSH, Numpad1: ATK, Numpad2: SPC, Numpad0: DSH };
+const LEFT_HALF: Record<string, number> = { KeyA: LEFT, KeyD: RIGHT, KeyW: UP, KeyS: DOWN, KeyF: ATK, KeyG: SPC, Space: DSH };
+const RIGHT_HALF: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: UP, ArrowDown: DOWN, KeyK: ATK, KeyL: SPC, Numpad1: ATK, Numpad2: SPC, Numpad0: DSH };
 /** A pad: left stick or cross to move, X light, Y heavy, A jump, B and shoulders dash, triggers super. */
 const PAD: [number, number][] = [[0, UP], [1, DSH], [2, ATK], [3, SPC], [4, DSH], [5, DSH], [6, SUP], [7, SUP], [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT]];
 const PAD_KEY: [number, string][] = [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight'], [0, 'Enter'], [2, 'Enter'], [1, 'Escape'], [9, 'Escape']];
@@ -36,13 +37,18 @@ export class Controls {
   anyKey: (() => void) | null = null;
   /** Keys that are not part of the fight: Escape, Enter, M... Return true to swallow it. */
   onKey: ((code: string) => boolean) | null = null;
+  /** The keyboard has left the page, or is back. */
+  onAway: ((away: boolean) => void) | null = null;
   /** A pad has been plugged in or woken up. */
   onPad: ((style: 'xbox' | 'ps') => void) | null = null;
   readonly touchLayer: HTMLDivElement;
 
   constructor() {
     addEventListener('keydown', (e) => {
-      if (e.repeat) return; using('keys'); this.touchLayer.classList.remove('on');
+      // Alt and F10 would hand the keyboard to the browser's own menu
+      if (e.code === 'AltLeft' || e.code === 'AltRight' || e.code === 'F10') { e.preventDefault(); return; }
+      // a key that was down before the page was looked at again counts from now on
+      if (e.repeat) { const bit = this.two ? 0 : KEYS[e.code] ?? 0; if (bit) { e.preventDefault(); if (bit & (LEFT | RIGHT | UP | DOWN) && !this.menus()) this.held |= bit; } return; } using('keys'); this.touchLayer.classList.remove('on');
       if (this.onKey?.(e.code)) { e.preventDefault(); return; }
       if (this.two) { const a = LEFT_HALF[e.code] ?? 0, b = RIGHT_HALF[e.code] ?? 0; this.held |= a; this.latched |= a; this.held2 |= b; this.latched2 |= b; if (a || b) e.preventDefault(); this.anyKey?.(); return; }
       const bit = KEYS[e.code];
@@ -50,7 +56,10 @@ export class Controls {
       this.anyKey?.();
     });
     addEventListener('keyup', (e) => { if (this.two) { this.held &= ~(LEFT_HALF[e.code] ?? 0); this.held2 &= ~(RIGHT_HALF[e.code] ?? 0); return; } const bit = KEYS[e.code]; if (bit) this.held &= ~bit; });
-    addEventListener('blur', () => { this.held = this.held2 = 0; });
+    // the keyboard went somewhere else: nothing stays held, and the player is told, because from the outside it only looks broken
+    addEventListener('blur', () => { this.held = this.held2 = 0; setTimeout(() => { if (!document.hasFocus()) this.onAway?.(true); }, 120); });
+    addEventListener('focus', () => this.onAway?.(false));
+    addEventListener('pointerdown', () => { if (!document.hasFocus()) window.focus(); this.onAway?.(false); }, true);
     this.touchLayer = this.buildTouch();
     addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { using('touch'); this.touchLayer.classList.add('on'); } this.anyKey?.(); });
     addEventListener('gamepadconnected', (e) => { this.onPad?.(padStyle((e as GamepadEvent).gamepad.id)); }); if (currentDevice() === 'touch') this.touchLayer.classList.add('on');

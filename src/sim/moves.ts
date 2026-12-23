@@ -291,6 +291,8 @@ BLAST.moves = { ...remix(LOFI, { hurt: 0.88, start: 0, back: 0, reach: -150, go:
   // and as long as somebody keeps pressing, the rocket turns round and comes back for them
   ...Object.fromEntries([2, 3, 4, 5].map((n): [string, Move] => [`RIDE${n}`, { clip: 'K', startup: 11, active: 13, recovery: 20, damage: 26, hitstun: 30, blockstun: 14, hitstop: 8, push: 10, box: { x: -350, y: 200, w: 1850, h: 2900 }, level: 'mid', trail: 'none', advance: 104, invuln: [1, 24], launch: { vx: 8, vy: 100 + n * 8 }, knockdown: true, pass: `RIDE${n + 1}`, fx: 'ride' }])),
   RIDE6: { clip: 'K', startup: 16, active: 12, recovery: 30, damage: 84, hitstun: 40, blockstun: 18, hitstop: 20, push: 16, box: { x: -400, y: 0, w: 2000, h: 3100 }, level: 'mid', trail: 'none', advance: 92, invuln: [1, 28], launch: { vx: 22, vy: -90 }, knockdown: true, fx: 'ride' },
+  // Lift Off: the rocket comes up out of the floor with her in it, and takes them along
+  '2K': { ...LOFI.moves['2K']!, damage: 88, box: { x: -150, y: 300, w: 1000, h: 1900 }, trail: 'none', hop: 118, fx: 'ride' },
   // Second Stage: straight up with them on the nose. Re-entry: and straight back down
   HEAVEN: { ...LOFI.moves.HEAVEN!, damage: 75, trail: 'none', fx: 'ride' },
   METEOR: { ...LOFI.moves.METEOR!, damage: 119, trail: 'none', fx: 'ride' },
@@ -299,7 +301,7 @@ BLAST.moves = { ...remix(LOFI, { hurt: 0.88, start: 0, back: 0, reach: -150, go:
   // Point Blank: the hand is already on them when it goes off
   '5JJJ': { ...LOFI.moves['5JJJ']!, damage: 84, box: { x: 100, y: 300, w: 1350, h: 1100 }, trail: 'none', fx: 'boom' },
   // Full Auto: one bar. Both hands
-  L6: { ...LOFI.moves.L6!, damage: 24, finish: 74, trail: 'none', fx: 'auto' },
+  L6: { ...LOFI.moves.L6!, active: 40, hits: 8, damage: 14, finish: 72, box: { x: 200, y: 200, w: 3800, h: 1500 }, trail: 'none', fx: 'auto' },
   // Big Pink Laser: two bars
   L: { ...LOFI.moves.L!, damage: 36, finish: 176, advance: undefined, box: { x: 100, y: 200, w: 4000, h: 1500 }, trail: 'none', fx: 'laser' },
   // Overkill: three bars, from everywhere at once

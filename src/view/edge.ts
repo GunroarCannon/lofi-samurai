@@ -1,7 +1,9 @@
 // The two ends of the stage. A rope with folded paper hangs across the way on two posts: this is as far as anyone goes back. It
-// lights up as somebody comes near, bows out when they lean on it, and throws a little dust. In the ring it is the ring's own ropes.
+// lights up as somebody comes near, bows out when they lean on it, and throws a little dust. In the ring it is the ring's own ropes,
+// and every other place has something of its own there (see ends.ts).
 import * as THREE from 'three';
 import { STAGE_HALF } from '../sim/game';
+import { HAS_END, PlaceEnd } from './ends';
 
 /** Where the ropes hang (metres from the middle). */
 export const ROPE = STAGE_HALF / 1000 + 0.5;
@@ -37,13 +39,13 @@ class End {
 const WHITE = new THREE.Color('#ffffff');
 
 export class Edges {
-  readonly group = new THREE.Group(); private ends: { shrine: End[]; ring: End[] }; private t = 0; private was = [false, false];
-  constructor() { const two = (k: Kind) => [new End(-1, k), new End(1, k)]; this.ends = { shrine: two(SHRINE), ring: two(RING) }; for (const e of [...this.ends.shrine, ...this.ends.ring]) this.group.add(e.group); }
+  readonly group = new THREE.Group(); private ends: Record<string, (End | PlaceEnd)[]>; private t = 0; private was = [false, false];
+  constructor() { const two = (k: Kind) => [new End(-1, k), new End(1, k)]; this.ends = { shrine: two(SHRINE), ring: two(RING) }; for (const p of HAS_END) this.ends[p] = [new PlaceEnd(-1, p, ROPE), new PlaceEnd(1, p, ROPE)]; for (const e of Object.values(this.ends).flat()) this.group.add(e.group); }
   /** Who stands where (metres), and whether they are pressing against an end. Calls back when somebody runs into one. */
   update(dt: number, place: string, fight: boolean, who: { x: number; out: boolean }[], bump: (side: 1 | -1) => void) {
-    this.t += dt; const ring = place === 'ring';
+    this.t += dt; const ring = place === 'ring', here = this.ends[place] ? place : 'shrine';
     for (const [name, two] of Object.entries(this.ends)) two.forEach((e, i) => {
-      e.group.visible = (name === 'ring') === ring && (ring || fight); if (!e.group.visible) return;
+      e.group.visible = name === here && (ring || fight); if (!e.group.visible) return;
       const mine = who.filter((w) => Math.sign(w.x) === e.side), near = fight ? Math.max(0, ...mine.map((w) => 1 - (ROPE - Math.abs(w.x)) / 2.2)) : 0, press = fight && mine.some((w) => w.out && Math.abs(w.x) >= STAGE_HALF / 1000 - 0.002);
       if (press && !this.was[i]) bump(e.side); this.was[i] = press; e.update(dt, Math.min(1, near), press, this.t);
     });

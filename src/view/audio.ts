@@ -5,7 +5,12 @@ import { AIR, type Air } from './air';
 type Take = { vol?: number; rate?: number; delay?: number; pan?: number };
 
 /** Voices that are worked on while they play. `deep`: speed and pitch of the recording. `chest`: dB of low end. `rasp`: how rough. `under`: a second voice far below. */
-const TONE: Record<string, { deep: number; chest: number; rasp: number; under: number }> = { lofi: { deep: 0.82, chest: 6, rasp: 0.2, under: 0.42 } };
+const TONE: Record<string, { deep: number; chest: number; rasp: number; under: number; free?: number; air?: number; even?: Partial<Record<Cry, number[]>> }> = {
+  lofi: { deep: 0.82, chest: 6, rasp: 0.2, under: 0.42 },
+  // hers is light and stays where it is. `free`: how much of the chance in every sound she gets. `air`: dB of brightness.
+  // `even`: the recordings themselves lie far apart (166 to 457 Hz), so each has its own speed that brings it to the same height
+  blast: { deep: 1.12, chest: -7, rasp: 0, under: 0, free: 0.2, air: 3, even: { go: [1.12, 1.16, 1, 1.08, 1.04], ow: [1.38, 1.5, 1.1, 1.24, 1.3], big: [1, 1.12, 1.12, 1.16], hm: [1.3, 1.08, 1.3, 1.12, 1.34, 0.95] } },
+};
 
 /** What rings a note keeps it. */
 const STEADY = new Set(['chime', 'bell', 'shopbell', 'ring', 'tick', 'pick', 'page']);
@@ -55,8 +60,8 @@ export class Sound {
     this.musicFilter = c.createBiquadFilter(); this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 20000;
     this.musicGain = c.createGain(); this.musicGain.gain.value = 0.32;
     this.musicFilter.connect(this.musicGain).connect(this.out);
-    this.sfx = c.createGain(); this.sfx.connect(this.out); this.room = c.createConvolver(); this.wet = c.createGain(); this.wet.gain.value = 0; this.sfx.connect(this.room).connect(this.wet).connect(this.out);
-    this.bedGain = c.createGain(); this.bedGain.connect(this.out);
+    this.sfx = c.createGain(); this.bedOut = c.createGain(); this.bedOut.connect(this.out); this.sfx.connect(this.out); this.room = c.createConvolver(); this.wet = c.createGain(); this.wet.gain.value = 0; this.sfx.connect(this.room).connect(this.wet).connect(this.out);
+    this.bedGain = c.createGain(); this.bedGain.connect(this.bedOut); this.balance(this.loud);
     for (const [name, bufs] of this.files) {
       this.takes.set(name, []);
       for (const b of bufs) c.decodeAudioData(b.slice(0)).then((d) => this.takes.get(name)!.push(d)).catch(() => {});
@@ -65,6 +70,9 @@ export class Sound {
     if (this.wanted) { const w = this.wanted; this.wanted = null; this.music(w); }
   }
 
+  /** How loud the music is and how loud everything else, 0 to 1 each. */
+  private loud = { music: 1, sfx: 1 }; private bedOut!: GainNode;
+  balance(v: Partial<Sound['loud']>) { Object.assign(this.loud, v); const c = this.ctx; if (!c) return; this.musicGain.gain.setTargetAtTime(0.32 * this.loud.music, c.currentTime, 0.03); for (const g of [this.sfx, this.bedOut]) g.gain.setTargetAtTime(this.loud.sfx, c.currentTime, 0.03); }
   setMuted(on: boolean) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.02); }
 
   play(name: string, { vol = 1, rate = 1, delay = 0, pan = 0 }: Take = {}) {
@@ -136,10 +144,11 @@ export class Sound {
     let i = Math.floor(Math.random() * list.length); const id = `${key}${kind}`; if (list.length > 1 && i === this.last.get(id)) i = (i + 1) % list.length; this.last.set(id, i);
     // the same throat never does the same thing twice: higher or lower, bitten off or drawn out, falling or turning up at the end, now and then in two goes
     const [from, whole] = list[i]!, tone = TONE[who], any = (lo: number, hi: number) => lo + Math.random() * (hi - lo), talk = kind === 'hm';
-    const speed = rate * (tone?.deep ?? 1) * 2 ** any(-0.2, 0.2), long = talk || kind === 'big' ? whole : whole * any(0.72, 1), at = c.currentTime + delay, lasts = long / speed, head = any(1, 1.16), tail = kind === 'ow' ? any(0.72, 0.96) : talk ? any(0.92, 1.12) : any(0.8, 1.06);
+    const free = tone?.free ?? 1, near = (lo: number, hi: number) => 1 + (any(lo, hi) - 1) * free;
+    const speed = rate * (tone?.deep ?? 1) * (tone?.even?.[kind]?.[i] ?? 1) * 2 ** (any(-0.2, 0.2) * free), long = talk || kind === 'big' ? whole : whole * any(0.72, 1), at = c.currentTime + delay, lasts = long / speed, head = near(1, 1.16), tail = kind === 'ow' ? near(0.72, 0.96) : talk ? near(0.92, 1.12) : near(0.8, 1.06);
     this.spoke.set(key, at + Math.max(rest, lasts * 0.8));
     const p = c.createStereoPanner(), chest = c.createBiquadFilter(), top = c.createBiquadFilter(); p.pan.value = Math.max(-0.7, Math.min(0.7, pan)); p.connect(this.sfx);
-    chest.type = 'lowshelf'; chest.frequency.value = 230; chest.gain.value = (tone?.chest ?? 0) + any(-1, 3); top.type = 'highshelf'; top.frequency.value = 3200; top.gain.value = any(-6, 1) - (tone ? 3 : 0); chest.connect(top).connect(p);
+    chest.type = 'lowshelf'; chest.frequency.value = 230; chest.gain.value = (tone?.chest ?? 0) + any(-1, 3); top.type = 'highshelf'; top.frequency.value = 3200; top.gain.value = tone?.air !== undefined ? tone.air + any(-1, 1) : any(-6, 1) - (tone ? 3 : 0); chest.connect(top).connect(p);
     const say = (pitch: number, loud: number, into: AudioNode, late = 0, part = 1) => {
       const s = c.createBufferSource(), g = c.createGain(), t0 = at + late, len = (long * part) / (speed * pitch); s.buffer = t; s.connect(g).connect(into);
       g.gain.setValueAtTime(vol * loud, t0); g.gain.setValueAtTime(vol * loud, t0 + len * 0.86); g.gain.linearRampToValueAtTime(0.0001, t0 + len);
@@ -147,7 +156,7 @@ export class Sound {
       s.start(t0, from, long * part + 0.05); s.stop(t0 + len + 0.02);
     };
     const twice = !talk && kind !== 'big' && Math.random() < 0.16 ? 0.085 : 0; if (twice) say(1.1, 0.5, chest, 0, 0.28);
-    if (!tone) { say(1, 0.8, chest, twice); return; }
+    if (!tone?.rasp) { say(1, 0.8, chest, twice); return; }
     // a throat that rasps when it is pushed, and a second voice far below the first
     const rasp = c.createWaveShaper(), dirt = c.createGain(), growl = c.createBiquadFilter();
     rasp.curve = this.rasp ??= Float32Array.from({ length: 513 }, (_, k) => Math.tanh((k / 256 - 1) * 7)); growl.type = 'bandpass'; growl.frequency.value = any(480, 800); growl.Q.value = 0.6; dirt.gain.value = tone.rasp * vol * (talk ? 0.35 : any(0.5, 1.5)); rasp.connect(growl).connect(dirt).connect(p);

@@ -1,4 +1,4 @@
-# Where things stand (2026-12-23)
+# Where things stand (2026-12-24)
 
 Start the game: `npm run dev -- --port 5193`, then http://localhost:5193 (`/dev` has the test buttons).
 Last full test run: 181 of 181 passed, production build fine.
@@ -26,6 +26,16 @@ Last full test run: 181 of 181 passed, production build fine.
 14. Done 2026-12-23. The video: `launch/lofi-samurai-demo.mp4` (3:14, not in git), filmed from the game with `tools/film.mjs`. Still the owner's: YouTube, a public repo, the form.
 
 ## Done
+
+### 2026-12-24
+- Each place has its own barrier at both ends (`src/view/ends.ts`): carp streamers, snowed-in fence, shop curtain, tied cane, lake ice, cave chains, burning stakes. The shrine keeps its rope, the ring its ropes.
+- Full aura changes clothes and lights the eyes of everyone (`SWAPS` and `EYES` in `src/view/blaze.ts`, places measured on each model). It shows in menus and scenes too.
+- Blast Girl: Lift Off and Overkill use the rocket, Full Auto redone, voice steadier and lighter. The bear's market is painted.
+- Shift does nothing any more: five presses open the Sticky Keys box of Windows, which takes the keyboard. Dash is a double tap. When the page loses the keyboard it says so.
+- First page: SCORES and the leader of the wall; moves are inside CONTROLS; the logo opens stats (`src/stats.ts`, this device only) and settings. Long lists shrink to fit (`Hud.fit`).
+- Loaders while signing, sending a ghost, reading the wall and waiting for a friend.
+- The camera stops near the ends. Blub carries the trident beside the body (`carry` in `LOOKS`).
+- A ghost copies which moves a player likes, not how well they play.
 
 ### 2026-12-23, night
 - Every place has a sound of its own: beds, small sounds now and then, what the ground says to a foot, echo (`src/view/air.ts`, played by `Sound`). Every scene has its sounds (`src/view/foley.ts`, one entry per picture, same order as `scenes.ts`).

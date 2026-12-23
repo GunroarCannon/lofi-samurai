@@ -21,11 +21,12 @@ export class Staging {
   readonly ticker = new Ticker();
   constructor(private l: Lab) {
     l.fx.group.add(this.ticker.group);
+    this.ticker.onTurn = (x, y, z, up) => { const at = V(x, y, z), c = up ? '#4fe08a' : '#ff5440'; l.fx.ink('splash', at, 0.8, 0.8, x * 3, 0.24, c); l.fx.emit(at, 7, new THREE.Color(c), 4, 0.17, 0.5, 9, 1, 0, up ? 0.6 : -0.2); l.sound.play('swing', { vol: 0.22, rate: up ? 1.9 : 1.3, pan: this.pan(x) }); };
     const tint = LOOKS.blast!.trail;
     for (let i = 0; i < 2; i++) { this.shots.push(new Shot(tint)); this.rays.push(new Ray(tint)); this.rockets.push(new Rocket()); l.fx.group.add(this.shots[i]!.group, this.rays[i]!.group, this.rockets[i]!.group); }
   }
   /** Nothing stays in the air when the page changes. */
-  clear() { for (const s of [...this.shots, ...this.rays, ...this.rockets]) s.clear(); this.ticker.clear(); for (const v of this.l.views.values()) v.seat = null; }
+  clear() { for (const s of [...this.shots, ...this.rays, ...this.rockets]) s.clear(); this.ticker.clear(); this.drop = [null, null]; this.wait = [null, null]; for (const v of this.l.views.values()) v.seat = null; }
   /** Drawn once while the loading page is up, so nothing is built in the middle of a fight. */
   warm(on: boolean) { for (const s of [...this.shots, ...this.rays, ...this.rockets]) s.group.visible = on; if (on) { this.ticker.fall(0, 1, 4, 2, 1); this.ticker.chart(0, 1, 3, 2); this.ticker.update(0.14); } else this.ticker.clear(); }
   update(dt: number) { this.ticker.update(dt); }
@@ -34,9 +35,11 @@ export class Staging {
   private ride(i: number, step: number) {
     const g = this.l.game, { fx, sound, director } = this.l, { p, dir, x, y, tint } = this.side(i), m = moveOf(p), r = this.rockets[i]!, v = this.l.viewOf(i), stopped = g.hitstop > 0 || g.freeze > 0;
     if (m?.fx === 'ride' && p.move.startsWith('RIDE')) { this.pass(i, step); return; }
+    if ((m?.fx === 'overkill' || m?.fx === 'laser') && this.aboard(i, step)) return;
+    if (m?.fx !== 'overkill' && m?.fx !== 'laser') this.drop[i] = this.wait[i] = null;
     if (m?.fx === 'ride') {
       this.rode[i] = { dir, high: 0, was: dir };
-      const up = p.move === 'HEAVEN', down = p.move === 'METEOR', a = p.frame - m.startup, t = Math.min(1, p.frame / Math.min(9, m.startup)), out = Math.min(1, Math.max(0, (a - m.active - 2) / 9));
+      const lift = p.move === '2K', up = lift || p.move === 'HEAVEN', down = p.move === 'METEOR', a = p.frame - m.startup, t = Math.min(1, p.frame / Math.min(9, m.startup)), /* on the way up she stays in it until it runs out of climb */ out = Math.min(1, Math.max(0, (a - m.active - (lift ? 10 : 2)) / 9));
       const k = Math.max(0.02, (1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2) * (1 - out * out)), size = 2.7 * k, angle = up ? 0.1 : down ? Math.PI - 0.18 : Math.PI / 2 - (a < 0 ? 0.16 * t : 0.05);
       const ox = up || down ? dir * 0.2 : dir * 0.3, oy = up ? 1.3 : down ? 1.4 : 0.88;
       if (!r.on) { const at = V(x + ox, y + oy, 0.3); fx.ink('puff', at, 3.2, 2, 0, 0.4, '#ffe3f0'); fx.ink('ring', at, 0.5, 3, 0, 0.3, tint); sound.play('boom', { vol: 0.4, rate: 2.4, pan: this.pan(x) }); }
@@ -53,10 +56,48 @@ export class Staging {
       const f = p.frame - m!.startup, at = V(x + (dir * (m!.box.x + m!.travel! * f + m!.box.w / 2)) / 1000, y + (m!.box.y + m!.box.h / 2) / 1000, 0.12);
       r.put(at.x, at.y, dir, Math.PI / 2, 1.35, stopped ? 0 : step); if (!stopped) { const tail = V(at.x - dir * 0.8, at.y, 0.1); fx.emit(tail, 4, new THREE.Color('#ffb03a'), 3, 0.17, 0.4, 1, 0.6, -dir * 0.8, 0); if (f % 3 === 0) fx.ink('puff', tail, 0.8, 0.6, f, 0.55, '#ffeaf3'); fx.glow(at, tint, 13, 7); }
     } else if (r.on) {
-      const at = r.group.position.clone().setZ(0.3), big = p.struck > 0 && hot;
+      const at = r.group.position.clone().setZ(0.3), big = p.struck > 0 && hot, huge = r.group.scale.x > 4; if (huge) for (const k of [-1, 0, 1]) fx.ink('puff', V(at.x + k * 1.1, 1.2 + (k ? 0 : 1.6), 0.3), 4.4, 3.4, k * 2, 0.6, '#ffe3f0');
       fx.ink('puff', at, big ? 2.8 : 2.2, big ? 2.2 : 1.5, 0, 0.45, '#ffe3f0'); r.clear();
       if (big) { fx.ink('splash', at, 3.2, 3.2, 1, 0.36, tint); fx.ink('splash', at, 1.7, 1.7, 2, 0.26, '#ffffff'); fx.ink('ring', at, 0.6, 4, 0, 0.42, tint); fx.emit(at, 36, new THREE.Color(tint), 10, 0.2, 0.6, 5, 1); fx.glow(at, tint, 46, 5); sound.play('boom', { vol: 1, rate: 1, pan: this.pan(at.x) }); director.shake(0.6); }
     }
+  }
+
+  /** Her ultimates end in it: a rocket as tall as the gate comes down on them, and she is at the wheel. */
+  private drop: ({ t: number; x: number; size: number; land: (() => void) | null } | null)[] = [null, null];
+  /** While the keys are asked for: where she hangs, where she is off to, and how far she has got (1 is there). */
+  private wait: ({ n: number; from: [number, number]; to: [number, number]; go: number; clock: number } | null)[] = [null, null]; private aim = [0, 0];
+  /** Overkill: loop after loop, through them on every blow. Says whether she is flying. */
+  private aboard(i: number, step: number): boolean {
+    const g = this.l.game, { fx } = this.l, { p, dir, x, y, tint } = this.side(i), m = moveOf(p)!, r = this.rockets[i]!, v = this.l.viewOf(i), o = g.f[1 - i]!, tall = ROSTER[p.char]!.height / 1000, stopped = g.hitstop > 0 || g.freeze > 0, d = this.drop[i];
+    if (d) {
+      d.t += step; const k = Math.min(1, d.t / 0.2), up = 1 - k * k, after = Math.max(0, d.t - 0.2), angle = Math.PI - 0.16 - (1 - k) * 0.3 + 0.07 * Math.exp(-after * 5) * Math.sin(after * 34), cx = d.x - dir * (up * 3 + d.size * 0.05), cy = d.size * 0.4 + up * (d.size + 5);
+      r.put(cx, cy, dir, angle, d.size, step, k < 1 ? 1.7 : 0.22 + 0.5 * Math.exp(-after * 5), -0.35); v.seat = Rocket.seat(cx - x, cy - y, dir, angle, d.size, tall, 1);
+      if (k < 1) { const tail = V(cx - dir * 0.3, cy + d.size * 0.6, 0); fx.emit(tail, 14, new THREE.Color('#ffb03a'), 8, 0.34, 0.5, 0, 0.8, 0, 1.2); fx.glow(tail, '#ff9a4a', 40, 6); } else if (d.land) { const land = d.land; d.land = null; land(); }
+      return true;
+    }
+    if (m.fx === 'laser' || g.freeze > 0) { this.wait[i] = null; return false; }
+    const slice = Math.floor(m.active / m.hits!), a = p.frame - m.startup, C: [number, number] = [o.x / 1000, Math.max(1.05, o.y / 1000 + 0.85)], q = g.qte && !g.qte.over && g.qte.who === i; let at: [number, number], way: [number, number], size = 2.7, rate = 26;
+    if (q) {
+      const w = (this.wait[i] ??= { n: 0, from: [r.group.position.x, r.group.position.y], to: [C[0] - dir * 2.3, 2.1], go: 0.5, clock: 0 }); w.clock += step; w.go = Math.min(1, w.go + step / 0.26);
+      if (w.go < 1) { const s = w.go < 0.5 ? (w.go * 2) ** 1.6 : 1 - (2 - w.go * 2) ** 2, [f, t] = w.go < 0.5 ? [w.from, C] : [C, w.to]; at = [f[0] + (t[0] - f[0]) * s, f[1] + (t[1] - f[1]) * s]; way = [t[0] - f[0], t[1] - f[1]]; }
+      else { at = [w.to[0] + 0.07 * Math.sin(w.clock * 3.1), w.to[1] + 0.1 * Math.sin(w.clock * 4.3)]; way = [C[0] - at[0], C[1] - at[1]]; rate = 13; }
+    } else if (a < 1) {
+      const s = p.frame / (m.startup + 1), k = Math.min(1, p.frame / 7); size *= Math.max(0.05, 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2); at = [x + dir * 0.3 + (C[0] - x - dir * 0.3) * s ** 4, 0.95 + (C[1] - 0.95) * s ** 4]; way = [dir, 0.12];
+      if (!r.on) { const h = V(x, 1, 0.3); fx.ink('puff', h, 3.4, 2.4, 0, 0.4, '#ffe3f0'); fx.ink('ring', h, 0.5, 3.4, 0, 0.32, tint); this.aim[i] = Math.PI / 2; this.l.sound.play('boom', { vol: 0.6, rate: 1.9, pan: this.pan(x) }); }
+    } else {
+      // a flower drawn in one line: every petal starts and ends in the middle, and the middle is them
+      const bloom = (f: number): [number, number] => { const t = (Math.PI * (f - 1)) / slice, turn = 0.2 + t * 0.62, far = Math.sin(t); return [C[0] + dir * 3 * far * Math.cos(turn), Math.max(0.72, C[1] + 1.9 * far * Math.sin(turn))]; }, f = Math.min(a, (m.hits! - 1) * slice + 3), was = bloom(f - 0.6);
+      at = bloom(f); way = [at[0] - was[0], at[1] - was[1]]; if (a > (m.hits! - 1) * slice + 4) this.crash(i, C[0]);
+    }
+    const want = Math.atan2(way[0] * dir, way[1]), off = Math.atan2(Math.sin(want - this.aim[i]!), Math.cos(want - this.aim[i]!)); if (!stopped) this.aim[i]! += off * Math.min(1, step * rate); const angle = this.aim[i]!;
+    r.put(at[0], at[1], dir, angle, size, stopped ? 0 : step, a < 1 ? 0.6 : 1.4, 0.12); v.seat = Rocket.seat(at[0] - x, at[1] - y, dir, angle, size, tall, Math.min(1, p.frame / 6));
+    if (!stopped && a >= 1) { const tail = V(at[0] - Math.sin(angle) * dir * size * 0.62, at[1] - Math.cos(angle) * size * 0.62, 0.05); fx.emit(tail, 5, new THREE.Color(p.frame % 4 < 2 ? '#ffb03a' : tint), 4, 0.22, 0.5, 1, 0.5, -Math.sin(angle) * dir, -Math.cos(angle)); if (p.frame % 3 === 0 && !q) fx.ink('puff', tail, 1.2, 0.9, p.frame, 0.45, '#ffd3ea'); if (p.frame % 2 === 0) fx.glow(tail, '#ff9a4a', 16, 7); }
+    return true;
+  }
+  /** It did not go to plan: nose first into the floor, at its usual size. */
+  private crash(i: number, x: number) {
+    const { fx, sound, director } = this.l; this.wait[i] = null;
+    this.drop[i] = { t: 0.05, x, size: 2.7, land: () => { const at = V(x, 0.5, 0.3); fx.ink('splash', at, 3.4, 3.4, 1, 0.4, LOOKS.blast!.trail); fx.ink('puff', at, 3, 2, 0, 0.6, '#ffe3f0'); fx.emit(at, 40, new THREE.Color('#ffb03a'), 9, 0.22, 0.7, 6, 1); fx.cracks(x, 6); fx.dust(V(x, 0), 24); sound.play('boom', { vol: 1, rate: 0.8 }); sound.quake(); director.shake(0.7); } };
   }
 
   /** Which way the rocket was going, and how far off the ground it has climbed after them. */
@@ -84,7 +125,7 @@ export class Staging {
       s.put(at.x, at.y, dir, m.box.h / 1000, stopped ? 0 : step);
       if (!stopped && a % 3 === 0) { fx.ink('ring', at, 0.5, 1.1 * (m.box.h / 420), 0, 0.26, tint); fx.emit(at, 4, new THREE.Color(tint), 2.4, 0.15, 0.4, 1, 0.8, -dir * 0.6, 0); fx.glow(at, tint, 11, 7); }
     } else if (s.on) { const at = s.group.position; if (p.struck === 0) { fx.ink('splash', at, 0.8, 0.8, 1, 0.22, tint); fx.emit(at, 10, new THREE.Color(tint), 3, 0.14, 0.4, 2, 1); } s.clear(); }
-    const r = this.rays[i]!, beam = m?.fx === 'laser' && a >= 1 && a <= m.active + 5;
+    const r = this.rays[i]!, beam = m?.fx === 'laser' && !this.drop[i] && a >= 1 && a <= m.active + 5;
     if (beam) r.put(x + dir * 0.95, 1.02, dir, 0.95, a / (m!.active + 5), stopped ? 0 : step); else r.clear();
   }
 
@@ -176,6 +217,11 @@ export class Staging {
         fx.emit(h, 34, new THREE.Color(tint), 10, 0.2, 0.6, 5, 1, dir * 0.8, 0.2); fx.glow(h, tint, 44, 5); director.shake(0.5); director.kick({ x: dir * 0.3, z: 0.5, fov: 6 }); sound.play('boom', { vol: 0.9, rate: 1.4, pan: this.pan(x) }); break;
       }
       case 'rain': fx.ink('ring', V(x, 1.75, 0.2), 0.4, 2.2, 0, 0.34, tint); fx.emit(V(x, 1.8, 0.1), 30, new THREE.Color(tint), 11, 0.2, 0.6, -2, 0.35, 0, 1.2); fx.glow(V(x, 1.9), tint, 34, 4); sound.play('boom', { vol: 0.6, rate: 1.9 }); director.play([{ eye: [0.7, 0.3, 4.6], eye2: [0.8, 0.28, 5.2], look: [0.8, 1.3, 0], look2: [1.1, 1.7, 0], fov: 46, fov2: 54, roll: -0.05, secs: 0.75, glide: true, pair: true }], x, dir); break;
+      case 'auto': {
+        // over her shoulder, down the barrel
+        director.play([{ eye: [-1.25, 0.62, 1.35], eye2: [-1.0, 0.56, 1.1], look: [2.4, 0.95, -0.1], fov: 50, fov2: 58, roll: -0.07, roll2: 0.03, secs: 0.42 }, { eye: [1.5, 0.35, 4.0], eye2: [1.7, 0.45, 4.5], look: [1.6, 1.0, 0], fov: 46, fov2: 52, roll: 0.06, roll2: -0.02, secs: 0.9, pair: true }], x, dir);
+        post.lines(1, 1.4); sound.play('boom', { vol: 0.8, rate: 1.5 }); break;
+      }
       case 'dive': this.stroke(V(x, y, 0.2), 4.5, 0.9, -1.2 * dir, 0.3, tint); break;
       case 'charge': fx.spirit('cane', { from: [x, 0.9, 0.1], to: [x + dir * 4.6, 0.9, 0.1], spin: [-dir * 1.5, -dir * 1.55], size: 2.6, life: 0.7, hit: 0.6 }); post.lines(0.8, 1.6); break;
     }
@@ -199,31 +245,48 @@ export class Staging {
     if (m.fx === 'rush' && f > 0 && f <= m.active && f % 4 === 1) { this.stroke(V(x + dir * rnd(0.7, 1.4), rnd(0.6, 1.7), 0.3), rnd(3, 6.4), blunt ? rnd(0.2, 0.7) : rnd(0.6, 1.1), rnd(-1.2, 1.2), 0.24, tint); sound.swing(false, this.pan(x)); director.kick({ roll: rnd(-0.025, 0.025) }); }
     if (m.fx === 'quake' && ((p.move === 'LATE' && f === 2) || (el === 'earth' && p.move === '5K' && f === 2) || ((p.move === 'MOON' || p.move === 'METEOR') && p.y < 200 && f > 0 && f < 30))) this.quake(x + dir * 0.9, dir, ice);
     if (m.fx === 'dive' && f > 0 && p.y < 260) this.quake(x, dir, ice, 0.8);
+    // Full Auto: a stream of it, both hands, brass everywhere, and she slides back on her heels
+    if (m.fx === 'auto' && f > 0 && f <= m.active) {
+      const n = f % 2, high = 1.02 + (n ? 0.13 : -0.05) + rnd(-0.03, 0.03), muzzle = V(x + dir * 0.82, high, n ? 0.05 : 0.3), lean = rnd(-0.07, 0.07), pink = new THREE.Color(tint);
+      fx.ink('slash', V(x + dir * 1.5, high + lean * 0.8, muzzle.z), 2.1, 0.5, lean * dir, 0.13, f % 3 ? tint : '#ffffff', { vx: dir * 34 });
+      fx.ink('splash', muzzle, rnd(0.7, 1.25), rnd(0.6, 1), f * 1.9, 0.09, n ? '#ffffff' : '#ffd447'); fx.emit(V(x + dir * 0.45, high + 0.05, 0.3), 2, new THREE.Color('#ffd447'), 4, 0.15, 0.6, 15, 0.4, -dir * 0.7, 1.3); fx.emit(muzzle, 3, pink, 9, 0.15, 0.25, 0, 0.35, dir * 1.2, 0);
+      if (n) { fx.glow(muzzle, tint, 26, 14); this.l.viewOf(i).bend(0.955); director.kick({ x: -dir * 0.035, roll: rnd(-0.012, 0.012) }); } if (f % 3 === 0) sound.play('boom', { vol: 0.42, rate: rnd(2.3, 2.8), pan: this.pan(x) }); if (f % 6 === 0) { sound.play('tick', { vol: 0.25, rate: 2.2 }); fx.dust(V(x - dir * 0.3, 0), 4, -dir); }
+    }
     if (blow < 0) return;
+    // the keys are coming: the last word is said after them
+    const asked = (g.qteFor === i || g.qteFor === 2) && p.combo > 0;
     this.el = el;
     switch (m.fx) {
       case 'hail': for (let k = 0; k < 3; k++) { const lx = x + dir * rnd(1.0, 2.7); fx.spirit(weapon, { tint, from: [lx - dir * 1.2, 6, rnd(-0.6, 0.3)], to: [lx, 1.0, rnd(-0.5, 0.2)], spin: [Math.PI - dir * 0.35, Math.PI - dir * 0.18], size: rnd(1.0, 1.5), life: 0.5, hit: 0.3, delay: k * 0.03 }, () => { fx.dust(V(lx, 0), 7); fx.ink('splash', V(lx, 0.2, 0.2), 0.9, 0.9, 1, 0.25, tint); sound.slam(0.4, 1.4); }); } break;
       // pink from above: a thread of light, and a bang where it lands
       case 'rain': { const lx = x + dir * (1.15 + blow * 0.62); fx.spirit('rocket', { from: [lx - dir * 1.7, 6.5, 0.1], to: [lx, 1.05, 0.1], spin: [Math.PI - dir * 0.3, Math.PI - dir * 0.26], size: 1.2, life: 0.32, hit: 0.6 }); fx.beam(lx, 0.42, 0.3, tint); const at = V(lx, 0.35, 0.2); fx.ink('splash', at, 1.7, 1.7, blow, 0.3, tint); fx.ink('ring', at, 0.4, 2.2, 0, 0.36, '#ffffff'); fx.emit(at, 18, new THREE.Color(tint), 7, 0.18, 0.5, 8, 1, 0, 0.7); fx.dust(V(lx, 0), 8); sound.play('boom', { vol: 0.7, rate: 1.5 + blow * 0.12 }); director.shake(0.32); break; }
       // one bar: both hands, as fast as they go
-      case 'auto': for (let k = 0; k < 3; k++) { const far = 0.9 + blow * 0.62 + k * 0.35, at = V(x + dir * far, rnd(0.55, 1.45), rnd(0, 0.35)); fx.after(k * 0.03, () => { fx.ink('slash', V(x + dir * far * 0.5, at.y, at.z), far * 1.1, 0.3, 0, 0.16, tint); fx.ink('splash', at, 1.1, 1.1, k * 2, 0.24, k ? tint : '#ffffff'); fx.ink('ring', at, 0.3, 1.5, 0, 0.28, tint); fx.emit(at, 8, new THREE.Color(tint), 6, 0.16, 0.4, 4, 1); sound.play('boom', { vol: 0.4, rate: 2 + Math.random() * 0.5 }); }); } fx.glow(V(x + dir, 1), tint, 34); director.shake(0.28); director.kick({ x: -dir * 0.06, roll: rnd(-0.03, 0.03) }); break;
+      case 'auto': {
+        const far = (ox - x) * dir, there = far > 0 && far < 4.1, at = V(there ? ox - dir * 0.25 : x + dir * 3.6, rnd(0.6, 1.5), 0.3);
+        if (there) { fx.ink('splash', at, 1.5, 1.5, blow * 1.7, 0.2, blow % 2 ? '#ffffff' : tint); fx.ink('ring', at, 0.4, 2, 0, 0.28, tint); fx.emit(at, 16, new THREE.Color(tint), 9, 0.18, 0.45, 5, 1, dir * 0.8, 0.3); this.l.viewOf(1 - i).bend(blow % 2 ? 0.88 : 1.1); }
+        director.shake(0.3 + blow * 0.03); sound.play('punch', { vol: 0.4, rate: 1.3 + blow * 0.05 });
+        // and when the magazines are empty: everything else she has on her
+        if (blow === last - 1) for (let k = 0; k < 3; k++) { const to = there ? ox : x + dir * 3.2, h = [1.5, 0.95, 0.5][k]!; fx.spirit('rocket', { from: [x + dir * 0.3, 1.25 + (k - 1) * 0.55, 0.3 - k * 0.2], to: [to - dir * 0.55, h, 0.15], spin: [-dir * (1.57 - (k - 1) * 0.5), -dir * 1.57], size: 1.25, life: 0.3, hit: 0.4, delay: k * 0.035 }, () => { const b = V(to + dir * (k - 1) * 0.4, h, 0.3); fx.ink('splash', b, 3, 3, k * 2, 0.36, k === 1 ? '#ffffff' : tint); fx.ink('ring', b, 0.6, 4, 0, 0.42, tint); fx.ink('puff', b, 2.6, 2, k, 0.55, '#ffd3ea'); fx.emit(b, 30, new THREE.Color(k ? tint : '#ffb03a'), 11, 0.22, 0.6, 6, 1); fx.glow(b, tint, 48, 5); sound.play('boom', { vol: 0.9, rate: 1.1 + k * 0.15, pan: this.pan(to) }); director.shake(0.7); if (k === 2) this.l.post.blow(this.l.onScreen(w.set(to, 1, 0)), 0.8); }); }
+        break;
+      }
       // two bars: everything in one line
       case 'laser': {
         if (blow === last) break;
         const at = V(ox, 1.0, 0.3); if (blow === 0) { sound.thunder(0.5); sound.play('boom', { vol: 1, rate: 0.9 }); post.lines(1, 1.6); stage.flash = 0.7; stage.flashColor.set(tint); }
         fx.ink('splash', at, rnd(1.6, 2.6), rnd(1.6, 2.6), blow * 1.3, 0.26, blow % 2 ? '#ffffff' : tint); fx.ink('ring', at, 0.6, 3.4, 0, 0.34, tint); fx.emit(at, 22, new THREE.Color(tint), 12, 0.2, 0.5, 4, 1, dir * 0.9, 0.2); fx.glow(V(ox, 1.1), tint, 50); director.shake(0.5); sound.play('boom', { vol: 0.6, rate: 1.1 + blow * 0.1 });
-        if (blow === last - 1) this.giant(ox, dir, tint, weapon, ice, 0);
+        if (blow === last - 1 && !asked) this.giant(ox, dir, tint, weapon, ice, 0, i);
         break;
       }
       // three bars: from everywhere at once
       case 'overkill': {
         if (blow === last) break;
-        const a = (blow / last) * Math.PI * 2, rx = ox + Math.cos(a) * 1.3, rz = -0.3 + Math.sin(a) * 0.6, at = V(rx, 0.7, 0.25);
-        fx.spirit('rocket', { from: [rx - dir * 2.2, 8, rz], to: [rx, 1.75, rz], spin: [Math.PI - dir * 0.34, Math.PI - dir * 0.26], size: 1.9, life: 0.34, hit: 0.5 }); fx.beam(rx, 0.9, 0.5, tint, rz); fx.beam(ox + rnd(-0.4, 0.4), 0.5, 0.4, '#ffffff', 0.1); fx.ink('splash', at, 3, 3, a, 0.36, tint); fx.ink('ring', at, 0.6, 5, 0, 0.45, '#ffffff'); fx.emit(at, 40, new THREE.Color(tint), 12, 0.22, 0.7, 6, 1.2, 0, 0.5); fx.dust(V(rx, 0, rz), 14); fx.cracks(rx, 4);
+        // she has just gone through them: what is left there is a hole in the air, and now and then something small follows her
+        const a = blow * 2.1, at = V(ox, 1.05, 0.3), rx = ox + (blow % 2 ? 1 : -1) * 0.8; fx.ink('splash', at, 3.2, 3.2, a, 0.32, tint); fx.ink('splash', at, 1.7, 1.7, a + 1, 0.22, '#ffffff'); fx.ink('ring', at, 0.6, 4.6, 0, 0.42, '#ffffff'); fx.emit(at, 36, new THREE.Color(blow % 2 ? '#ffb03a' : tint), 12, 0.22, 0.6, 5, 1.1); fx.glow(at, tint, 44, 5); post.lines(0.7, 2); sound.dash(this.pan(ox));
+        if (blow % 2) fx.spirit('rocket', { from: [rx - dir * 2.2, 7, -0.5], to: [rx, 1.0, -0.3], spin: [Math.PI - dir * 0.34, Math.PI - dir * 0.26], size: 1.2, life: 0.34, hit: 0.5 }, () => { fx.ink('splash', V(rx, 0.4, 0.1), 2, 2, a, 0.3, '#ffb03a'); fx.dust(V(rx, 0), 10); fx.cracks(rx, 3); });
         sound.play('boom', { vol: 1, rate: 0.8 + blow * 0.08 }); sound.quake(); director.shake(0.6); this.l.post.blow(this.l.onScreen(w.set(ox, 1, 0)), 0.5);
         const e = ([[1.4, 0.4, 3.4], [-1.6, 1.4, 3.0], [0.2, 0.25, 2.9], [2.2, 1.9, 3.2], [-0.6, 0.35, 3.7], [0.8, 2.4, 3.5]] as [number, number, number][])[blow % 6]!;
         director.play([{ eye: e, eye2: [e[0] * 0.8, e[1], e[2] * 0.86], look: [0, 1.0, 0], fov: 44, fov2: 38, roll: rnd(-0.2, 0.2), secs: 0.5, pair: true }], ox, dir);
-        if (blow === last - 1) this.giant(ox, dir, tint, weapon, ice, 1);
+        if (blow === last - 1 && !asked) this.giant(ox, dir, tint, weapon, ice, 1, i);
         break;
       }
       // one bar: a storm that runs along the ground
@@ -273,22 +336,26 @@ export class Staging {
     const { fx, sound, director, post } = this.l, { dir, ox, tint, ice, el, weapon, blunt } = this.side(i); this.el = el; this.heavy = blunt;
     const angle = [0.7, -0.6, 0.15, -1.1, 1.2][n % 5]!, shot = ([[0.9, 0.35, 3.3], [-0.9, 0.9, 3.0], [0.4, 0.3, 2.8], [1.3, 1.2, 3.1], [-0.4, 0.4, 2.7]] as [number, number, number][])[n % 5]!;
     if (what === 'start') { post.dim(0.7, 0.25); director.play([{ eye: [0.5, 0.4, 4.0], eye2: [0.4, 0.4, 3.3], look: [0, 1.05, 0], fov: 40, secs: 9, pair: true }], ox, dir); return; }
-    if (what === 'miss') { sound.quake(); director.stop(); return; }
+    if (what === 'miss') { sound.quake(); director.stop(); if (this.wait[i]) this.crash(i, ox); return; }
+    // hers is not a cut: off she goes again, straight through them and out the other side
+    const fly = this.wait[i]; if (fly) { const r = this.rockets[i]!.group.position; fly.n++; fly.from = [r.x, r.y]; fly.to = [ox + dir * (fly.n % 2 ? 2.4 : -2.4), [2.1, 1.3, 2.4, 1.6][fly.n % 4]!]; fly.go = 0; sound.dash(); sound.play('boom', { vol: 0.8, rate: 1 + n * 0.12 }); fx.ink('splash', V(ox, 1.1, 0.4), 3, 3, n * 2, 0.34, tint); fx.ink('ring', V(ox, 1.1, 0.4), 0.6, 4.4, 0, 0.4, '#ffffff'); }
     this.stroke(V(ox, 1.1, 0.4), 8, 1.2, angle, 0.4, tint); this.slit(v.set(ox, 1.1, 0), angle, 0.6); fx.storm(V(ox, 1.1, 0.1), 5, 1.8, tint, 0.35); sound.swing(true); sound.hit(true, 0, blunt); this.voice(0.5, 0.9 + n * 0.12); director.shake(0.5); this.l.viewOf(1 - i).hitFlash(1); this.l.viewOf(1 - i).bend(0.8);
-    if (what === 'all') { this.giant(ox, dir, tint, weapon, ice, 1); return; }
+    if (what === 'all') { this.giant(ox, dir, tint, weapon, ice, 1, i); return; }
     post.dim(0.7, 0.25); director.play([{ eye: shot, eye2: [shot[0] * 0.8, shot[1], shot[2] * 0.93], look: [0, 1.0, 0], fov: 42, fov2: 39, roll: angle * 0.06, secs: 9, pair: true }], ox, dir);
   }
   /** The end of a super: a giant comes down on them and a pillar of light stands where it struck. */
-  private giant(ox: number, dir: number, tint: string, weapon: string, ice: boolean, more: number) {
+  private giant(ox: number, dir: number, tint: string, weapon: string, ice: boolean, more: number, who?: number) {
     const { fx, post, director, sound, stage } = this.l, size = 5 + more * 2;
-    fx.spirit(weapon, { tint, from: [ox - dir * 2.6, size + 5, -0.7], to: [ox + dir * 0.15, size * 0.93, -0.35], spin: [Math.PI - dir * 0.75, Math.PI - dir * 0.07], size, life: 1.5, hit: 0.14, delay: 0.02 }, () => {
+    const land = () => {
       fx.beam(ox, 2.6 + more * 1.6, 1.0 + more * 0.5, tint); fx.storm(V(ox, 1.0, 0.1), 11 + more * 3, 3.4 + more, tint, 0.8); fx.cracks(ox, 10 + more * 4);
       if (this.el === 'earth') this.ticker.fall(ox + dir * 1.2, dir, 4, 2.2, 1.9, 0.6, 0.06); else if (ice) { this.grow(ox + 0.4, 1, 10, 2.6 + more, 2.7 + more, 0.7, 0.03); this.grow(ox - 0.4, -1, 10, 2.6 + more, 2.7 + more, 0.7, 0.03); }
       for (const s of [-1, 1]) fx.dust(V(ox + s * 1.2, 0), 30, -s);
       fx.ink('ring', V(ox, 0.5, 0.3), 9, 2.4, 0, 0.7, tint);
       const c = this.l.onScreen(w.set(ox, 1, 0)); post.blow(c, 1); if (!['glove', 'rocket', 'candle', 'hammer'].includes(weapon)) post.cut(c, 1.35, 1); post.lines(0.9, 1.2);
       stage.flash = 1; stage.flashColor.set(tint); director.shake(1); sound.quake(); sound.thunder(ice ? 0.9 : 0.4); this.l.slowmo(0.7 + more * 0.5, 0.3);
-    });
+    };
+    if (who !== undefined && weapon === 'rocket') { this.wait[who] = null; this.drop[who] = { t: 0, x: ox, size, land }; sound.dash(); sound.fire(0.8, 0.9); }
+    else fx.spirit(weapon, { tint, from: [ox - dir * 2.6, size + 5, -0.7], to: [ox + dir * 0.15, size * 0.93, -0.35], spin: [Math.PI - dir * 0.75, Math.PI - dir * 0.07], size, life: 1.5, hit: 0.14, delay: 0.02 }, land);
     director.play([{ eye: [0.4, 0.3, 4.8], eye2: [0.3, 0.26, 6.6 + more], look: [0, 1.4, 0], look2: [0, 2.2, 0], fov: 50, fov2: 62, roll: 0.12, roll2: 0.02, secs: 1.15, pair: true }], ox, dir);
   }
 

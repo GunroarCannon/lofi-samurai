@@ -541,7 +541,10 @@ function separate(g: Game) {
       p.walled = true; p.vx = -Math.trunc(p.vx / 2); p.vy = 66; g.hitstop = Math.max(g.hitstop, 10);
       g.events.push({ type: 'wall', who: i, x: p.x, y: p.y + 600, heavy: true, dir: Math.sign(p.vx) });
     }
-    const end = g.open && i === 0 ? STAGE_HALF + WAY_OUT : STAGE_HALF; p.x = Math.max(-end, Math.min(end, p.x));
+    let end = STAGE_HALF;
+    // open ends are walked through on purpose: a jump, a dash or a swing stops at the edge, so nobody falls out of the training by accident
+    if (g.open && i === 0) { const out = p.vx * Math.sign(p.x); end = p.state === 'walkF' || p.state === 'walkB' || out <= 0 ? STAGE_HALF + WAY_OUT : Math.max(STAGE_HALF, Math.abs(p.x) - out); }
+    p.x = Math.max(-end, Math.min(end, p.x));
   }
 }
 

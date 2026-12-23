@@ -6,7 +6,7 @@ import type { Step } from '../lesson';
 import { Game, MAX_METER, ROUNDS_TO_WIN, ROUND_TIME } from '../sim/game';
 import { RANKS, ROSTER } from '../sim/moves';
 import { rankOf } from '../sim/game';
-import { P, canvas, dice, enso, swipe } from './brush';
+import { numeral, P, canvas, dice, enso, swipe } from './brush';
 import { Logo, logoHtml } from './logo';
 import { both, cap, currentDevice, padPicture, label } from './pads';
 import { TouchMode, rough } from './controls';
@@ -27,10 +27,24 @@ const superKeys = () => `<u data-k="J">${label('J')}</u>+<u data-k="K">${label('
 export const spell = (t: string) => t.replace(/\b[JK]\b/g, (k) => cap(k, k === 'K' ? 'h' : ''));
 /** One step of an input as a small picture. */
 const GLYPH: Record<string, string> = {
-  a: key('J'), k: key('K', 'h'), _: '<b class="wait">wait</b>', j: key(arrow(0)), d: key(arrow(180)), b: key(arrow(-90, 'away')), x: key('DASH', 'w'), p: '<b class="wait">parry</b>',
+  a: key('J'), k: key('K', 'h'), _: '<b class="wait">wait</b>', j: key(arrow(0)), d: key(arrow(180)), b: key(arrow(-90, 'away')), x: key(arrow(90)).repeat(2), p: '<b class="wait">parry</b>',
   '←': key(arrow(-90)), '→': key(arrow(90)), '+': '<b class="plus">+</b>', S: `${key('J')}<b class="plus">+</b>${key('K', 'h')}`,
 };
 const glyphs = (keys: string) => [...keys].map((k) => GLYPH[k] ?? '').join('');
+
+/** On its way (`side`: there are buttons under the words already): a brush that paints its circle again and again, what is being done, and three drops of ink. */
+const working = (t: string, side = false) => `<div class="busy ${side ? 'side' : ''}"><i class="go" style="background-image:url(${enso(260, '#a9e2ff', 27)})"></i><b>${t}</b><span class="dots"><u></u><u></u><u></u></span></div>`;
+/** Every key at once, thrown in a heap: the other way to play. Where each lies: [what, x, y (percent), size, lean, heavy]. */
+const HEAP: [string, number, number, number, number, boolean?][] = [['S', 5, 40, 1.1, -24], ['up', 17, 6, 1.25, 15], ['K', 14, 58, 1.35, 19, true], ['down', 29, 34, 1, -38], ['J', 33, 66, 1.2, -13], ['W', 36, 3, 1.1, -9], ['D', 50, 28, 1.3, 27], ['left', 53, 68, 1.15, 12], ['K', 61, 2, 1.2, -21, true], ['A', 71, 44, 1.15, -16], ['J', 77, 5, 1.4, 14], ['right', 82, 62, 1.25, -28], ['S', 91, 28, 1, 33]];
+const heap = () => { const way: Record<string, number> = { up: 0, right: 90, down: 180, left: -90 }; return `<div class="mash"><div class="heap">${HEAP.map(([k, x, y, s, r, h]) => `<i style="left:${x}%;top:${y}%;font-size:${s}em;rotate:${r}deg">${k in way ? key(arrow(way[k]!)) : key(k, h ? 'h' : '')}</i>`).join('')}</div><div class="say"><span>OR JUST</span><b class="worn">${letters('BUTTON MASH', 0.9)}</b></div></div>`; };
+/** They drop in one on top of the other, and twitch as if somebody were at it. */
+function spill(o: Element) {
+  const q = gsap.utils.selector(o), caps = q('.heap .k');
+  gsap.timeline().fromTo(caps, { y: () => -innerHeight * (0.7 + Math.random() * 0.4), rotation: () => Math.random() * 300 - 150 }, { y: 0, rotation: 0, duration: 0.42, stagger: 0.03, ease: 'bounce.out' }, 0.25)
+    .fromTo(q('.say span'), { x: -300, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2, ease: 'expo.out' }, 0.8)
+    .fromTo(q('.say .l u'), { scale: 5, opacity: 0, rotation: (i: number) => (i % 2 ? 40 : -40) }, { scale: 1, opacity: 1, rotation: 0, duration: 0.16, stagger: 0.03, ease: 'power4.in' }, 0.85);
+  caps.forEach((c, i) => gsap.fromTo(c, { scale: 1 }, { scale: 0.86, duration: 0.07, repeat: -1, yoyo: true, repeatDelay: 0.25 + ((i * 7) % 5) * 0.19, delay: 1.5 + ((i * 5) % 7) * 0.13, ease: 'power2.out' }));
+}
 
 /** Poster letters set by hand: each has its own size, lean and height. */
 export function letters(text: string, wild = 1) {
@@ -62,10 +76,10 @@ export interface Item { label: string; note?: string; /** Greyed out: cannot be 
 
 /** The steel of the life bar, from its edge down. His has been in the fire. */
 const STEEL: Record<string, string[]> = { any: ['#f6fdff', '#9fdcff', '#4bb0f0', '#1c78c8'], tryhard: ['#fff1e6', '#ff9a86', '#ee2f22', '#a50d10'], harder: ['#fff6dc', '#ffb06a', '#f2451a', '#b01408'] };
-/** CHAPTER 2: the word on one stroke of the brush, the number cut out of a red seal. */
+/** CHAPTER 2: the word on one stroke of the brush, and the number painted beside it by hand. */
 function chapterTag(t: string): string {
-  const [, word = t, n] = /^(.*?) ?(\d+)?$/.exec(t) ?? [];
-  return `<div class="tag ${n ? 'sealed' : ''}"><i style="background-image:url(${swipe(900, 190, 23, '#040a18', 0.4, 0.1)})"></i><span class="worn">${letters(word, 0.5)}</span>${n ? `<b><svg viewBox="0 0 120 120"><path d="M9 14 L38 7 L83 11 L112 6 L116 42 L111 80 L114 111 L74 115 L41 110 L7 115 L4 71 L10 44 Z"/><path class="in" d="M17 20 L60 16 L104 17 L106 60 L103 104 L60 106 L16 105 L15 62 Z"/></svg><u>${n}</u></b>` : ''}</div>`;
+  const [, word = t, n] = /^(.*?) ?(\d+)?$/.exec(t) ?? [], num = n ? numeral(n, 260, '#ff4a34') : null;
+  return `<div class="tag ${n ? 'sealed' : ''}"><i style="background-image:url(${swipe(900, 190, 23, '#040a18', 0.4, 0.1)})"></i><span class="worn">${letters(word, 0.5)}</span>${num ? `<b role="img" aria-label="${n}" style="aspect-ratio:${num.wide.toFixed(3)};background-image:url(${num.url})"></b>` : ''}</div>`;
 }
 export class Hud {
   private fight: HTMLElement; private sides: Side[]; private clock: HTMLElement; private ring: HTMLElement; private digits: HTMLElement;
@@ -327,18 +341,35 @@ export class Hud {
   }
 
   /** The first page: the list hangs on a slant, and the chosen word is thrown across the screen on a brush stroke. */
-  main(list: Item[], onFocus: (i: number) => void, at = 0) {
+  /** Who holds the first place on the wall, in the corner of the first page. */
+  champion(name: string, score: number, open: () => void) {
+    const s = this.screen; if (!s?.classList.contains('main') || s.querySelector('.champ')) return;
+    const c = el('champ', s, `<i></i><small>TOP OF THE WALL</small><b>${name}</b><span>${score}</span>`, 'button'); c.querySelector<HTMLElement>('i')!.style.backgroundImage = this.strokes![1]!;
+    c.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+    gsap.fromTo(c, { x: 500, rotation: 5 }, { x: 0, rotation: -2.4, duration: 0.4, ease: 'back.out(1.4)' });
+  }
+  main(list: Item[], onFocus: (i: number) => void, at = 0, mark?: Item) {
     const s = this.open(`sheet main ${list.length > 7 ? 'eight' : ''}`, `<div class="mark">${logoHtml()}</div><nav></nav><div class="help">${both(`${key('W')}${key('S')} choose ${key('SPACE')} go`, '')}</div>`), q = gsap.utils.selector(s);
-    new Logo(s.querySelector('.mark')!).whole();
+    const name = s.querySelector<HTMLElement>('.mark')!; new Logo(name).whole();
     this.strokes ??= [5, 17, 29].map((n) => `url(${swipe(1400, 250, n, '#040a18', 0.42, n === 17 ? -0.1 : 0.12)})`);
     let was = -1;
     const els = this.menu(s.querySelector('nav')!, list, true, (i) => {
-      const e = s.querySelectorAll<HTMLElement>('.item')[i]!, down = i > was; was = i;
-      s.querySelectorAll<HTMLElement>('.item').forEach((o, k) => o.style.setProperty('--off', String(Math.abs(k - i))));
+      // the logo stands over the first line and is counted after the last one: up from the top, or down from the bottom, leads to it
+      const e = s.querySelectorAll<HTMLElement>('.item')[i], down = i > was; was = i;
+      s.querySelectorAll<HTMLElement>('.item').forEach((o, k) => o.style.setProperty('--off', String(e ? Math.abs(k - i) : k + 1)));
+      if (!e) { gsap.fromTo(name, { scale: 0.9, rotation: 3 }, { scale: 1.1, rotation: -4, duration: 0.3, ease: 'back.out(3)', overwrite: true }); onFocus(i); return; }
+      if (name.classList.contains('on')) gsap.to(name, { scale: 1, duration: 0.15, overwrite: true });
       gsap.fromTo(e.querySelectorAll('.l u'), { yPercent: down ? -90 : 90, rotation: (k: number) => (k % 2 ? 22 : -18) }, { yPercent: 0, rotation: 0, duration: 0.26, stagger: 0.016, ease: 'back.out(2)', overwrite: true });
       gsap.fromTo(e.querySelector('small'), { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, delay: 0.12, ease: 'expo.out', overwrite: true });
       onFocus(i);
-    }, at);
+    }, Math.max(0, at));
+    if (mark) {
+      const n = els.length; name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-label', mark.label); el('about', name, `<em>${mark.note ?? ''}</em>`, 'small');
+      this.items!.els = [...els, name]; this.items!.list = [...list, mark];
+      name.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && this.items?.at !== n) { this.focus(n); this.onTick?.(); } });
+      name.addEventListener('click', (e) => { e.stopPropagation(); this.focus(n); this.nav(0); });
+      if (at < 0) this.focus(n);
+    }
     els.forEach((e, i) => { e.querySelector<HTMLElement>('.ink')!.style.backgroundImage = this.strokes![i % 3]!; });
     this.tl = gsap.timeline({ delay: 0.2 })
       .fromTo(q('.mark'), { scale: 3.4, rotation: 24, opacity: 0 }, { scale: 1, rotation: -4, opacity: 1, duration: 0.3, ease: 'power4.in' })
@@ -395,9 +426,11 @@ export class Hud {
   }
 
   /** A page for something that matters: one huge word, one line under it, and what can be done next. */
-  rite(head: string, sub: string, list: Item[] = [], even = false) {
-    const s = this.open('rite', `<div class="ink"></div><h2 class="worn" style="--fit:${Math.min(1, 9 / head.length)}">${letters(head, even ? 0 : 1)}</h2><p>${sub}</p><nav></nav>`), q = gsap.utils.selector(s);
+  /** `busy`: something is on its way and nobody knows how long it takes. A brush goes round and round, and these lines take turns; the last one stays. */
+  rite(head: string, sub: string, list: Item[] = [], even = false, busy: string[] = []) {
+    const s = this.open('rite', `<div class="ink"></div><h2 class="worn" style="--fit:${Math.min(1, 9 / head.length)}">${letters(head, even ? 0 : 1)}</h2><p>${sub}</p>${busy.length ? working(busy[0]!, list.length > 0) : ''}<nav></nav>`), q = gsap.utils.selector(s);
     if (list.length) this.menu(s.querySelector('nav')!, list);
+    busy.slice(1).forEach((t, k) => setTimeout(() => { const b = s.isConnected && s.querySelector('.busy b'); if (b) { b.textContent = t; gsap.fromTo(b, { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: 0.25, ease: 'power3.out' }); } }, [1600, 4200, 11000][k]!));
     this.tl = gsap.timeline()
       .fromTo(q('.ink'), { scaleX: 0 }, { scaleX: 1, duration: 0.25, ease: 'expo.out' }, 0)
       .fromTo(q('h2 .l u'), { scale: 6, opacity: 0, rotation: (i: number) => (i % 2 ? 50 : -40) }, { scale: 1, opacity: 1, rotation: 0, duration: 0.18, stagger: 0.045, ease: 'power4.in' }, 0.05)
@@ -431,8 +464,10 @@ export class Hud {
   /** How the left thumb moves him on glass (see controls.ts). */
   thumb: TouchMode = 'swipe';
   lesson(step: Step | null, n = 0, total = 0) {
-    this.lessonEl?.remove(); this.lessonEl = null;
-    if (!step) return;
+    // the last one leaves as the new one comes in, so there is never nothing to read
+    const was = this.lessonEl; this.lessonEl = null;
+    if (!step) { was?.remove(); return; }
+    if (was) { gsap.killTweensOf(was); gsap.to(was, { x: -900, opacity: 0, duration: 0.2, ease: 'power3.in', onComplete: () => was.remove() }); }
     const e = this.lessonEl = el('lesson', document.body, `<div class="n">${n + 1}<small>/${total}</small></div><h2 class="worn">${letters(step.title, 0.6)}</h2><div class="keys">${glyphs(step.keys)}</div><p>${both(step.hint, typeof step.touch === 'string' ? step.touch : step.touch[this.thumb])}</p>`), q = gsap.utils.selector(e);
     gsap.timeline()
       .fromTo(q('.n'), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: 0.3, ease: 'back.out(2)' }, 0)
@@ -440,18 +475,27 @@ export class Hud {
       .fromTo(q('.keys > *'), { scale: 0, rotation: -120 }, { scale: 1, rotation: 0, duration: 0.26, stagger: 0.06, ease: 'back.out(2.2)' }, 0.2)
       .fromTo(q('p'), { x: -200, opacity: 0 }, { x: 0, opacity: 1, duration: 0.25, ease: 'expo.out' }, 0.3);
   }
-  /** Stamped as learnt. */
-  lessonDone(word = 'GOOD') {
+  /** Stamped as learnt. `clear`: out of the way at once, there is something to look at. */
+  lessonDone(word = 'GOOD', clear = false) {
     const e = this.lessonEl; if (!e) return;
     const k = el('okay', e, `<i style="background-image:url(${enso(420, '#a9e2ff', 23)})"></i><b class="worn">${word}</b>`);
     gsap.fromTo(k, { scale: 3.4, rotation: 24, opacity: 0 }, { scale: 1, rotation: -9, opacity: 1, duration: 0.16, ease: 'power4.in' });
-    gsap.to(e, { x: -900, opacity: 0, duration: 0.24, delay: 0.85, ease: 'power3.in' });
+    if (clear) gsap.to(e, { x: -900, opacity: 0, duration: 0.24, delay: 0.5, ease: 'power3.in' });
   }
   /** Which way he faces: "away" is the other one. And out of sight while he walks off. */
   lessonFaces(facing: 1 | -1, leaving: boolean) { this.lessonEl?.classList.toggle('turned', facing < 0); this.lessonEl?.classList.toggle('left', leaving); }
 
   // ---------------------------------------------------------------- menus
   /** A column of choices worked with keys, touch or mouse. */
+  /** A list that would run off the page is drawn smaller, all of it: every size in it hangs on --u. */
+  private list: HTMLElement | null = null;
+  fit() {
+    const n = this.list; if (!n?.isConnected) return; n.style.removeProperty('--u'); n.classList.add('still');
+    const probe = el('probe', n); probe.style.cssText = 'position:absolute;visibility:hidden;width:calc(var(--u) * 100)'; const u = probe.offsetWidth / 100; probe.remove();
+    const help = n.parentElement?.querySelector<HTMLElement>('.help'), room = innerHeight - n.offsetTop - (help ? help.offsetHeight + innerHeight * 0.045 : innerHeight * 0.02), wide = Math.max(1, ...[...n.querySelectorAll<HTMLElement>('.item > span')].map((e) => (e.offsetWidth + e.offsetLeft) * (e.closest('.main') ? 0.95 : 1)));
+    const k = Math.min(1, room / Math.max(1, n.offsetHeight), (innerWidth * 0.97 - n.offsetLeft) / wide); if (k < 0.995 && u > 0) n.style.setProperty('--u', `${(u * Math.max(0.35, k)).toFixed(3)}px`);
+    void n.offsetHeight; n.classList.remove('still');
+  }
   private menu(root: HTMLElement, list: Item[], big = false, onFocus?: (i: number) => void, at = 0) {
     const els = list.map((it, i) => {
       const b = el(`item ${it.locked ? 'locked' : ''}`, root, `<i class="ink"></i><span>${big ? letters(it.label, 0.5) : it.label}</span>${it.note ? `<small><em>${it.note}</em></small>` : ''}`, 'button');
@@ -462,7 +506,7 @@ export class Hud {
       return b;
     });
     this.items = { els, list, at: -1, big, onFocus };
-    this.focus(at);
+    this.focus(at); this.list = root; this.fit();
     return els;
   }
   private focus(i: number) {
@@ -486,8 +530,10 @@ export class Hud {
     return true;
   }
 
+  /** A line that says how something is set, after it has been changed. */
+  relabel(i: number, text: string) { const e = this.items?.els[i]?.querySelector('span'); if (e) { e.textContent = text; gsap.fromTo(e, { y: -10 }, { y: 0, duration: 0.18, ease: 'back.out(3)' }); } }
   result(won: boolean, stats: [string, string][], list: Item[], word = won ? 'WIN' : 'LOSE') {
-    const s = this.open('result', `<h2 class="worn">${letters(word, 0.9)}</h2><div class="stats">${stats.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div><nav></nav>`), q = gsap.utils.selector(s);
+    const s = this.open(`result ${stats.length > 6 ? 'many' : ''}`, `<h2 class="worn">${letters(word, 0.9)}</h2><div class="stats">${stats.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div><nav></nav>`), q = gsap.utils.selector(s);
     const els = this.menu(s.querySelector('nav')!, list);
     this.tl = gsap.timeline({ delay: 0.3 })
       .fromTo(q('h2 .l u'), { yPercent: won ? 260 : -260, rotation: (i: number) => (i % 2 ? 40 : -30), scale: 1.6 }, { yPercent: 0, rotation: 0, scale: 1, duration: 0.42, stagger: 0.05, ease: won ? 'back.out(1.8)' : 'bounce.out' })
@@ -545,7 +591,7 @@ export class Hud {
   }
   /** The wall itself. `say` fills it when the answer comes. */
   board(list: Item[]) {
-    const s = this.open('board', `<h2 class="worn">${letters('THE WALL', 0.8)}</h2><div class="lists"></div><nav></nav>`), box = s.querySelector<HTMLElement>('.lists')!; box.innerHTML = '<p>Reading</p>';
+    const s = this.open('board', `<h2 class="worn">${letters('THE WALL', 0.8)}</h2><div class="lists"></div><nav></nav>`), box = s.querySelector<HTMLElement>('.lists')!; box.innerHTML = working('Reading the wall');
     this.menu(s.querySelector('nav')!, list);
     return (cols: { name: string; rows: [string, number, boolean][] }[] | string) => {
       if (this.screen !== s) return; if (typeof cols === 'string') { box.innerHTML = `<p>${cols}</p>`; return; }
@@ -590,7 +636,7 @@ export class Hud {
       <div class="cols"><section class="s1"><h4>STRINGS</h4><ul>${def.strings.map((s) => one(s.keys, s.name, s.note)).join('')}</ul></section>
       <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${one('jk', n['8K']!, 'On the ground.')}${one('k', n.jK!, 'In the air.')}</ul>
       <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul></section>
-      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('SHIFT')} dash, air dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
+      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('D')}${key('D')} double tap to dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
     const b = o.querySelector<HTMLElement>('.back')!;
     b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
     this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0);
@@ -604,31 +650,30 @@ export class Hud {
   }
   /** What every button does: the pad, drawn, and the keyboard beside it. */
   /** On glass: the three ways to move, each drawn, and what the two buttons do. */
-  private glass(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void }) {
+  private glass(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void; moves: () => void }) {
     const says: Record<TouchMode, string[]> = {
       swipe: ['Slide a thumb anywhere on the left', 'Swipe the same way twice'], stick: ['Push the stick', 'Push the same way twice'], dpad: ['Hold an arrow', 'Tap the same arrow twice'],
     };
     const o = this.over = el('over moves glass', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters('CONTROLS', 0.7)}</h2><nav></nav>
       <div class="hands"><svg viewBox="0 0 400 210"><path class="phone" d="M14 8 L388 5 L395 24 L391 196 L382 205 L16 203 L6 190 L9 20 Z"/><path class="half" d="M200 14 L198 198"/><g class="m swipe"><path class="go" d="M54 134 C74 100 112 98 146 112"/><path class="tip" d="M160 118 L139 119 L150 100 Z"/><path class="thumb" d="${rough(54, 138, 17, 3)}"/></g><g class="m stick"><path class="ring" d="${rough(94, 128, 46, 4)}"/><path class="thumb" d="${rough(112, 122, 21, 7)}"/></g><g class="m dpad"><path class="ring" d="M78 82 L111 81 L112 111 L142 112 L141 145 L112 146 L111 175 L78 174 L77 146 L47 145 L48 112 L77 111 Z"/></g><path class="b1" d="${rough(294, 150, 32, 5)}"/><path class="b2" d="${rough(350, 96, 32, 9)}"/><text x="294" y="162">A1</text><text x="350" y="108">A2</text></svg>
-      <ul></ul></div>`), q = gsap.utils.selector(o), modes: TouchMode[] = ['swipe', 'stick', 'dpad'], hands = o.querySelector<HTMLElement>('.hands')!, u = hands.querySelector('ul')!;
+      <ul></ul></div>${heap()}`), q = gsap.utils.selector(o), modes: TouchMode[] = ['swipe', 'stick', 'dpad'], hands = o.querySelector<HTMLElement>('.hands')!, u = hands.querySelector('ul')!;
     const show = (m: TouchMode) => { hands.dataset.mode = m; u.innerHTML = [['Move', says[m][0]!], ['Dash', says[m][1]!], ['A1', 'Light'], ['A2', 'Heavy'], ['A1+A2', 'Super'], ['Parry', 'Attack just after they do'], ['Flick', 'Add a direction to A1 or A2']].map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join(''); gsap.fromTo(u.children, { x: 260, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, stagger: 0.02, ease: 'power4.out' }); };
-    let at = touch.at; const list: Item[] = [...modes.map((m, i) => ({ label: ['SWIPE', 'JOYSTICK', 'D-PAD'][i]!, run: () => { at = m; touch.pick(m); this.thumb = m; mark(); show(m); } })), { label: 'BACK', run: back }];
-    const els = this.menu(o.querySelector('nav')!, list, false, (i) => show(modes[i] ?? at), modes.indexOf(at)), mark = () => els.forEach((e, i) => e.classList.toggle('chosen', modes[i] === at)); mark();
+    let at = touch.at; const list: Item[] = [...modes.map((m, i) => ({ label: ['SWIPE', 'JOYSTICK', 'D-PAD'][i]!, run: () => { at = m; touch.pick(m); this.thumb = m; mark(); show(m); } })), { label: 'ALL MOVES', run: touch.moves }, { label: 'BACK', run: back }];
+    const els = this.menu(o.querySelector('nav')!, list, false, (i) => show(modes[i] ?? at), modes.indexOf(at)), mark = () => els.forEach((e, i) => e.classList.toggle('chosen', modes[i] === at)); mark(); spill(o);
     gsap.timeline().fromTo(q('.veil'), { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0).fromTo(q('.band'), { scaleX: 0, rotation: 8 }, { scaleX: 1, rotation: 0, duration: 0.34, ease: 'expo.out' }, 0)
       .fromTo(q('h2 .l u'), { yPercent: -300, rotation: 40 }, { yPercent: 0, rotation: 0, duration: 0.32, stagger: 0.04, ease: 'back.out(1.8)' }, 0.05)
       .fromTo(els, { x: -700, rotation: -8 }, { x: 0, rotation: 0, duration: 0.34, stagger: 0.05, ease: 'back.out(1.4)' }, 0.1).fromTo(q('.hands svg'), { scale: 1.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.24, ease: 'power4.in' }, 0.12);
   }
-  pads(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void }) {
+  pads(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void; moves: () => void }) {
     if (currentDevice() === 'touch') { if (!this.over) this.kept = this.items; this.over?.remove(); this.over = null; this.items = null; this.glass(back, touch); return; }
     if (!this.over) this.kept = this.items;
     this.over?.remove(); this.over = null; this.items = null;
     const row = (k: string, what: string) => `<li><span class="keys">${k}</span><b>${what}</b></li>`, raw = (t: string, c = '') => `<b class="k ${c}">${t}</b>`;
     const o = this.over = el('over moves pads', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters('CONTROLS', 0.7)}</h2>
       <section class="onpad"><h4>GAMEPAD</h4>${padPicture(import.meta.env.BASE_URL)}</section>
-      <section class="onkeys"><h4>KEYBOARD</h4><ul>${row(raw('A') + raw('D'), 'Move')}${row(raw('W'), 'Jump')}${row(raw('S'), 'Crouch')}${row(raw('J'), 'Light')}${row(raw('K', 'h'), 'Heavy')}${row(raw('J') + raw('K', 'h'), 'Super')}${row(raw('SHIFT', 'w'), 'Dash')}${row(raw('ESC', 'w'), 'Pause')}</ul></section>
-      <p class="keysline">Hold away from them to block. Attack just after they do to parry.</p><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o), b = o.querySelector<HTMLElement>('.back')!;
-    b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
-    this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0);
+      <section class="onkeys"><h4>KEYBOARD</h4><ul>${row(raw('A') + raw('D'), 'Move')}${row(raw('W'), 'Jump')}${row(raw('S'), 'Crouch')}${row(raw('J'), 'Light')}${row(raw('K', 'h'), 'Heavy')}${row(raw('J') + raw('K', 'h'), 'Super')}${row(raw('D') + raw('D'), 'Double tap to dash')}${row(raw('ESC', 'w'), 'Pause')}</ul></section>
+      <p class="keysline">Hold away from them to block. Attack just after they do to parry.</p>${heap()}<div class="foot"></div>`), q = gsap.utils.selector(o);
+    this.menu(o.querySelector<HTMLElement>('.foot')!, [{ label: 'ALL MOVES', run: touch.moves }, { label: 'BACK', run: back }]); spill(o);
     gsap.timeline()
       .fromTo(q('.veil'), { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0)
       .fromTo(q('.band'), { scaleX: 0, rotation: 8 }, { scaleX: 1, rotation: 0, duration: 0.34, ease: 'expo.out' }, 0)
@@ -637,9 +682,11 @@ export class Hud {
       .fromTo(q('.padpic circle, .padpic text:not(.w)'), { scale: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.22, stagger: 0.02, ease: 'back.out(2.4)' }, 0.34)
       .fromTo(q('.lead, .padpic .w'), { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.02 }, 0.5)
       .fromTo(q('li'), { x: 460, opacity: 0 }, { x: 0, opacity: 1, duration: 0.3, stagger: 0.025, ease: 'power4.out' }, 0.16)
-      .fromTo(q('.keysline, .back'), { y: 160, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, stagger: 0.08, ease: 'power3.out' }, 0.35);
+      .fromTo(q('.keysline, .foot'), { y: 160, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, stagger: 0.08, ease: 'power3.out' }, 0.35);
   }
   /** A word in the corner that goes away by itself. */
+  /** The keyboard is somewhere else: say so, large, until it is back. */
+  away(on: boolean) { const old = document.querySelector('.elsewhere'); if (!on) { old?.remove(); return; } if (old) return; const e = el('elsewhere', document.body, `<b class="worn">${letters('CLICK ME', 0.9)}</b><span>The keyboard is somewhere else.</span>`); gsap.fromTo(e.querySelectorAll('.l u'), { scale: 3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.16, stagger: 0.03, ease: 'power4.in' }); }
   toast(t: string) { document.querySelector('.toast')?.remove(); const e = el('toast', document.body, `<span>${t}</span>`); gsap.timeline({ onComplete: () => e.remove() }).fromTo(e, { yPercent: -220, rotation: -6 }, { yPercent: 0, rotation: -2, duration: 0.3, ease: 'back.out(1.8)' }).to(e, { yPercent: -260, duration: 0.24, ease: 'power3.in' }, 2.2); }
   private dropOverlay() { this.over?.remove(); this.over = null; this.items = null; }
   /** The overlay leaves the way it came, and a menu under it takes the keys again. */
