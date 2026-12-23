@@ -329,6 +329,10 @@ export class FighterView {
   private squash = 1; private squashV = 0;
   /** Distance walked: the feet are driven by the ground covered, so they never skate. */
   private walked = 0; private pace = new Map<string, number>();
+  /** Ground covered from the start of a walk to each fortieth of it. A step is not even: the legs are always exactly as far as he is. */
+  private roads = new Map<string, number[]>();
+  /** Walks through a scene: the whole body goes where he is going, not half turned to the viewer. */
+  stroll = false;
   /** A scatter of skin points, to find the lowest one when the body lies down. */
   private skin: { mesh: THREE.SkinnedMesh; index: number[] }[] = [];
   private lastX = 0; private lastY = 0;
@@ -413,7 +417,7 @@ export class FighterView {
       this.actions.set(clip.name, action);
       this.lengths.set(clip.name, clip.duration);
     }
-    for (const slot of ['walkF', 'walkB', 'dash']) this.measurePace(slot);
+    for (const slot of new Set(['walkF', 'walkB', 'dash', this.look.walk ?? 'walkF'])) this.measurePace(slot);
     for (const [n, bone] of this.bones) if (!/^(Tail|Hair)/.test(n)) this.joints.push({ bone, raw: bone.quaternion.clone(), shown: bone.quaternion.clone(), off: new THREE.Quaternion(), late: LATE.find(([r]) => r.test(n))?.[1] ?? 1 });
     const hips = this.bones.get('Hips'); if (hips) { this.hipsRaw.copy(hips.position); this.hipsShown.copy(hips.position); }
     this.play('idle');
@@ -426,20 +430,20 @@ export class FighterView {
     // the rest pose is needed again right after this (the weapon is fitted to it), so every bone is put back
     const rest = [...this.bones.values()].map((b) => [b, b.position.clone(), b.quaternion.clone(), b.scale.clone()] as const);
     action.weight = 1;
-    const at: number[][] = [], n = 40, v = new THREE.Vector3();
+    const at: number[][] = [], n = 40, v = new THREE.Vector3(), low0 = this.feet.map((b) => b.getWorldPosition(v).y), soles: [number, number][][] = [];
     for (let i = 0; i <= n; i++) {
       action.time = (i / n) * L * 0.999; this.mixer.update(0); this.root.updateMatrixWorld(true);
       at.push(this.feet.filter((b) => /Foot$/.test(b.name)).flatMap((b) => { b.getWorldPosition(v); return [v.y, v.z]; }));
+      soles.push(this.feet.map((b, k): [number, number] => { b.getWorldPosition(v); return [v.y - low0[k]!, v.z]; }));
     }
     action.weight = 0; this.mixer.update(0);
     for (const [b, p, q, s] of rest) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); }
     this.root.updateMatrixWorld(true);
-    let sum = 0, time = 0;
-    for (let i = 1; i < at.length; i++) {
-      const a = at[i]!, b = at[i - 1]!, low = a[0]! <= (a[2] ?? Infinity) ? 1 : 3;
-      sum += Math.abs(a[low]! - b[low]!); time += L / n;
-    }
-    this.pace.set(key, Math.max(0.5, sum / time));
+    // whatever part of a foot carries him, heel first and toes last: how far it goes back in each fortieth of the clip
+    if (!this.feet.length) return;
+    const went = Array.from({ length: n }, (_, i) => { const a = soles[i]!, b = soles[i + 1]!; let k = 0; for (let q = 1; q < a.length; q++) if (a[q]![0] + b[q]![0] < a[k]![0] + b[k]![0]) k = q; return a[k]![1] - b[k]![1]; });
+    const all = went.reduce((q, d) => q + d, 0), way = Math.sign(all) || 1, mean = Math.abs(all) / n, road = [0]; for (const d of went) road.push(road.at(-1)! + Math.max(mean * 0.12, d * way));
+    this.roads.set(key, road); this.pace.set(key, Math.max(0.5, road[n]! / L));
     // a foot is down while it is in the lowest quarter of its own travel
     const on: number[] = [], back: number[] = [];
     for (let f = 0; f < at[0]!.length; f += 2) {
@@ -593,12 +597,17 @@ export class FighterView {
     const x = p.x / 1000, y = p.y / 1000;
     this.root.position.set(x, y, this.depth);
     // turn to face the opponent, angled a little toward the camera
-    const target = this.heading ?? (p.facing === 1 ? Math.PI / 2 - 0.32 : -Math.PI / 2 + 0.32);
+    const gone = Math.hypot(x - this.lastX, this.depth - this.lastD), along = this.stroll && p.state === 'walkF' && gone > 1e-4 && gone < 0.5;
+    const target = along ? Math.atan2(x - this.lastX, this.depth - this.lastD) : this.heading ?? (p.facing === 1 ? Math.PI / 2 - 0.32 : -Math.PI / 2 + 0.32);
     this.yaw += (target - this.yaw) * Math.min(1, dt * 18);
     this.root.rotation.set(0, this.yaw, 0);
 
     if (!frozen) this.walked += Math.min(0.5, Math.hypot(x - this.lastX, this.depth - this.lastD)); this.lastD = this.depth;
-    const stride = (k: string) => (this.walked / (this.pace.get(k) ?? 1.4)) / def.tempo;
+    const stride = (k: string, back = false) => {
+      const road = this.roads.get(k); if (!road) return this.walked / 1.4 / def.tempo;
+      const n = road.length - 1, T = road[n]!, m = this.walked % T, d = back ? T - m : m; let i = 0; while (i < n - 1 && road[i + 1]! < d) i++;
+      return (((i + (d - road[i]!) / (road[i + 1]! - road[i]!)) / n) * (this.lengths.get(k) ?? 1)) / def.tempo;
+    };
     let key = 'idle', time = 0, fade = FLOW[p.state] ?? 0.1, lean = 0, yaw = 0, flip = 0, roll = 0;
     const sec = p.frame / 60;
     const len = (k: string) => this.lengths.get(k) ?? 1;
@@ -607,7 +616,7 @@ export class FighterView {
       // on guard they walk; running is what a dash is for
       case 'walkF': lean = this.look.stoop ?? 0; key = this.pick(this.look.walk ?? 'walkF', 'walkF'); time = stride(key); break;
       // a blade is coming: the guard is up the moment they hold away, not when it lands
-      case 'walkB': if (p.blocking && p.vx === 0) { key = this.pick('block'); time = len(key) * 0.4; break; } if (this.look.walk && this.has(this.look.walk)) { key = this.look.walk; const L = len(key), t = stride(key) * def.tempo; time = (L - (t % L)) / def.tempo; lean = (this.look.stoop ?? 0) * 0.5; break; } key = this.pick('walkB', 'walkF'); time = stride(key); break;
+      case 'walkB': if (p.blocking && p.vx === 0) { key = this.pick('block'); time = len(key) * 0.4; break; } if (this.look.walk && this.has(this.look.walk)) { key = this.look.walk; time = stride(key, true); lean = (this.look.stoop ?? 0) * 0.5; break; } key = this.pick('walkB', 'walkF'); time = stride(key); break;
       case 'crouch': key = p.blocking ? this.pick('crouchBlock', 'crouch') : this.pick('crouch'); time = sec; break;
       case 'dash': key = this.pick('dash', 'walkF'); time = Math.min(sec * 2.6, stride(key)); lean = 0.42; break;
       case 'backdash': key = this.pick('backdash', 'walkB'); time = sec / (17 / 60) * len(this.pick('backdash', 'walkB')); break;

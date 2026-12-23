@@ -101,6 +101,25 @@ export class Sound {
 
   // ---- what the game asks for ----
   swing(heavy = false, pan = 0) { if (heavy) { this.play('heavyswing', { vol: 0.75, rate: 0.85, pan }); this.play('swing', { vol: 0.5, rate: 0.8, pan }); } else this.play('swing', { vol: 0.5, rate: 1.15, pan }); }
+  /** The fighters' own voices (tools/pipeline/voices.mjs): one file each, fetched when somebody is about to fight. */
+  private voices: Promise<Record<string, Record<string, [number, number][]>>> | null = null; private table: Record<string, Record<string, [number, number][]>> = {};
+  private throats = new Map<string, ArrayBuffer | AudioBuffer>(); private spoke = new Map<string, number>();
+  async throat(who: string) {
+    if (this.throats.has(who)) return;
+    try {
+      this.table = await (this.voices ??= fetch(`${this.base}audio/voices.json`).then((r) => r.json())); if (!this.table[who]) return;
+      const r = await fetch(`${this.base}audio/voice-${who}.mp3`); if (r.ok && !this.throats.has(who)) this.throats.set(who, await r.arrayBuffer());
+    } catch { /* then they fight in silence */ }
+  }
+  /** `go` a strike, `ow` a blow taken, `big` everything they have. `rest`: seconds this one keeps quiet before the next sound. */
+  voice(who: string, kind: 'go' | 'ow' | 'big', { vol = 1, rate = 1, pan = 0, delay = 0, rest = 0.4, key = who }: Take & { rest?: number; key?: string } = {}) {
+    const c = this.ctx, t = this.throats.get(who), list = this.table[who]?.[kind]; if (!c || !t || !list?.length) return;
+    if (!(t instanceof AudioBuffer)) { this.throats.set(who, new AudioBuffer({ length: 1, sampleRate: c.sampleRate })); void c.decodeAudioData(t.slice(0)).then((d) => { this.throats.set(who, d); }).catch(() => {}); return; }
+    if (t.length < 2 || c.currentTime < (this.spoke.get(key) ?? 0)) return;
+    let i = Math.floor(Math.random() * list.length); const id = `${key}${kind}`; if (list.length > 1 && i === this.last.get(id)) i = (i + 1) % list.length; this.last.set(id, i);
+    const [from, long] = list[i]!, s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), speed = rate * (0.95 + Math.random() * 0.1); this.spoke.set(key, c.currentTime + delay + Math.max(rest, (long / speed) * 0.8));
+    s.buffer = t; s.playbackRate.value = speed; g.gain.value = vol * 0.8; p.pan.value = Math.max(-0.7, Math.min(0.7, pan)); s.connect(g).connect(p).connect(this.out); s.start(c.currentTime + delay, from, long + 0.03);
+  }
   hit(heavy = false, pan = 0, blunt = false) {
     this.play(blunt ? 'punch' : 'cut', { vol: heavy ? 1 : 0.8, rate: blunt && heavy ? 0.8 : 1, pan });
     this.play('hit', { vol: 0.7, rate: heavy ? 0.85 : 1.1, pan });

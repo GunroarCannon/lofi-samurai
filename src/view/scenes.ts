@@ -184,15 +184,17 @@ export class Scene {
       if (d.as === 'drop' && this.t < 1.5) p.state = 'crouch';
       const v = l.viewOf(d.who) as Actor & { heading?: number | null };
       if (d.deep) { const n = Math.min(1, t / Math.max(0.01, (Math.abs(d.deep[1] - d.deep[0])) / (d.pace ?? PACE))); v.depth = d.deep[0] + (d.deep[1] - d.deep[0]) * n; if (n < 1 && t > 0) { p.state = 'walkF'; p.vx = 19; } v.heading = d.deep[1] < d.deep[0] ? Math.PI : 0; }
-      else v.depth = d.near ?? (d.tiptoe ? -0.75 : this.aside(d.who, walking));
+      else v.depth = d.near ?? (d.tiptoe ? -0.75 : this.aside(d.who, walking, way * k, way * (1 - k), to)); (v as { stroll?: boolean }).stroll = true;
       if (d.tiptoe) { p.x = Math.round((d.from - Picture.tiptoe(this.t, d.tiptoe)) * 1000); p.facing = -1; if (Picture.moving(this.t)) { p.state = 'walkF'; p.vx = -20; } (v as { sneak?: number }).sneak = 0.35; }
     }
   }
   /** Whoever is walking goes round the one who stands there, on the side of the viewer: nobody passes through anybody. */
-  private aside(who: 0 | 1, walking: boolean) {
+  private aside(who: 0 | 1, walking: boolean, done: number, left: number, to: number) {
     const f = this.l.game.f, p = f[who], o = f[1 - who as 0 | 1]!; if (Math.abs(p.y - o.y) > 1500 || (!walking && who === 1)) return 0;
     const room = (ROSTER[p.char]!.half + ROSTER[o.char]!.half) / 1000 + 0.3, gap = Math.abs(p.x - o.x) / 1000, k = Math.max(0, Math.min(1, (room + 0.75 - gap) / 0.75));
-    return walking || gap < room ? k * k * (3 - 2 * k) * room : 0;
+    // off the line and back onto it while he is still walking, so nobody slides sideways once he stands
+    const ease = (q: number) => { const t = Math.min(1, q / 0.8); return t * t * (3 - 2 * t); }, stays = Math.abs(to - o.x / 1000) < room;
+    return walking || gap < room ? k * k * (3 - 2 * k) * room * ease(done) * (stays ? 1 : ease(left)) : 0;
   }
   /** A foot comes down on whatever is there. */
   foot(i: number) {

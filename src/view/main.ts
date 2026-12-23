@@ -145,7 +145,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const arriving = new Map<string, Promise<void>>(), here = new Set<string>();
 function ensure(id: string): Promise<void> {
   let p = arriving.get(id);
-  if (!p) { p = fetchFighter(id).then(() => { here.add(id); if (mode !== 'loading' && game.f.some((f) => f.char === id)) showOnly(shown); }); arriving.set(id, p); }
+  if (!p) { p = fetchFighter(id).then(() => { here.add(id); void sound.throat(LOOKS[id]?.body ?? id); if (mode !== 'loading' && game.f.some((f) => f.char === id)) showOnly(shown); }); arriving.set(id, p); }
   return p;
 }
 const bodies = new Map<string, Promise<[GLTF, ConstructorParameters<typeof FighterView>[2]]>>();
@@ -245,7 +245,7 @@ let shown: number[] = [];
 function showOnly(sides: number[]) {
   shown = sides;
   const on = new Set(sides.map((i) => game.f[i as 0 | 1]!.char + i));
-  for (const [k, v] of views) { v.root.visible = on.has(k); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.lit = false; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
+  for (const [k, v] of views) { v.root.visible = on.has(k); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.lit = false; v.stroll = false; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
 }
 function blank() { acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); }
 
@@ -289,9 +289,9 @@ const bulk = (c: string) => BULK[c] ?? 2.25;
 function toMenu(at = 0) {
   leave(); blank(); mode = 'menu'; opening = null; hero('lofi', 2.25); black = true;
   sound.music('title');
-  const ch = Math.min(STORY.length, Number(keep.get(TOLD) ?? 0)), g = ghost;
+  const ch = chapterNow(), g = ghost;
   const list: Item[] = [
-    { label: 'STORY', note: ch >= STORY.length ? 'Finished. Play it again.' : `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', () => askHard(() => startChapter(ch >= STORY.length ? 0 : ch), true)); } },
+    { label: 'STORY', note: ch >= STORY.length ? 'Finished. Play it again.' : `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', openStory); } },
     { label: 'VERSUS', note: 'Pick a fight', run: () => { sound.pick(); against = 'cpu'; go('cut', () => toSelect()); } },
     { label: 'ARCADE', note: keep.get('best.run') ? `One life. Best ${keep.get('best.run')}` : 'One life. How far can you go?', run: () => { sound.pick(); against = 'arcade'; go('cut', () => toSelect()); } },
     { label: 'TWO PLAYERS', note: 'Here, or over the network', run: () => { sound.pick(); go('cut', () => toFriends()); } },
@@ -305,14 +305,14 @@ function toMenu(at = 0) {
 }
 
 /** Easy, normal, hard: only how well the rival thinks. Blows cost the same on every one. Remembered. */
-const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1 }, { label: 'NORMAL', note: 'They know how to fight.', level: 0 }, { label: 'HARD', note: 'They read you.', level: 1.3 }, { label: 'FULL AURA', note: 'Everyone is alight, and the supers never stop.', level: 0.8 }];
+const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you.', level: 1.3, spark: false }, { label: 'FULL AURA', note: 'Everyone burns. Faster, harder, no limits.', level: 0.8, spark: true }];
 const AURA = 3;
 /** Full aura belongs to the story; everywhere else it is a switch on the page where the fighters are chosen. */
 const hard = (story: boolean) => HARD[Math.min(Number(keep.get('hard') ?? 1), story ? AURA : AURA - 1)] ?? HARD[1]!;
 const glows = (b: Bout) => (b.kind === 'story' ? Number(keep.get('hard') ?? 1) === AURA : b.kind === 'online' ? !!b.glow : ['versus', 'arcade', 'local'].includes(b.kind) && keep.get('glow') === '1');
 function askHard(next: () => void, story = false) {
   blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
-  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: h.note, run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.2); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.25); }, Math.min(Number(keep.get('hard') ?? 1), story ? AURA : AURA - 1));
+  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: h.note, spark: h.spark, run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.2); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.25); }, Math.min(Number(keep.get('hard') ?? 1), story ? AURA : AURA - 1));
 }
 
 /** The tutorial comes first, once. */
@@ -482,7 +482,16 @@ let lastPlace = '';
 let lost = 0;
 /** How far the story has been told, on this device. A new name since the chapters changed places. */
 const TOLD = 'told';
-const told = (n: number) => keep.set(TOLD, String(Math.max(n, Number(keep.get(TOLD) ?? 0))));
+const told = (n: number) => { keep.set(TOLD, String(Math.max(n, Number(keep.get(TOLD) ?? 0)))); keep.set(PAGE, String(n)); };
+/** Where the one who is reading is now: starting over goes back to the first page and forgets nothing that was won. */
+const PAGE = 'page', chapterNow = () => Math.min(STORY.length, Number(keep.get(PAGE) ?? keep.get(TOLD) ?? 0));
+function openStory() {
+  const ch = chapterNow(), from = (n: number) => askHard(() => startChapter(n), true);
+  if (!ch) { from(0); return; }
+  const over = ch >= STORY.length, start = { label: over ? 'PLAY AGAIN' : 'START OVER', note: 'From the first chapter', run: () => { sound.pick(); go('cut', () => { keep.set(PAGE, '0'); from(0); }); } };
+  blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
+  hud.sheet('STORY', over ? [start, { label: 'BACK', note: 'To the menu', run: () => { sound.swing(true); go('cut', () => toMenu()); } }] : [{ label: 'CONTINUE', note: `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', () => from(ch)); } }, start], (i) => { pose(0, ...([['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); });
+}
 function startChapter(n: number, drawn = n === 0) {
   if (drawn) { withThem(['lofi', 'tryhard'], () => draw_(PROLOGUE, PAPER, () => go('brush', () => startChapter(n, false)))); return; }
   const c = STORY[n]!, foe = c.foe;
@@ -576,11 +585,11 @@ function toFight() {
   if (b.bars) game.f[1].meter = b.bars * 1000;
   if (b.ablaze) { kindled = true; game.f[0].meter = game.f[1].meter; }
   const h = b.kind === 'versus' || b.kind === 'story' ? hard(b.kind === 'story') : HARD[1]!;
-  // full aura. Who only catches fire in the middle of the last fight still does it there, and not before
+  // full aura: everyone, from the first bell. Who catches fire in the middle of the last fight still has his moment there
   const waits = canKindle() && b.kind === 'story';
-  game.glow = glows(b); if (game.glow) { for (const p of game.f) p.meter = 3000; if (!waits) kindled = true; }
+  game.glow = glows(b); if (game.glow) { for (const p of game.f) { p.meter = 3000; p.style = 1000; } if (!waits) kindled = true; }
   hud.poster(false); setPaper(false); showOnly([0, 1]);
-  for (const i of [0, 1]) { const v = viewOf(i); if (v instanceof FighterView && ((b.ablaze && v.look.fuel) || (game.glow && !waits))) v.blaze = 1; }
+  for (const i of [0, 1]) { const v = viewOf(i); if (v instanceof FighterView && ((b.ablaze && v.look.fuel) || game.glow)) v.blaze = 1; }
   if (b.kind !== 'demo') game.qteFor = b.kind === 'local' || b.kind === 'online' ? 2 : you;
   if (b.kind === 'arcade' && run) { game.need = 1; game.f[0].hp = run.hp; }
   controls.two = b.kind === 'local'; hud.prompts(controls.two ? [controls.names(0), controls.names(1)] : null);
@@ -789,14 +798,17 @@ function kindle(i = 1) {
     { eye: [2.0, 0.4, 3.6], eye2: [1.6, 0.7, 4.3], look: [0, h * 0.62, 0], fov: 40, fov2: 36, roll: 0.09, roll2: 0.02, secs: 0.8 },
   ], x, d);
   // from the feet to the crown while the camera is on his face
-  let k = 0;
-  const climb = () => { k = Math.min(1, k + 0.05); v.blaze = k; if (k < 1) later(0.03, climb); };
+  let k = 0; const already = v.blaze;
+  const climb = () => { k = Math.min(1, k + 0.05); v.blaze = Math.max(k, already); if (k < 1) later(0.03, climb); };
   later(0.16, climb); if (cold) { sound.ice(1, 0.6); sound.thunder(0.7); } else sound.fire(1, 0.7);
   // he has slept for three hundred years, and now he has not: everything he has is there at once
   if (cold) { p.meter = 3000; p.style = 1000; p.calm = 0; p.hp = Math.max(p.hp, Math.round(ROSTER[p.char]!.hp * 0.5)); later(0.5, () => loseHat(i, -d, 1.7)); }
   later(0.95, () => { if (cold) { for (let n = 0; n < 5; n++) { const a = x + (n - 2) * 0.55; fx.bolt(new THREE.Vector3(a + 0.6, 7, -0.6), new THREE.Vector3(a, 0, -0.3), 0.2, 0.5); } fx.spikes(x + 0.5, 1, 6, 1.9, 1.5, 0.6); fx.spikes(x - 0.5, -1, 6, 1.9, 1.5, 0.6); fx.frost(up(0.6), 50); sound.thunder(1); sound.ice(1, 0.8); } else { fx.columns('fire', x + 0.7, 1, 4, 1.8, 1.7, 0.5); fx.columns('fire', x - 0.7, -1, 4, 1.8, 1.7, 0.5); sound.fire(1); } stage.flash = 0.8; stage.flashColor.set(c); fx.storm(up(0.6), 7, 2.6, c, 0.6); fx.glow(up(0.7), c, 46, 2); fx.beam(x, 1.7, 0.7, c); fx.cracks(x, 6); director.shake(0.9); post.blow(onScreen(up(0.6)), 1); sound.quake(); v.bend(1.25); });
 }
 
+/** A second form has the first one's throat, deeper or tighter. */
+const PITCH: Record<string, number> = { fomo: 1.13, deep: 0.8, lava: 0.82, backup: 0.9, harder: 0.88 };
+function cry(i: number, kind: 'go' | 'ow' | 'big', vol = 1, rate = 1, rest?: number) { const c = game.f[i as 0 | 1]!.char; sound.voice(LOOKS[c]?.body ?? c, kind, { vol, rate: rate * (PITCH[c] ?? 1), pan: panOf(game.f[i as 0 | 1]!.x / 1000), key: `${c}${i}`, ...(rest === undefined ? {} : { rest }) }); }
 function onEvent(e: GameEvent) {
   at.set(e.x / 1000, e.y / 1000, 0.25);
   const actor = game.f[e.who as 0 | 1], x = e.x / 1000, pan = panOf(x);
@@ -822,6 +834,8 @@ function onEvent(e: GameEvent) {
     case 'start': {
       const def = ROSTER[actor!.char]!, m = def.moves[e.move!]!, name = def.strings.find((q) => q.move === e.move)?.name ?? def.names[e.move!];
       if (name && !m.cost) hud.say(e.who, name);
+      // not with every cut: a fight is not a conversation
+      if (!m.cost && Math.random() < (m.fx || m.damage > 60 ? 0.8 : 0.34)) cry(e.who, 'go', m.fx ? 0.85 : 0.6);
       if (m.fx && !m.cost) { viewOf(e.who).ghosts.stamp(0.35); viewOf(e.who).bend(0.86); }
       break;
     }
@@ -831,6 +845,7 @@ function onEvent(e: GameEvent) {
       fx.hit(at, look.trail, heavy && special, e.dir ?? 1, e.trail, look.blunt);
       viewOf(victim).hitFlash(heavy ? 1 : 0.75); viewOf(victim).bend(heavy ? 0.72 : 0.88); viewOf(e.who).bend(1.07);
       sound.hit(heavy, pan, look.blunt); hud.struck(victim, heavy);
+      if (ko) cry(victim, 'ow', 1, 0.74, 0); else if (heavy || Math.random() < 0.3) cry(victim, 'ow', heavy ? 0.9 : 0.6, 1, 0.55);
       if (ko || (heavy && game.f[victim as 0 | 1]!.hp < ROSTER[game.f[victim as 0 | 1]!.char]!.hp * 0.65)) loseHat(victim, e.dir ?? 1, ko ? 1.5 : 1);
       director.shake(heavy ? 0.78 : 0.36); director.kick({ x: (e.dir ?? 1) * (heavy ? 0.34 : 0.1), z: heavy ? -0.9 : -0.2, roll: (e.dir ?? 1) * (heavy ? -0.07 : -0.015), fov: heavy ? -5 : 0 });
       if (heavy) {
@@ -870,7 +885,7 @@ function onEvent(e: GameEvent) {
       director.play([BLOW_SHOTS[1]!(1)], at.x, actor!.facing); director.shake(0.8); sound.parry(); sound.hit(true); hud.struck(1 - e.who, true); hud.say(e.who, 'Counter', 'parry');
       break;
     case 'qte': staging.key(e.who, game.qte?.hits ?? 0, e.move!); if (e.move === 'start') sound.play('chime', { vol: 0.9, rate: 0.7 }); if (e.move === 'all') hud.say(e.who, 'Finished', 'parry'); break;
-    case 'super': staging.superStart(e.who, e.move!); break;
+    case 'super': staging.superStart(e.who, e.move!); cry(e.who, 'big', 1, 1, 0); break;
     case 'ko':
       if (game.timer === 0) { hud.call('time'); sound.slam(1, 0.7); sound.play('boom', { vol: 1, rate: 0.6 }); break; }
       hud.call('ko', LOOKS[actor!.char]!.trail); later(1.0, () => { slow = 1.1; slowRate = 0.26; }); silhouette(0.2, SNOW, true); sound.ko(); fx.lift();
@@ -1057,7 +1072,7 @@ function draw(dt = 0, slowDt = 0) {
     } else if (s) show[i] = null;
     // struck a pose: the body stops dead, only the cloth still moves
     frozen ||= i === 0 && capsule.holds;
-    if (v instanceof FighterView) v.lit = (game.glow && mode === 'fight') || (blitz && i === you);
+    if (v instanceof FighterView) v.lit = game.glow || (blitz && i === you);
     if (v instanceof FighterView && v.look.dances) v.dancing = groove(i, q, slowDt);
     v.sync(q, slowDt, frozen || held, held); if (picture.on && !capsule.on) picture.settle(v);
     // a step is heard when that foot comes down, here and in the scenes
@@ -1105,7 +1120,7 @@ const lab = {
   /** The lab asks for a dance: which entrance (see dance.ts). */
   wish: null as number | null,
   speed: 1, tick: () => {}, capsule, pillow, picture, edges, card,
-  THREE, renderer, scene, camera, stage, fx, post, director, sound, hud, controls, words, views, trails, wipe, CAST, FORMS, ensure, rite, askHard, still, get picking() { return picking; },
+  THREE, renderer, scene, camera, stage, fx, post, director, sound, hud, controls, words, views, trails, wipe, CAST, FORMS, ensure, rite, askHard, openStory, still, get picking() { return picking; },
   get game() { return game; }, set game(g: Game) { game = g; },
   get mode() { return mode; }, set mode(m: Mode) { mode = m; },
   get bout() { return bout; }, set bout(b: Bout) { bout = b; }, get lesson() { return lesson; }, get sharp() { return sharp; },

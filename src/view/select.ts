@@ -5,6 +5,7 @@ import { ROSTER } from '../sim/moves';
 import { LOOKS } from './fighter';
 import { Hud, TRAITS, letters } from './hud';
 import { both, cap, currentDevice } from './pads';
+import { crackle } from './crackle';
 
 const reach = (id: string) => { const b = ROSTER[id]!.moves['5J']!.box; return b.x + b.w; };
 /** 0..1 against everyone who can be picked, never quite empty. */
@@ -31,6 +32,7 @@ export class Select {
       // a finger first looks, then takes
       t.addEventListener('click', (e) => { e.stopPropagation(); if (currentDevice() === 'touch' && this.at !== i) on.focus(i); else on.choose(); });
     });
+    const g = this.root.querySelector<HTMLElement>('.glow'); if (g) crackle(g, () => !!this.glow?.on);
     this.root.querySelector('.glow')?.addEventListener('click', (e) => { e.stopPropagation(); this.flip(); }); this.mark();
     this.faces();
     gsap.timeline()

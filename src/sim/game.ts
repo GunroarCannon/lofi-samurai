@@ -103,6 +103,9 @@ export const STAGE_HALF = 5200;
 export const MAX_METER = 3000;
 /** Meter a frame in full aura: a bar about every six seconds, on top of what blows earn. */
 const GLOW_GAIN = 3;
+/** And how much faster they get about, and how much harder they hit, in percent. */
+const GLOW_SPEED = 130, GLOW_HIT = 125, GLOW_PUSH = 135;
+const swift = (g: Game, v: number) => (g.glow ? Math.trunc((v * GLOW_SPEED) / 100) : v), shove = (g: Game, v: number) => (g.glow ? Math.trunc((v * GLOW_PUSH) / 100) : v);
 export const ROUND_TIME = 99;
 /** Rounds to win, unless a game says otherwise (`need`). */
 export const ROUNDS_TO_WIN = 2;
@@ -296,7 +299,7 @@ function readInput(g: Game, i: number, input: number) {
 
 /** A burst of speed, on the ground or once per jump in the air. */
 function dash(g: Game, i: number, forward: boolean): boolean {
-  const p = g.f[i]!, speed = ROSTER[p.char]!.dash;
+  const p = g.f[i]!, speed = swift(g, ROSTER[p.char]!.dash);
   const m = moveOf(p);
   const cancel = p.state === 'attack' && p.landed && !p.stopped && !m?.cost && p.y === 0;
   if (p.state === 'air' && !p.airDashed) {
@@ -406,8 +409,8 @@ function act(g: Game, i: number, input: number) {
     if (input & UP) { set(p, 'prejump'); p.high = p.duck <= DUCK_WAIT; p.chase = false; p.habits.jump = (p.habits.jump ?? 0) + 1; return; }
     p.crouching = (input & DOWN) !== 0;
     if (p.crouching) { if (p.state !== 'crouch') set(p, 'crouch'); p.vx = 0; p.blocking = back || true; return; }
-    if (fwd) { if (p.state !== 'walkF') set(p, 'walkF'); p.vx = def.walk * p.facing; }
-    else if (back) { if (p.state !== 'walkB') set(p, 'walkB'); p.vx = threat ? 0 : -def.back * p.facing; p.blocking = true; }
+    if (fwd) { if (p.state !== 'walkF') set(p, 'walkF'); p.vx = swift(g, def.walk) * p.facing; }
+    else if (back) { if (p.state !== 'walkB') set(p, 'walkB'); p.vx = threat ? 0 : -swift(g, def.back) * p.facing; p.blocking = true; }
     else { if (p.state !== 'idle') set(p, 'idle'); p.vx = 0; }
     return;
   }
@@ -422,6 +425,8 @@ function physics(g: Game, i: number, input: number) {
   const p = g.f[i]!;
   const def = ROSTER[p.char]!;
   p.frame++;
+  // full aura: a blow is taken back in two thirds of the time
+  if (g.glow && p.state === 'attack') { const m = moveOf(p); if (m && p.frame > m.startup + m.active + 2 && p.frame % 3 === 0) p.frame++; }
   if (p.cool > 0) p.cool--;
   if (p.safe > 0) p.safe--;
   if (p.tumble > 0) p.tumble = p.state === 'air' ? p.tumble - 1 : 0;
@@ -429,7 +434,7 @@ function physics(g: Game, i: number, input: number) {
     case 'prejump':
       if (p.frame >= PREJUMP) {
         const x = holdsForward(input, p.facing) ? 1 : holdsBack(input, p.facing) ? -1 : 0;
-        set(p, 'air'); p.vy = p.high ? (def.jumpV * 3) >> 1 : def.jumpV; p.vx = x * def.jumpX * p.facing; p.airAttack = false; p.airDashed = false; p.airJumped = false; p.airCuts = 0;
+        set(p, 'air'); p.vy = p.high ? (def.jumpV * 3) >> 1 : def.jumpV; p.vx = x * swift(g, def.jumpX) * p.facing; p.airAttack = false; p.airDashed = false; p.airJumped = false; p.airCuts = 0;
         if (p.chase && !x) p.vx = toward(p, g.f[1 - i]!);
         g.events.push({ type: 'jump', who: i, x: p.x, y: 0, heavy: p.high });
       }
@@ -633,7 +638,7 @@ function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY
     return;
   }
   a.combo++;
-  const dmg = scaled(Math.max(1, Math.trunc(((last && m.finish ? m.finish : m.damage) * freshness(a, m)) / 100)), a.combo) + bonus;
+  const dmg = scaled(Math.max(1, Math.trunc(((last && m.finish ? m.finish : m.damage) * freshness(a, m) * (g.glow ? GLOW_HIT : 100)) / 10000)), a.combo) + bonus;
   if (last && m.fx) a.stale = [...a.stale, a.move].slice(-4);
   a.comboDamage += dmg;
   d.hp = Math.max(0, d.hp - dmg);
@@ -680,7 +685,7 @@ function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY
     set(d, 'airHit'); d.vy = 30; d.vx = 8 * a.facing; d.y = 1; d.juggle = JUGGLE_MAX - 3;
   } else {
     set(d, 'hit'); d.stun = Math.max(8, m.hitstun - Math.max(0, a.combo - 3) * 2);
-    d.push = m.push * a.facing;
+    d.push = shove(g, m.push) * a.facing;
   }
 }
 
@@ -737,7 +742,8 @@ export function step(g: Game, inputs: [number, number]) {
     resolveHits(g);
     g.f.forEach((p, i) => {
       // style runs out all the time: slowly while blows land, fast once he stops
-      if (p.style > 0) p.style = Math.max(0, p.style - (++p.calm > 70 ? 3 : 1));
+      if (g.glow) p.style = 1000;
+      else if (p.style > 0) p.style = Math.max(0, p.style - (++p.calm > 70 ? 3 : 1));
       const r = rankOf(p); if (r !== ranks[i]) g.events.push({ type: 'rank', who: i, x: p.x, y: p.y, move: String(r), heavy: r > ranks[i]! });
     });
   }
@@ -769,7 +775,7 @@ function nextRound(g: Game) {
   const habits = g.f.map((p) => p.habits), style = g.f.map((p) => p.style >> 1);
   g.round++;
   g.f = [fighter(chars[0], -1400, 1), fighter(chars[1], 1400, -1)];
-  g.f.forEach((p, i) => { p.meter = g.glow ? MAX_METER : meters[i]!; p.habits = habits[i]!; p.style = style[i]!; });
+  g.f.forEach((p, i) => { p.meter = g.glow ? MAX_METER : meters[i]!; p.habits = habits[i]!; p.style = g.glow ? 1000 : style[i]!; });
   g.timer = ROUND_TIME * 60; g.phase = 'intro'; g.phaseFrame = 0; g.winner = -1; g.hitstop = 0; g.freeze = 0;
 }
 

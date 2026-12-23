@@ -18,7 +18,8 @@ const down = keys([0, 0.7], [0.12, 1.05], [0.6, 0.86], [1, 0.05]), flick = keys(
 /** Letters on sheets of their own, legs that run long and end in points, as drawn in the sketch. */
 const LETTERS: Record<string, { w: number; h: number; marks: Mark[] }> = {
   A: { w: 330, h: 520, marks: [{ pts: [[196, 40], [150, 190], [92, 350], [22, 478]], w: 66, press: down }, { pts: [[184, 52], [226, 190], [262, 320], [318, 452]], w: 74, press: down }, { pts: [[70, 330], [160, 300], [292, 296]], w: 44, press: flick }] },
-  M: { w: 420, h: 520, marks: [{ pts: [[72, 70], [66, 210], [46, 360], [14, 500]], w: 66, press: down }, { pts: [[64, 76], [130, 190], [204, 318]], w: 62, press: swell }, { pts: [[352, 48], [292, 170], [204, 322]], w: 54, press: flick }, { pts: [[344, 58], [362, 190], [376, 310], [410, 430]], w: 76, press: down }] },
+  // the two strokes in the middle are one: down into the valley and up out of it without lifting the brush
+  M: { w: 440, h: 520, marks: [{ pts: [[76, 60], [70, 210], [48, 360], [14, 500]], w: 68, press: down }, { pts: [[60, 62], [112, 150], [164, 246], [212, 338], [262, 238], [314, 142], [370, 48]], w: 62, press: keys([0, 0.75], [0.25, 0.95], [0.5, 1.12], [0.75, 0.85], [1, 0.7]) }, { pts: [[366, 46], [380, 180], [394, 306], [432, 440]], w: 78, press: down }] },
   U: { w: 350, h: 520, marks: [{ pts: [[60, 60], [46, 210], [66, 350], [160, 402], [262, 340], [296, 200], [318, 34]], w: 70, press: keys([0, 0.8], [0.2, 1.05], [0.5, 0.75], [0.75, 0.95], [1, 0.1]) }] },
   R: { w: 360, h: 560, marks: [{ pts: [[84, 50], [78, 200], [60, 380], [30, 540]], w: 72, press: down }, { pts: [[62, 78], [190, 40], [292, 106], [250, 200], [96, 254]], w: 60, press: keys([0, 0.4], [0.3, 1], [0.7, 0.85], [1, 0.15]) }, { pts: [[120, 246], [214, 330], [346, 476]], w: 78, press: down }] },
   I: { w: 190, h: 640, marks: [{ pts: [[104, 30], [96, 220], [86, 430], [40, 630]], w: 84, press: down }, { pts: [[24, 70], [96, 52], [176, 60]], w: 40, press: flick }] },
@@ -38,7 +39,7 @@ function letter(ch: string, seed: number, body: string, edge = 0) {
 
 /** Where things sit on the 2560 x 1060 sheet: letter, x, y (and size, turn). */
 const LOFI: [string, number, number][] = [['L', 196, 28], ['O', 352, 6], ['F', 548, 18], ['i', 690, 2]];
-const AMURAI: [string, number, number, number, number][] = [['A', 930, 250, 0.98, -3], ['M', 1206, 226, 0.94, 2], ['U', 1558, 250, 0.9, -2], ['R', 1836, 188, 0.96, 3], ['A', 2132, 232, 0.9, 1], ['I', 2386, 110, 0.98, -5]];
+const AMURAI: [string, number, number, number, number][] = [['A', 930, 250, 0.98, -3], ['M', 1204, 232, 0.92, 2], ['U', 1604, 250, 0.86, -2], ['R', 1862, 188, 0.94, 3], ['A', 2146, 232, 0.9, 1], ['I', 2392, 110, 0.98, -5]];
 
 export const logoHtml = () => '<div class="logo" role="img" aria-label="Lofi Samurai"><div class="word"><canvas class="drops"></canvas><canvas class="s"></canvas><canvas class="lofi"></canvas><div class="amurai"></div></div></div>';
 
