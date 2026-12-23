@@ -305,10 +305,10 @@ BLAST.moves = { ...remix(LOFI, { hurt: 0.88, start: 0, back: 0, reach: -150, go:
   // Overkill: three bars, from everywhere at once
   L2: { ...LOFI.moves.L2!, damage: 37, finish: 240, trail: 'none', fx: 'overkill' } };
 
-/** BEAR: tired, enormous, and between you and his bed. Slow paws, long arms, and everything ends on the floor. */
+/** BEAR: a bear market that wants to sleep. Slow paws, long arms, and everything ends on the floor, prices first. */
 const BEAR: FighterDef = { ...LOFI, id: 'bear', name: 'BEAR', height: 2300, half: 390, walk: 34, back: 27, dash: 166, jumpV: 110, jumpX: 36, hp: 1290, tempo: 0.86,
-  names: { '5K': 'Smash To The Floor', '6K': 'Bear Hug', '2K': 'Rude Awakening', '4K': 'Five More Minutes', '8K': 'Cave In', jK: 'Bed Time', L: 'No Sleep', L6: 'Avalanche', L2: 'Hibernation' },
-  strings: named('Lights Out', 'Tossing And Turning', 'Snooze', 'Wake Up Call', 'Pillow Fight', 'Cold Floor', 'Long Reach', 'Bear Hug', 'Grumpy', 'Left Paw, Right Paw', 'Rolls Over', 'Til Spring', 'Belly Slide', 'Sleepwalk', 'Bed Time Story'),
+  names: { '5K': 'Through The Floor', '6K': 'Short Squeeze', '2K': 'Dead Cat Bounce', '4K': 'Bear Trap', '8K': 'Short From The Top', jK: 'Free Fall', L: 'Bear Market', L6: 'Liquidation', L2: 'Down To Zero' },
+  strings: named('Red Candle', 'Heavy Selling', 'Slow Bleed', 'Stop Hunt', 'Support Broken', 'New Low', 'Long Wick', 'Short Squeeze', 'Overbought', 'Double Top', 'Head And Shoulders', 'Crypto Winter', 'Downtrend', 'Sideways Market', 'Exit Liquidity'),
   moves: remix(LOFI, { hurt: 1.16, start: 3, back: 7, reach: 120, go: 0.86, tall: 1.2 }) };
 // down they go, and up they bounce
 BEAR.moves['5K'] = { ...BEAR.moves['5K']!, clip: '5JJJ', damage: 108, box: { x: 0, y: 0, w: 1750, h: 2200 }, level: 'overhead', trail: 'slam', launch: { vx: 16, vy: -80 }, bounce: true, fx: 'quake' };

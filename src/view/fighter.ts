@@ -70,7 +70,7 @@ export const LOOKS: Record<string, Look> = {
   blub: { element: 'water', soft: true, head: 0.78, outline: '#04121f', rim: '#a9e6ff', trail: '#2f9dff', weapon: { file: 'trident', length: 1.75 }, hover: 0.36 },
   sudeng: { element: 'water', head: 0.74, outline: '#070d18', rim: '#bfe2ff', trail: '#35b0ff', weapon: { file: 'hammer', length: 1.45 }, blunt: true },
   walrus: { element: 'water', head: 0.62, outline: '#06151a', rim: '#c9fff2', trail: '#22d3b6', spirit: 'glove', blunt: true, fists: true },
-  bear: { element: 'earth', head: 0.8, outline: '#170a06', rim: '#ffd9a8', trail: '#ff9d3c', spirit: 'pillow', blunt: true, fists: true },
+  bear: { element: 'earth', head: 0.8, outline: '#170a06', rim: '#ffd9a8', trail: '#ff9d3c', spirit: 'candle', blunt: true, fists: true },
   blast: { element: 'blast', head: 0.66, outline: '#2a0718', rim: '#ffc4e4', trail: '#ff4fa8', spirit: 'rocket', blunt: true, fists: true, gun: true, dances: true, hat: { file: 'helmet', width: 0.7, under: 0.312, back: 0.2, hard: true }, idle: 'idle~breathing-idle', walk: 'walkF~walking-forward' },
   dummy: { element: 'gold', head: 0.5, outline: '#140a08', rim: '#ffe3c0', trail: '#ff4a3a' },
   fud: { element: 'gold', head: 0.5, outline: '#0b1022', rim: '#ffe3a8', trail: '#ffb52e', weapon: { file: 'cane', length: 0.92 } },

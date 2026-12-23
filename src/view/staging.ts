@@ -7,6 +7,7 @@ import { BLOW_SHOTS, SUPER_SHOTS } from './camera';
 import { Element, LOOKS } from './fighter';
 import type { Lab } from './main';
 import { Ray, Shot } from './shots';
+import { Ticker } from './ticker';
 import { Rocket } from './toys';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -16,14 +17,18 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export class Staging {
   private sinceQuake = 9;
   private shots: Shot[] = []; private rays: Ray[] = []; private rockets: Rocket[] = [];
+  /** Red candles and a falling line: the bear brings his own market. */
+  readonly ticker = new Ticker();
   constructor(private l: Lab) {
+    l.fx.group.add(this.ticker.group);
     const tint = LOOKS.blast!.trail;
     for (let i = 0; i < 2; i++) { this.shots.push(new Shot(tint)); this.rays.push(new Ray(tint)); this.rockets.push(new Rocket()); l.fx.group.add(this.shots[i]!.group, this.rays[i]!.group, this.rockets[i]!.group); }
   }
   /** Nothing stays in the air when the page changes. */
-  clear() { for (const s of [...this.shots, ...this.rays, ...this.rockets]) s.clear(); for (const v of this.l.views.values()) v.seat = null; }
+  clear() { for (const s of [...this.shots, ...this.rays, ...this.rockets]) s.clear(); this.ticker.clear(); for (const v of this.l.views.values()) v.seat = null; }
   /** Drawn once while the loading page is up, so nothing is built in the middle of a fight. */
-  warm(on: boolean) { for (const s of [...this.shots, ...this.rays, ...this.rockets]) s.group.visible = on; }
+  warm(on: boolean) { for (const s of [...this.shots, ...this.rays, ...this.rockets]) s.group.visible = on; if (on) { this.ticker.fall(0, 1, 4, 2, 1); this.ticker.chart(0, 1, 3, 2); this.ticker.update(0.14); } else this.ticker.clear(); }
+  update(dt: number) { this.ticker.update(dt); }
 
   /** Her rocket: it pops up under her, she is in it for as long as the move lasts, and then it is a cloud again. */
   private ride(i: number, step: number) {
@@ -109,7 +114,8 @@ export class Staging {
       fx.glow(V(x + dir * reach * 0.4, 0.6), tint, 26, 4); return;
     }
     if (this.el === 'earth') {
-      // the floor itself comes up, in lumps
+      // prices fall, and the floor gives
+      this.ticker.fall(x, dir, Math.min(7, Math.ceil(n / 2.2)), reach, tall * 1.25, hold, gap * 1.7, (at) => { this.l.fx.dust(V(at, 0), 6); this.l.sound.slam(0.28, 1.5); });
       const { fx } = this.l, k = Math.min(5, Math.ceil(n / 3));
       for (let i = 0; i < k; i++) { const at = V(x + dir * reach * (k > 1 ? i / (k - 1) : 0.5), 0.1, 0.2); fx.after(i * gap * 2, () => { fx.ink('puff', V(at.x, tall * 0.35, 0.2), tall * 1.2, tall * 0.9, i * 1.3, 0.5, i % 2 ? '#d9b48a' : '#b98a5c'); fx.ink('splash', V(at.x, tall * 0.3, 0.25), tall * 0.8, tall * 0.8, i * 1.7, 0.26, LOOKS.bear!.trail); fx.emit(at, 14, new THREE.Color(i % 2 ? '#7a5233' : '#4d3524'), 6 + tall, 0.24, 0.8, 14, 0.7, dir * 0.2, 1); fx.dust(at, 10); }); }
       fx.cracks(x + dir * reach * 0.5, 2 + reach * 1.6); return;
@@ -132,6 +138,7 @@ export class Staging {
         this.grow(x + dir * 0.6, dir, 15, 2.5, 1.95, 0.5); this.wave(V(x + dir, 1.1, 0.2), dir * 3.2, 3.6, 0.5, tint, { vx: dir * 6 });
         fx.cracks(x + dir * 1.6, 4.4); post.lines(0.45); director.kick({ z: 1.1, fov: 7, roll: dir * 0.05 }); this.voice(1, 0.8); sound.quake(); break;
       case 'cut':
+        if (el === 'earth') this.ticker.chart(x + dir * 1.5, dir, 4.6, 2.2, 0.6);
         this.stroke(V(x + dir * 0.7, 1.05 + y, 0.25), 8.5, 1.2, 0.05 * dir, 0.42, tint, { vx: dir * 3 });
         fx.glow(V(x + dir, 1.1), tint, 20); post.lines(0.6, 3.5); director.kick({ x: dir * 0.7, fov: 9, roll: -dir * 0.06 }); sound.dash(this.pan(x)); break;
       case 'cross': this.stroke(V(x + dir * 0.9, 1.1, 0.3), 5, 0.9, -0.8 * dir, 0.3, tint); fx.after(0.12, () => { this.stroke(V(x + dir * 1.0, 1.25, 0.3), 5.4, 1, 0.8 * dir, 0.34, tint); sound.swing(true); }); break;
@@ -139,17 +146,19 @@ export class Staging {
       case 'giant':
         // the same swing, five metres long
         // (a glove does not swing, it arrives)
-        fx.spirit(weapon, ['glove', 'rocket', 'pillow'].includes(weapon) ? { tint, from: [x - dir * 4.2, 1.2, -0.4], to: [x + dir * 0.4, 1.0, -0.2], spin: [-dir * 1.5, -dir * 1.58], size: 2.6, life: 0.75, hit: 0.24 } : { tint, from: [x - dir * 0.7, 1.3, -0.35], to: [x + dir * 0.7, 0.45, -0.1], spin: [dir * 0.7, -dir * 1.42], size: 3.4, life: 0.75, hit: 0.24 }, () => { this.quake(x + dir * 2.2, dir, ice, 1.5); fx.ink('puff', V(x + dir * 2.4, 0.5, 0.2), 3.4, 1.4, 0, 0.6, '#cfe6ee'); });
+        fx.spirit(weapon, ['glove', 'rocket'].includes(weapon) ? { tint, from: [x - dir * 4.2, 1.2, -0.4], to: [x + dir * 0.4, 1.0, -0.2], spin: [-dir * 1.5, -dir * 1.58], size: 2.6, life: 0.75, hit: 0.24 } : { tint, from: [x - dir * 0.7, 1.3, -0.35], to: [x + dir * 0.7, 0.45, -0.1], spin: [dir * 0.7, -dir * 1.42], size: 3.4, life: 0.75, hit: 0.24 }, () => { this.quake(x + dir * 2.2, dir, ice, 1.5); fx.ink('puff', V(x + dir * 2.4, 0.5, 0.2), 3.4, 1.4, 0, 0.6, '#cfe6ee'); });
         director.kick({ z: -1.3, fov: 9, y: -0.3 }); sound.dash(this.pan(x)); break;
       case 'slide': fx.dust(V(x, 0), 26, dir); this.stroke(V(x + dir * 0.5, 0.28, 0.3), 4.6, 0.7, 0.03, 0.34, tint, { vx: dir * 5 }); if (ice) this.grow(x + dir * 0.3, dir, 6, 1.5, 0.5, 0.3, 0.03); director.kick({ y: -0.35, x: dir * 0.4 }); sound.dash(this.pan(x)); break;
       case 'pillar':
+        // even a dead cat bounces, once
+        if (el === 'earth') { this.ticker.chart(x + dir * 0.5, dir, 3.2, 2.0, 0.85, { bounce: true }); this.ticker.candle(x + dir * 0.75, 2.3, { down: false, sky: false, life: 0.6, z: -0.4 }); fx.beam(x + dir * 0.35, 0.9, 0.34, '#ff4a3c'); director.kick({ y: -0.35, fov: 6 }); break; }
         fx.ink('ring', V(x + dir * 0.4, 0.4, 0.2), 2.6, 0.9, 0, 0.45, tint); fx.beam(x + dir * 0.35, 1.1, 0.38, tint);
         if (ice) { this.grow(x - dir * 0.2, dir, 7, 1.2, 2.5, 0.28, 0.02); this.voice(0.9, 1.1); } else fx.spirit('cane', { from: [x + dir * 0.6, -2, -0.5], to: [x + dir * 0.5, 0.4, -0.5], spin: [0, 0.2 * dir], size: 2.8, life: 0.5 });
         director.kick({ y: -0.35, fov: 6 }); break;
       case 'spikes':
         if (ice) { this.grow(x + dir * 0.6, dir, 17, 2.4, 1.5, 0.4, 0.016); this.voice(1, 0.9); } else for (let k = 0; k < 4; k++) fx.spirit('cane', { from: [x + dir * (0.8 + k * 0.6), -1.6, -0.1 - k * 0.12], to: [x + dir * (0.9 + k * 0.6), -0.1, -0.1 - k * 0.12], spin: [0, -dir * 0.3], size: 1.2 + (k % 2) * 0.7, life: 0.55, delay: k * 0.04 });
         fx.cracks(x + dir * 1.8, 5); sound.quake(); director.kick({ y: 0.25, roll: dir * 0.04, fov: 5 }); break;
-      case 'quake': director.kick({ z: -0.6, fov: -4 }); break;
+      case 'quake': if (el === 'earth' && p.y === 0) this.ticker.chart(x + dir * 0.6, dir, 3.2, 2.1, 0.75); director.kick({ z: -0.6, fov: -4 }); break;
       case 'wake':
         // he is already gone; the cold keeps going
         this.wave(V(x + dir * 1.1, 0.9, 0.25), dir * 1.7, 2.5, 0.55, tint, { vx: dir * 9 }); this.wave(V(x + dir * 0.7, 0.9, 0.15), dir * 1.2, 1.9, 0.5, '#ffffff', { vx: dir * 7, delay: 0.05 });
@@ -188,7 +197,7 @@ export class Staging {
     this.heavy = blunt;
     const f = p.frame - m.startup, hits = m.hits ?? 1, slice = Math.floor(m.active / hits), last = hits - 1, blow = f > 0 && f <= m.active && f % slice === 1 ? Math.min(last, Math.floor(f / slice)) : -1;
     if (m.fx === 'rush' && f > 0 && f <= m.active && f % 4 === 1) { this.stroke(V(x + dir * rnd(0.7, 1.4), rnd(0.6, 1.7), 0.3), rnd(3, 6.4), blunt ? rnd(0.2, 0.7) : rnd(0.6, 1.1), rnd(-1.2, 1.2), 0.24, tint); sound.swing(false, this.pan(x)); director.kick({ roll: rnd(-0.025, 0.025) }); }
-    if (m.fx === 'quake' && ((p.move === 'LATE' && f === 2) || ((p.move === 'MOON' || p.move === 'METEOR') && p.y < 200 && f > 0 && f < 30))) this.quake(x + dir * 0.9, dir, ice);
+    if (m.fx === 'quake' && ((p.move === 'LATE' && f === 2) || (el === 'earth' && p.move === '5K' && f === 2) || ((p.move === 'MOON' || p.move === 'METEOR') && p.y < 200 && f > 0 && f < 30))) this.quake(x + dir * 0.9, dir, ice);
     if (m.fx === 'dive' && f > 0 && p.y < 260) this.quake(x, dir, ice, 0.8);
     if (blow < 0) return;
     this.el = el;
@@ -224,6 +233,7 @@ export class Staging {
       case 'destiny': case 'storm': {
         if (blow === last) break;
         const gold = m.fx === 'storm';
+        if (el === 'earth') { this.bearish(ox, dir, blow, last); if (blow === last - 1) this.giant(ox, dir, tint, weapon, ice, 0); break; }
         this.stroke(V(ox, 1 + (blow % 2) * 0.3, 0.35), 8, 1.1, [0.6, -0.5, 1.2, -1.0, 0.1][blow % 5]!, 0.4, tint);
         fx.storm(V(ox, 1.1, 0.1), 6, 1.9, tint, 0.34); fx.glow(V(ox, 1.1), tint, 34);
         if (gold) for (let k = 0; k < 2; k++) { const lx = ox + rnd(-1.2, 1.2); fx.spirit(weapon, { tint, from: [lx - dir * 1.4, 5.5, -0.5 + k * 0.5], to: [lx, 1.5, -0.5 + k * 0.5], spin: [Math.PI - dir * 0.5, Math.PI - dir * 0.2], size: 1.6, life: 0.55, hit: 0.3 }, () => { fx.dust(V(lx, 0), 9); sound.slam(0.6, 1.2); }); }
@@ -236,7 +246,7 @@ export class Staging {
       case 'iceage': case 'liquidate': {
         const gold = m.fx === 'liquidate';
         if (blow === last) break;
-        const angle = rnd(-1.3, 1.3), at = v.set(ox, 1.1, 0);
+        const angle = rnd(-1.3, 1.3), at = v.set(ox, 1.1, 0); if (el === 'earth') this.bearish(ox, dir, blow, last);
         this.slit(at, angle, 0.55); this.stroke(V(ox, 1.1, 0.4), 11, 1.3, angle, 0.45, tint); fx.storm(V(ox, 1.1, 0.1), 7, 2.4, tint, 0.45); fx.glow(V(ox, 1.1), tint, 45);
         const a = (blow / last) * Math.PI * 2, rx = ox + Math.cos(a) * 1.9, rz = -0.6 + Math.sin(a) * 0.9;
         fx.spirit(weapon, { tint, from: [rx - dir * 1.5, 8, rz], to: [rx, 2.3, rz], spin: [Math.PI - dir * 0.4, Math.PI + rnd(-0.2, 0.2)], size: 2.6, life: 2.6, hit: 0.1 }, () => { fx.dust(V(rx, 0, rz), 12); sound.slam(0.8, 0.9); director.shake(0.4); });
@@ -251,6 +261,13 @@ export class Staging {
     }
   }
 
+  /** A market with a bear in it: every blow is another candle, a size bigger, and the line behind it all only goes one way. */
+  private bearish(ox: number, dir: number, blow: number, last: number) {
+    const { fx, director, sound, stage } = this.l, at = ox + [0.35, -0.8, 0.95, -0.4, 1.4, -1.3][blow % 6]! * dir;
+    if (blow === 0) { this.ticker.chart(ox, dir, 6.4, 2.7, 2.4, { z: -0.9, thick: 0.2, onLand: () => { fx.cracks(ox + dir * 3.6, 6); director.shake(0.5); sound.quake(); } }); stage.flash = 0.6; stage.flashColor.set('#ff3a2a'); }
+    this.ticker.candle(at, 1.5 + (blow / Math.max(1, last)) * 1.1, { life: 0.8, z: -0.75 - (blow % 2) * 0.3, tilt: rnd(-0.14, 0.14), onLand: () => { fx.cracks(at, 4); fx.dust(V(at, 0), 14); sound.slam(0.8, 1 - blow * 0.05); director.shake(0.4); } });
+    fx.ink('splash', V(ox, 1.1, 0.35), 2.4, 2.4, blow * 1.4, 0.28, blow % 2 ? '#ffffff' : '#ff4a3c'); fx.ink('ring', V(ox, 1.0, 0.3), 0.6, 3.2, 0, 0.36, '#ff4a3c'); fx.glow(V(ox, 1.1), '#ff3a2a', 32); sound.play('boom', { vol: 0.7, rate: 0.95 - blow * 0.05 });
+  }
   /** The keys at the end of an ultimate: each right one is a cut from a new side; all of them bring the giant down again. */
   key(i: number, n: number, what: string) {
     const { fx, sound, director, post } = this.l, { dir, ox, tint, ice, el, weapon, blunt } = this.side(i); this.el = el; this.heavy = blunt;
@@ -266,10 +283,10 @@ export class Staging {
     const { fx, post, director, sound, stage } = this.l, size = 5 + more * 2;
     fx.spirit(weapon, { tint, from: [ox - dir * 2.6, size + 5, -0.7], to: [ox + dir * 0.15, size * 0.93, -0.35], spin: [Math.PI - dir * 0.75, Math.PI - dir * 0.07], size, life: 1.5, hit: 0.14, delay: 0.02 }, () => {
       fx.beam(ox, 2.6 + more * 1.6, 1.0 + more * 0.5, tint); fx.storm(V(ox, 1.0, 0.1), 11 + more * 3, 3.4 + more, tint, 0.8); fx.cracks(ox, 10 + more * 4);
-      if (ice) { this.grow(ox + 0.4, 1, 10, 2.6 + more, 2.7 + more, 0.7, 0.03); this.grow(ox - 0.4, -1, 10, 2.6 + more, 2.7 + more, 0.7, 0.03); }
+      if (this.el === 'earth') this.ticker.fall(ox + dir * 1.2, dir, 4, 2.2, 1.9, 0.6, 0.06); else if (ice) { this.grow(ox + 0.4, 1, 10, 2.6 + more, 2.7 + more, 0.7, 0.03); this.grow(ox - 0.4, -1, 10, 2.6 + more, 2.7 + more, 0.7, 0.03); }
       for (const s of [-1, 1]) fx.dust(V(ox + s * 1.2, 0), 30, -s);
       fx.ink('ring', V(ox, 0.5, 0.3), 9, 2.4, 0, 0.7, tint);
-      const c = this.l.onScreen(w.set(ox, 1, 0)); post.blow(c, 1); if (!['glove', 'rocket', 'pillow', 'hammer'].includes(weapon)) post.cut(c, 1.35, 1); post.lines(0.9, 1.2);
+      const c = this.l.onScreen(w.set(ox, 1, 0)); post.blow(c, 1); if (!['glove', 'rocket', 'candle', 'hammer'].includes(weapon)) post.cut(c, 1.35, 1); post.lines(0.9, 1.2);
       stage.flash = 1; stage.flashColor.set(tint); director.shake(1); sound.quake(); sound.thunder(ice ? 0.9 : 0.4); this.l.slowmo(0.7 + more * 0.5, 0.3);
     });
     director.play([{ eye: [0.4, 0.3, 4.8], eye2: [0.3, 0.26, 6.6 + more], look: [0, 1.4, 0], look2: [0, 2.2, 0], fov: 50, fov2: 62, roll: 0.12, roll2: 0.02, secs: 1.15, pair: true }], ox, dir);

@@ -12,7 +12,7 @@ import { both, cap, currentDevice, padPicture } from './pads';
 import { TouchMode, rough } from './controls';
 import { crackle } from './crackle';
 
-export const TRAITS: Record<string, string[]> = { lofi: ['KATANA', 'LONG REACH', 'ICE'], fud: ['CANE', 'COUNTERS', 'GOLD'], tryhard: ['KATANA', 'FASTEST', 'FIRE'], blub: ['TRIDENT', 'QUICK', 'WATER'], sudeng: ['HAMMER', 'HEAVY', 'WATER'], walrus: ['GLOVES', 'READS YOU', 'WATER'], blast: ['RAY GUN', 'HAS A ROCKET', 'PINK'], bear: ['PAWS', 'HEAVIEST', 'NEEDS SLEEP'],
+export const TRAITS: Record<string, string[]> = { lofi: ['KATANA', 'LONG REACH', 'ICE'], fud: ['CANE', 'COUNTERS', 'GOLD'], tryhard: ['KATANA', 'FASTEST', 'FIRE'], blub: ['TRIDENT', 'QUICK', 'WATER'], sudeng: ['HAMMER', 'HEAVY', 'WATER'], walrus: ['GLOVES', 'READS YOU', 'WATER'], blast: ['RAY GUN', 'HAS A ROCKET', 'PINK'], bear: ['PAWS', 'HEAVIEST', 'RED CANDLES'],
   fomo: ['CANE', 'RUSHES IN', 'GOLD'], deep: ['TRIDENT', 'LONGEST REACH', 'WATER'], lava: ['HAMMER', 'BAD MOOD', 'FIRE'], backup: ['GLOVES', 'LEAVES AND RETURNS', 'WATER'], harder: ['KATANA', 'ALWAYS WARM', 'FIRE'] };
 export const TOUCH = matchMedia('(pointer: coarse)').matches;
 const MOVE_WORD: Record<string, string> = { '5J': 'quick cuts', '5JJ': 'quick cuts', '6J': 'lunge', '4J': 'step-back cut', '8J': 'rising cut', '2J': 'low sweep', '5K': 'heavy', '2K': 'uppercut', L: 'super' };

@@ -36,6 +36,7 @@ import { Select } from './select';
 import { Stage } from './stage';
 import { rocketModel } from './toys';
 import { Staging } from './staging';
+import { candleModel } from './ticker';
 import { SKY, SNOW, Wipe, WipeKind } from './wipe';
 
 const BASE = import.meta.env.BASE_URL;
@@ -198,7 +199,7 @@ async function load() {
   await Promise.all([
     Promise.all([document.fonts.load('40px Anton'), document.fonts.load('600 40px "Barlow Condensed"')]).then(tick),
     sound.load().then(tick),
-    fx.load(loader, BASE, ['katana', 'cane', 'hammer', 'trident', 'glove']).then(() => { fx.solid('rocket', () => rocketModel(0.006), 5); fx.solid('pillow', () => { const p = new Pillow().mesh; p.visible = true; p.rotation.z = Math.PI / 2; p.scale.setScalar(1.66); p.position.y = 0.5; return p; }, 4); }).then(tick),
+    fx.load(loader, BASE, ['katana', 'cane', 'hammer', 'trident', 'glove']).then(() => { fx.solid('rocket', () => rocketModel(0.006), 5); fx.solid('candle', candleModel, 5); }).then(tick),
     stage.props(loader, BASE).then(tick),
     ensure('lofi').then(tick), ensure('fud').then(tick),
   ]);
@@ -1090,7 +1091,7 @@ function draw(dt = 0, slowDt = 0) {
     if (sh) { sh.position.setX(p.x / 1000); sh.position.z = v.depth; sh.scale.setScalar(Math.max(0.4, 1 - p.y / 3500)); }
   });
   for (const w of words) w.update(dt);
-  fx.update(dt * (slow > 0 ? 0.55 : 1) * lab.speed, camera);
+  fx.update(dt * (slow > 0 ? 0.55 : 1) * lab.speed, camera); staging.update(dt * (slow > 0 ? 0.55 : 1) * lab.speed);
   stage.update(slowDt); capsule.update(dt);
   edges.update(dt, stage.place, mode === 'fight' || mode === 'lab', game.f.map((p) => ({ x: p.x / 1000, out: Math.sign(p.vx) === Math.sign(p.x) && p.vx !== 0 })), (side) => { sound.play('block', { vol: 0.3, rate: 0.7, pan: panOf(side * ROPE) }); fx.dust(new THREE.Vector3(side * (ROPE - 0.35), 0.05, 0.1), 12, -side); fx.ink('ring', new THREE.Vector3(side * ROPE, 0.95, 0.1), 0.5, 1.5, 0, 0.35, '#dff6ff'); });
   director.update(dt * (mode === 'lab' ? lab.speed : 1), follow(), narrow());
