@@ -599,7 +599,7 @@ export class FighterView {
     // turn to face the opponent, angled a little toward the camera
     const gone = Math.hypot(x - this.lastX, this.depth - this.lastD), along = this.stroll && p.state === 'walkF' && gone > 1e-4 && gone < 0.5;
     const target = along ? Math.atan2(x - this.lastX, this.depth - this.lastD) : this.heading ?? (p.facing === 1 ? Math.PI / 2 - 0.32 : -Math.PI / 2 + 0.32);
-    this.yaw += (target - this.yaw) * Math.min(1, dt * 18);
+    this.yaw += (target - this.yaw) * Math.min(1, dt * (this.stroll ? 8 : 18));
     this.root.rotation.set(0, this.yaw, 0);
 
     if (!frozen) this.walked += Math.min(0.5, Math.hypot(x - this.lastX, this.depth - this.lastD)); this.lastD = this.depth;
@@ -608,7 +608,7 @@ export class FighterView {
       const n = road.length - 1, T = road[n]!, m = this.walked % T, d = back ? T - m : m; let i = 0; while (i < n - 1 && road[i + 1]! < d) i++;
       return (((i + (d - road[i]!) / (road[i + 1]! - road[i]!)) / n) * (this.lengths.get(k) ?? 1)) / def.tempo;
     };
-    let key = 'idle', time = 0, fade = FLOW[p.state] ?? 0.1, lean = 0, yaw = 0, flip = 0, roll = 0;
+    let key = 'idle', time = 0, fade = this.stroll && p.state === 'idle' ? 0.3 : FLOW[p.state] ?? 0.1, lean = 0, yaw = 0, flip = 0, roll = 0;
     const sec = p.frame / 60;
     const len = (k: string) => this.lengths.get(k) ?? 1;
     switch (p.state) {

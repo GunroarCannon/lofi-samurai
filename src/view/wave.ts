@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const NOISE = `float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`;
-const DROPS = 46;
+const DROPS = 64;
 
 export class Wave {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -17,42 +17,46 @@ export class Wave {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 96, 40), new THREE.ShaderMaterial({
       transparent: true, side: THREE.DoubleSide, depthWrite: true, uniforms: u,
       vertexShader: /* glsl */ `
-        uniform float uT, uLift, uLean; varying vec2 vP; varying float vH; varying vec3 vN; varying vec3 vE; ${NOISE}
+        uniform float uT, uLift, uLean; varying vec2 vP; varying float vH; varying vec3 vN; varying vec3 vE; varying vec4 vC; varying float vX; ${NOISE}
         // s runs over the wave: up the back (0 to .5), over the crest and round the curl (to .74), down the hollow face to the ground (1)
         vec3 at(vec2 p) {
-          float s = p.x, z = p.y, side = sqrt(max(0.0, 1.0 - z * z)), charge = max(0.0, uLean);
+          // past the edge it falls straight to the ground: the wave is a body of water, not a sheet
+          float s = p.x, z = clamp(p.y / 0.8, -1.0, 1.0), fall = smoothstep(0.8, 1.0, abs(p.y)) * (1.0 - smoothstep(0.5, 0.56, s)), side = sqrt(max(0.0, 1.0 - z * z * 0.9)), charge = max(0.0, uLean);
           float swell = 0.07 * sin(z * 4.0 + uT * 1.7) + 0.05 * sin(z * 9.0 - uT * 2.6);
-          float H = uLift * (0.78 + 0.3 * charge + swell) * (0.16 + 0.84 * pow(side, 0.8)), r = 0.36 * H * (1.0 + 0.2 * charge), top = 0.5 + 0.3 * charge + 0.16 * side;
-          vec2 q;
-          if (s < 0.5) { float k = s / 0.5; q = vec2(mix(-1.75 - 0.5 * charge, top, k), H * pow(k, 1.9) * (1.0 + 0.32 * (1.0 - k)) + 0.05 * uLift * side * sin(k * 15.0 - uT * 5.0) * (1.0 - k)); }
+          float H = uLift * (0.86 + 0.32 * charge + swell) * (0.2 + 0.8 * pow(side, 0.55)), r = 0.36 * H * (1.0 + 0.2 * charge), top = 0.5 + 0.3 * charge + 0.16 * side;
+          vec2 q; vC = vec4(top + 0.2, H * 0.4, 0.5 + 0.1 * charge, H * 0.42);
+          if (s < 0.5) { float k = s / 0.5; q = vec2(mix(-1.55 - 0.6 * charge, top, k), H * (pow(k, 1.7) + 0.2 * sin(k * 3.1416) * k) + 0.06 * uLift * side * sin(k * 13.0 - uT * 5.0 + z * 2.0) * (1.0 - k)); }
           else if (s < 0.74) { float k = (s - 0.5) / 0.24, a = mix(1.5708, -0.95, k); q = vec2(top, H - r) + vec2(cos(a) * r * 1.45, sin(a) * r);
             // the lip hangs down in fingers, long ones and short ones, and they never keep still
             float claw = smoothstep(0.55, 1.0, k) * (noise(vec2(z * 6.5, uT * 1.3)) * 0.7 + noise(vec2(z * 15.0, uT * 2.4)) * 0.5); q += vec2(0.1, -0.24) * claw * H; }
           else { float k = (s - 0.74) / 0.26, claw = noise(vec2(z * 6.5, uT * 1.3)) * 0.7 + noise(vec2(z * 15.0, uT * 2.4)) * 0.5; vec2 a = vec2(top + cos(-0.95) * r * 1.45, H - r + sin(-0.95) * r) + vec2(0.1, -0.24) * claw * H, b = vec2(top - 0.34, H * 0.3), c = vec2(top + 0.62 + 0.2 * charge, 0.0); q = mix(mix(a, b, k), mix(b, c, k), k); }
-          return vec3(q.x, max(0.006, q.y), z * 0.8 * (0.8 + 0.2 * smoothstep(0.0, 0.5, s)));
+          return vec3(q.x, max(0.006, q.y * (1.0 - fall)), (z * 0.72 + 0.1 * sign(z) * fall) * (0.8 + 0.2 * smoothstep(0.0, 0.5, s)));
         }
         void main() {
-          vP = vec2(position.x + 0.5, position.y * 2.0); vec3 a = at(vP), b = at(vP + vec2(0.006, 0.0)), c = at(vP + vec2(0.0, 0.02));
+          vP = vec2(position.x + 0.5, position.y * 2.0); vec3 b = at(vP + vec2(0.006, 0.0)), c = at(vP + vec2(0.0, 0.02)), a = at(vP); vX = a.x;
           vH = a.y; vN = normalize(normalMatrix * normalize(cross(c - a, b - a) + vec3(1e-5))); vec4 e = modelViewMatrix * vec4(a, 1.0); vE = e.xyz; gl_Position = projectionMatrix * e;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uT, uLift, uInk; uniform vec3 uColor; varying vec2 vP; varying float vH; varying vec3 vN; varying vec3 vE; ${NOISE}
+        uniform float uT, uLift, uInk; uniform vec3 uColor; varying vec2 vP; varying float vH; varying vec3 vN; varying vec3 vE; varying vec4 vC; varying float vX; ${NOISE}
         void main() {
-          float s = vP.x, z = vP.y, side = 1.0 - abs(z);
-          // torn along both sides and at the tail
-          float bite = noise(vec2(s * 9.0 - uT * 1.6, z > 0.0 ? 3.0 : 9.0)) * 0.6 + noise(vec2(s * 23.0 - uT * 3.0, z > 0.0 ? 5.0 : 1.0)) * 0.4, rim = side - 0.02 - bite * 0.17 * smoothstep(0.75, 0.4, s), tail = s - 0.03 - 0.13 * noise(vec2(z * 6.0, uT * 0.9));
-          if (min(rim, tail) < 0.0 || uLift < 0.05) discard;
-          vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float light = dot(n, normalize(vec3(0.25, 0.75, 0.5)));
+          float s = vP.x, z = vP.y;
+          // torn at the tail and where it runs out on the ground
+          float tail = s - 0.03 - 0.13 * noise(vec2(z * 6.0, uT * 0.9)), hem = (1.0 - abs(z)) - 0.05 * noise(vec2(s * 14.0 - uT * 2.0, 3.0));
+          if (min(tail, hem) < 0.0 || uLift < 0.05) discard;
+          vec3 n = normalize(vN); if (dot(n, vE) > 0.0) n = -n; float light = dot(n, normalize(vec3(0.25, 0.75, 0.5)));
+          // seen from the side it is hollow under the crest
+          float wall = step(0.8, abs(z)) * step(s, 0.56), bowl = length((vec2(vX, vH) - vC.xy) / vC.zw) - 1.0 + 0.1 * sin(vH * 14.0 + uT * 3.0); bool tube = wall > 0.5 && bowl < 0.0; if (tube && z > 0.0) discard;
           vec3 deep = uColor * vec3(0.07, 0.17, 0.34), mid = uColor * vec3(0.3, 0.55, 0.78), pale = mix(uColor, vec3(0.75, 0.93, 1.0), 0.5);
-          // lines of current run up the back, over the top and down the hollow
-          float warp = noise(vec2(z * 3.0, s * 5.0 - uT * 0.7)) * 1.3, run = z * 9.0 + warp + 0.5 * sin(s * 6.0), line = abs(fract(run) - 0.5) * 2.0, thin = 0.34 + 0.3 * noise(vec2(floor(run) * 3.1, s * 6.0 - uT * 2.0));
-          float hollow = step(0.735, s); vec3 c = mix(deep, mid, max(step(0.3, light) * (1.0 - hollow), step(line, thin))); c = mix(c, pale, step(line, thin * 0.42) * step(0.12, s));
-          // foam: thick along the lip, breaking into holes on its way down the back, and boiling where the wave meets the ground
-          float cells = noise(vec2(s * 26.0 - uT * 2.6, z * 11.0)) * 0.6 + noise(vec2(s * 52.0 - uT * 4.0, z * 24.0)) * 0.4;
-          float lip = 1.0 - smoothstep(0.0, 0.17, abs(s - 0.665)), ground = 1.0 - smoothstep(0.0, 0.15, vH), torn = 1.0 - smoothstep(0.0, 0.1, min(rim, tail * 0.7));
-          float f = max(max(lip * 1.45, ground * 0.95), torn * 1.05) + (cells - 0.5) * 0.95 - 0.52;
+          // currents: a few broad ribbons that swim up the back, split and close again, never a ruled line
+          float warp = noise(vec2(z * 2.2 + 4.0, s * 3.2 - uT * 0.55)) * 2.2 + noise(vec2(z * 5.0, s * 7.0 - uT * 0.9)) * 0.7, run = z * 3.1 + warp, line = abs(fract(run) - 0.5) * 2.0, wide = 0.2 + 0.55 * noise(vec2(floor(run) * 3.7, s * 5.0 - uT * 1.3));
+          float back = step(s, 0.52), hollow = step(0.735, s); vec3 c = mix(deep, mid, max(step(line, wide), step(0.62, light) * back)); c = mix(c, pale, max(step(line, wide * 0.38) * step(0.1, s), step(0.86, light) * back * step(0.35, s)) * (1.0 - hollow * 0.6)); c = mix(c, deep, hollow * step(0.55, line));
+          // foam: thick along the lip and full of holes, thrown back down the wave in tongues, boiling where it meets the ground
+          float cells = noise(vec2(s * 15.0 - uT * 1.9, z * 7.0)) * 0.62 + noise(vec2(s * 34.0 - uT * 3.2, z * 17.0)) * 0.38, tongue = 0.1 + 0.2 * noise(vec2(z * 5.5, uT * 0.8)) + 0.12 * noise(vec2(z * 13.0, uT * 1.4));
+          float lip = s > 0.665 ? 1.0 - smoothstep(0.03, 0.11, s - 0.665) : 1.0 - smoothstep(tongue * 0.35, tongue, 0.665 - s), ground = 1.0 - smoothstep(0.0, 0.14, vH), torn = 1.0 - smoothstep(0.0, 0.08, tail * 0.7);
+          float f = max(max(lip * 1.12, ground * 0.95), max(torn * 1.05, wall * (1.0 - smoothstep(0.03, 0.2, bowl)) * 1.05)) + (cells - 0.5) * 1.15 - 0.55;
+          if (tube) { f = -1.0; c = deep * 0.8; }
           float edge = 0.045 + 0.02 * length(vE) * 0.2;
-          c = mix(c, vec3(0.004, 0.02, 0.06), step(-edge, f)); c = mix(c, mix(vec3(0.62, 0.83, 0.95), vec3(0.97, 0.995, 1.0), step(0.08, light + cells * 0.35)), step(0.0, f));
+          c = mix(c, vec3(0.004, 0.02, 0.06), step(-edge, f)); c = mix(c, mix(mix(uColor, vec3(0.75, 0.9, 1.0), 0.55), vec3(0.97, 0.995, 1.0), step(0.4, light * 0.45 + cells * 0.62 + f * 0.1)), step(0.0, f));
           c = mix(c, vec3(0.0015, 0.004, 0.012), uInk);
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
@@ -81,10 +85,10 @@ export class Wave {
   }
   /** Off the lip, forward and up; more of it the faster he goes and the moment the wave rises again. */
   private throwDrops(dt: number, speed: number, rising: number) {
-    const rate = this.lift > 0.3 ? 16 + Math.abs(speed) * 9 + rising * 26 : 0; let due = rate * dt + Math.random(); const charge = Math.max(0, this.lean), H = this.lift * (0.8 + 0.3 * charge), o = this.dummy;
+    const rate = this.lift > 0.3 ? 26 + Math.abs(speed) * 9 + rising * 26 : 0; let due = rate * dt + Math.random(); const charge = Math.max(0, this.lean), H = this.lift * (0.8 + 0.3 * charge), o = this.dummy;
     this.drops.forEach((d, i) => {
       d.age += dt;
-      if (d.age > d.life && due >= 1 && dt > 0) { due--; const z = (Math.random() * 2 - 1) * 0.72, side = Math.sqrt(1 - z * z); d.x = 0.75 + 0.3 * charge + Math.random() * 0.35; d.y = H * (0.45 + 0.55 * side) * (0.75 + Math.random() * 0.3); d.z = z * 0.8; d.vx = 0.5 + Math.random() * 1.3 + speed * 0.12; d.vy = 0.9 + Math.random() * 1.9 + charge * 1.2; d.vz = (Math.random() - 0.5) * 1.1; d.size = 0.012 + Math.random() ** 3 * 0.05; d.age = 0; d.life = 0.35 + Math.random() * 0.5; }
+      if (d.age > d.life && due >= 1 && dt > 0) { due--; const z = (Math.random() * 2 - 1) * 0.72, side = Math.sqrt(1 - z * z); d.x = 0.75 + 0.3 * charge + Math.random() * 0.35; d.y = H * (0.45 + 0.55 * side) * (0.75 + Math.random() * 0.3); d.z = z * 0.8; d.vx = 0.5 + Math.random() * 1.3 + speed * 0.12; d.vy = 0.9 + Math.random() * 1.9 + charge * 1.2; d.vz = (Math.random() - 0.5) * 1.1; d.size = 0.014 + Math.random() ** 2.5 * 0.062; d.age = 0; d.life = 0.35 + Math.random() * 0.5; }
       d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vy -= 7.5 * dt; const left = d.age < d.life && d.y > 0 ? Math.min(1, (d.life - d.age) * 5) : 0;
       o.position.set(d.x, d.y, d.z); o.rotation.set(d.age * 5 + i, i, 0); o.scale.set(d.size * left, d.size * left * (1 + Math.abs(d.vy) * 0.25), d.size * left); o.updateMatrix(); this.spray.setMatrixAt(i, o.matrix);
     });

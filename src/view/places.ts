@@ -2,6 +2,7 @@
 // that stand behind the fighters. Everything is flat shader work and simple shapes, so a place costs next to nothing.
 import * as THREE from 'three';
 import { KEPT } from './brush';
+import { market } from './market';
 
 /** What the floor is made of. */
 export const FLOOR = { stone: 0, planks: 1, road: 2, canvas: 3, embers: 4, ice: 5 } as const;
@@ -136,25 +137,9 @@ export function furnish(name: string, noise: { value: THREE.Texture }, time: { v
     for (const [x, t] of [[-4.6, 0.24], [0, 0], [4.6, -0.24]] as const) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 28, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vUv; void main() { float a = pow(vUv.y, 1.6) * 0.17; gl_FragColor = vec4(vec3(0.62, 0.84, 0.95) * a, 1.0); }' })); c.position.set(x, 4.5, -3.6); c.rotation.z = t; c.renderOrder = 4; g.add(c); }
     for (const x of [-9.4, 9.4]) put(copy('stonelantern', 2.1, x, -4.4, x));
   } else if (name === 'market') {
-    const cloth = ['#c8402e', '#2c6fa8', '#e0a63a', '#3d8a68', '#b8527a', '#c8402e'].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })), pale = new THREE.MeshLambertMaterial({ color: '#efe2cc', side: THREE.DoubleSide }), dark = new THREE.MeshLambertMaterial({ color: '#3a2a26' });
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, rx = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
-    const fruit = [new THREE.MeshLambertMaterial({ color: '#3f9a56' }), new THREE.MeshLambertMaterial({ color: '#ff8a4a' }), new THREE.MeshLambertMaterial({ color: '#e2444e' })], ball = new THREE.SphereGeometry(0.13, 10, 8);
-    [[-8.8, -5.0], [-5.1, -5.4], [-1.5, -5.7], [2.2, -5.6], [5.9, -5.2], [9.6, -5.0]].forEach(([x, z], i) => {
-      const w = 2.9, c = cloth[i]!;
-      box(w, 0.85, 0.9, x!, 0.42, z!, dark); box(w + 0.1, 0.07, 1.05, x!, 0.88, z!, wood);
-      for (const s of [-1, 1]) box(0.09, 2.6, 0.09, x! + s * (w / 2 - 0.05), 1.3, z! + 0.42, wood);
-      // the awning is strips of two cloths with a hanging edge
-      for (let k = 0; k < 6; k++) { const m = k % 2 ? pale : c, q = x! - w / 2 + (k + 0.5) * (w / 6) ; box(w / 6, 0.03, 1.55, q, 2.55, z! + 0.32, m, 0.42); box(w / 6 - 0.03, 0.26 + (k % 3) * 0.03, 0.02, q, 2.12, z! + 1.02, m); }
-      for (let k = 0; k < 13; k++) { const m = new THREE.Mesh(ball, fruit[(i + (k > 8 ? 1 : 0)) % 3]!); m.position.set(x! - 1.1 + (k % 9) * 0.27 + (k > 8 ? 0.13 : 0), 1.03 + (k > 8 ? 0.2 : 0), z! + 0.2); m.scale.setScalar(i % 3 ? 1 : 1.35); g.add(m); }
-      const l = put(copy('paperlantern', 0.62, x! - 0.9, z! + 1.05, i)); if (l) l.position.y = 1.5; g.add(glow(x! - 0.9, 1.8, z! + 1.1, 2.4, '#ff8a3c', 0.75), glow(x!, 1.4, z! - 0.2, 3.6, '#ff9a4c', 0.5));
-      // a tall banner between stalls
-      if (i % 2) { post(x! + 1.85, z! + 0.7, 4.2, 0.05, wood); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 2.5), c); f.position.set(x! + 2.2, 2.75, z! + 0.7); g.add(f); const mark = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), pale); mark.position.set(x! + 2.2, 3.3, z! + 0.72); g.add(mark); }
-    });
-    for (const [a, b, n] of [[V(-12, 5.6, -7), V(0.5, 5.0, -7.4), 7], [V(-0.5, 5.2, -7.6), V(12, 5.7, -7), 7]] as const) { line(a, b, 1.1, 0.02, dark); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = a.clone().lerp(b, t).add(V(0, -4.4 * t * (1 - t), 0)), o = put(copy('paperlantern', 0.72, p.x, p.z, i)); if (o) o.position.y = p.y - 0.72; g.add(glow(p.x, p.y - 0.36, p.z + 0.2, 2.1, '#ff7a30', 0.7)); } }
+    market(g, { put, copy, glow, line });
     // the buyers, on the far side of the stalls
-    g.add(crowd([{ z: -6.4, y: 0.15, n: 13, wide: 25, size: 1.85 }, { z: -8.6, y: 0.1, n: 15, wide: 28, size: 2.1 }], time, '#6a4250', 0.4));
-    // roofs behind them
-    for (const [x, z, w, h] of [[-13, -13, 9, 5], [-3, -15, 10, 6.4], [8, -14, 9, 5.4], [18, -16, 10, 6.6]] as const) { box(w, h, 4, x, h / 2, z, dark); const r = new THREE.Mesh(new THREE.ConeGeometry(w * 0.82, 2.4, 4), new THREE.MeshLambertMaterial({ color: '#2a2436' })); r.rotation.y = Math.PI / 4; r.scale.z = 0.6; r.position.set(x, h + 1.1, z); g.add(r); for (const k of [-0.28, 0, 0.28]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.2), new THREE.MeshBasicMaterial({ color: '#ffb868' })); m.position.set(x + k * w, h * 0.62, z + 2.02); g.add(m); } }
+    g.add(crowd([{ z: -6.9, y: 0.15, n: 13, wide: 25, size: 1.85 }, { z: -8.6, y: 0.1, n: 15, wide: 28, size: 2.1 }], time, '#6a4250', 0.4));
   } else if (name === 'bamboo') {
     const c = document.createElement('canvas'); c.width = 32; c.height = 128; const k = c.getContext('2d', KEPT)!; const s = k.createLinearGradient(0, 0, 32, 0); s.addColorStop(0, '#4c7a34'); s.addColorStop(0.45, '#a9cf62'); s.addColorStop(1, '#3f6a2e'); k.fillStyle = s; k.fillRect(0, 0, 32, 128); k.fillStyle = '#e6f2b0'; k.fillRect(0, 0, 32, 7); k.fillStyle = '#2c4a1f'; k.fillRect(0, 7, 32, 6);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1, 18);
