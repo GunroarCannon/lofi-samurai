@@ -86,7 +86,7 @@ try {
   const host = await browser('host', '/', false);
   await host.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500);
   for (let i = 0; i < 8 && !(await host.run(`[...document.querySelectorAll('nav .item')].length>2`)); i++) { await host.press('Space'); await sleep(1500); }
-  await host.choose('TWO PLAYERS'); await host.choose('MAKE A ROOM');
+  await host.choose('FIGHT'); await host.choose('TWO PLAYERS'); await host.choose('MAKE A ROOM');
   await host.until('a room code', `/^[A-Z]{4}$/.test((document.querySelector('.rite h2')?.textContent??'').replace(/\\s/g,''))`);
   const code = (await host.head()).replace(/\s/g, ''); await sleep(2500); say('room', code);
   const guest = await browser('guest', `/?room=${code}`, phone), pair = [host, guest];

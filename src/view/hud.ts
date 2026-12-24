@@ -340,16 +340,11 @@ export class Hud {
       .fromTo(q('.help'), { yPercent: 300 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' }, '<0.3');
   }
 
+  /** The small line under one word of the open list says something else from now on. */
+  remark(label: string, text: string) { const m = this.items, e = m?.els[m.list.findIndex((l) => l.label === label)]?.querySelector('small em'); if (e) e.textContent = text; }
   /** The first page: the list hangs on a slant, and the chosen word is thrown across the screen on a brush stroke. */
-  /** Who holds the first place on the wall, in the corner of the first page. */
-  champion(name: string, score: number, open: () => void) {
-    const s = this.screen; if (!s?.classList.contains('main') || s.querySelector('.champ')) return;
-    const c = el('champ', s, `<i></i><small>TOP OF THE WALL</small><b>${name}</b><span>${score}</span>`, 'button'); c.querySelector<HTMLElement>('i')!.style.backgroundImage = this.strokes![1]!;
-    c.addEventListener('click', (e) => { e.stopPropagation(); open(); });
-    gsap.fromTo(c, { x: 500, rotation: 5 }, { x: 0, rotation: -2.4, duration: 0.4, ease: 'back.out(1.4)' });
-  }
   main(list: Item[], onFocus: (i: number) => void, at = 0, mark?: Item) {
-    const s = this.open(`sheet main ${list.length > 7 ? 'eight' : ''}`, `<div class="mark">${logoHtml()}</div><nav></nav><div class="help">${both(`${key('W')}${key('S')} choose ${key('SPACE')} go`, '')}</div>`), q = gsap.utils.selector(s);
+    const s = this.open('sheet main', `<div class="mark">${logoHtml()}</div><nav></nav>`), q = gsap.utils.selector(s);
     const name = s.querySelector<HTMLElement>('.mark')!; new Logo(name).whole();
     this.strokes ??= [5, 17, 29].map((n) => `url(${swipe(1400, 250, n, '#040a18', 0.42, n === 17 ? -0.1 : 0.12)})`);
     let was = -1;
@@ -373,8 +368,7 @@ export class Hud {
     els.forEach((e, i) => { e.querySelector<HTMLElement>('.ink')!.style.backgroundImage = this.strokes![i % 3]!; });
     this.tl = gsap.timeline({ delay: 0.2 })
       .fromTo(q('.mark'), { scale: 3.4, rotation: 24, opacity: 0 }, { scale: 1, rotation: -4, opacity: 1, duration: 0.3, ease: 'power4.in' })
-      .fromTo(els, { x: -1100, rotation: -14 }, { x: 0, rotation: 0, duration: 0.42, stagger: 0.055, ease: 'back.out(1.2)' }, '<0.12')
-      .fromTo(q('.help'), { yPercent: 300 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' }, '<0.3');
+      .fromTo(els, { x: -1100, rotation: -14 }, { x: 0, rotation: 0, duration: 0.42, stagger: 0.055, ease: 'back.out(1.2)' }, '<0.12');
   }
   private strokes: string[] | null = null;
 

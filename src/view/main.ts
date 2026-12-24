@@ -294,24 +294,37 @@ const PICK_POSE: Record<string, [[string, number], [string, number]]> = { lofi: 
 /** How far the poster camera stands off each of them: everyone fills the frame, whatever their size. */
 const BULK: Record<string, number> = { fud: 2.0, blub: 2.45, sudeng: 2.85, walrus: 2.4, bear: 3.75 };
 const bulk = (c: string) => BULK[c] ?? 2.25;
-function toMenu(at = 0) {
+/** The first page: five things, no more. `at` is the line to stand on; 'YOU' is the logo. */
+function toMenu(at = '') {
   leave(); blank(); mode = 'menu'; opening = null; hero('lofi', 2.25); black = true;
   sound.music('title');
-  const ch = chapterNow(), g = ghost;
+  const ch = chapterNow(), g = ghost, lead = () => (champ ? `${champ.n} leads with ${champ.s}` : 'The wall everyone signs');
   const list: Item[] = [
     { label: 'STORY', note: ch >= STORY.length ? 'Finished. Play it again.' : `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', openStory); } },
-    { label: 'VERSUS', note: 'Pick a fight', run: () => { sound.pick(); against = 'cpu'; go('cut', () => toSelect()); } },
-    { label: 'ARCADE', note: keep.get('best.run') ? `One life. Best ${keep.get('best.run')}` : 'One life. How far can you go?', run: () => { sound.pick(); against = 'arcade'; go('cut', () => toSelect()); } },
-    { label: 'SCORES', note: champ ? `${champ.n} leads with ${champ.s}` : 'The wall everyone signs', run: () => { sound.pick(); go('cut', () => toWall(undefined, null, true)); } },
-    { label: 'TWO PLAYERS', note: 'Here, or over the network', run: () => { sound.pick(); go('cut', () => toFriends()); } },
-    { label: 'TRAINING', note: 'Learn the controls', run: () => { sound.pick(); go('cut', () => startLesson(() => toMenu(2))); } },
+    { label: 'FIGHT', note: 'Alone, or with a friend', run: () => { sound.pick(); go('cut', () => toFights()); } },
+    { label: 'SCORES', note: lead(), run: () => { sound.pick(); go('cut', () => toWall(undefined, null, true)); } },
+    { label: 'TRAINING', note: 'Learn the controls', run: () => { sound.pick(); go('cut', () => startLesson(() => toMenu('TRAINING'))); } },
     { label: 'CONTROLS', note: 'Every button and every move', run: openPads },
   ];
-  if (ALL_GAMES.some(met) || bestOf('run')) list.splice(5, 0, { label: 'GAMES', note: 'Nobody gets hit in these', run: () => { sound.pick(); go('cut', () => toGames()); } });
   if (g) list.unshift({ label: 'GHOST', note: 'Fight a copy of the player who sent you here', run: () => { sound.pick(); go('cut', () => taught(() => toVs({ kind: 'versus', you: 'lofi', foe: g.char, level: 2.5, ghost: true }))); } });
-  hud.main(list, (i) => { const [m, f] = MENU_POSE[i % MENU_POSE.length]!; pose(0, m, f); sound.swing(true); director.kick({ z: -0.25, roll: 0.03 }); }, at, { label: 'You', note: 'Your stats and settings', run: () => { sound.pick(); go('cut', toMe); } });
-  const crown = () => { if (champ && mode === 'menu') hud.champion(champ.n, champ.s, () => { sound.pick(); go('cut', () => toWall(undefined, null, true)); }); };
-  if (champ) later(0.6, crown); else void loadScores().then((all) => { champ = rank(all).run[0] ?? null; crown(); }).catch(() => {});
+  hud.main(list, posing(0), at === 'YOU' ? -1 : Math.max(0, list.findIndex((l) => l.label === at)), { label: 'You', note: 'Your stats and settings', run: () => { sound.pick(); go('cut', toMe); } });
+  if (!champ) void loadScores().then((all) => { champ = rank(all).run[0] ?? null; if (champ && mode === 'menu') hud.remark('SCORES', lead()); }).catch(() => {});
+}
+/** He strikes a pose for every line of a list. */
+const posing = (from: number) => (i: number) => { const [m, f] = MENU_POSE[(i + from) % MENU_POSE.length]!; pose(0, m, f); sound.swing(true); director.kick({ z: -0.25, roll: 0.03 }); };
+/** Where the way back leads from the page that is open. */
+let up = () => toMenu();
+/** Every way to fight somebody. */
+function toFights(at = '') {
+  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title'); up = () => toMenu('FIGHT');
+  const list: Item[] = [
+    { label: 'ARCADE', note: keep.get('best.run') ? `One life. Best ${keep.get('best.run')}` : 'One life. How far can you go?', run: () => { sound.pick(); against = 'arcade'; go('cut', () => toSelect()); } },
+    { label: 'VERSUS', note: 'One fight, against anyone', run: () => { sound.pick(); against = 'cpu'; go('cut', () => toSelect()); } },
+    { label: 'TWO PLAYERS', note: 'Here, or over the network', run: () => { sound.pick(); go('cut', () => toFriends()); } },
+    { label: 'BACK', run: () => { sound.pick(); go('brush', up); } },
+  ];
+  if (ALL_GAMES.some(met) || bestOf('run')) list.splice(3, 0, { label: 'GAMES', note: 'Nobody gets hit in these', run: () => { sound.pick(); go('cut', () => toGames()); } });
+  hud.sheet('FIGHT', list, posing(1), Math.max(0, list.findIndex((l) => l.label === at)));
 }
 /** Who leads the arcade, once the network has said so. */
 let champ: { n: string; s: number } | null = null;
@@ -336,7 +349,7 @@ function toMe() {
   ], [
     turn(0, 'music', 'MUSIC', ['ON', 'LOW', 'OFF']), turn(1, 'sfx', 'SOUND', ['ON', 'LOW', 'OFF']), turn(2, 'shake', 'CAMERA SHAKE', ['ON', 'OFF']),
     { label: 'SEND YOUR GHOST', locked: !m.fights, note: !m.fights ? 'It learns from your fights. Have one first.' : most ? `It has learned your favourite: ${ROSTER[m.char]!.names[most[0]]}.` : 'It fights the way you do.', run: () => { sound.pick(); go('cut', () => rite(m.char)); } },
-    { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu(-1)); } },
+    { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu('YOU')); } },
   ], 'YOU');
 }
 
@@ -449,15 +462,15 @@ function leave() { room?.link.close(); room = null; you = 0; against = 'cpu'; }
 /** A change of screen that does not come from a press waits for the one that is running. */
 function soon(kind: WipeKind, to: () => void) { if (wipe.busy) later(0.15, () => soon(kind, to)); else go(kind, to); }
 function page(head: string, sub: string, list: Item[], even = false, busy: string[] = []) { blank(); mode = 'rite'; hud.poster(false); setPaper(false); stage.go('shrine'); showOnly([]); sound.music('title'); hud.rite(head, sub, list, even, busy); }
-const home: Item = { label: 'MAIN MENU', run: () => { sound.pick(); go('brush', () => toMenu(3)); } };
+const home: Item = { label: 'MAIN MENU', run: () => { sound.pick(); go('brush', () => toMenu('FIGHT')); } };
 function toFriends() {
-  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title');
+  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title'); up = () => toFights('TWO PLAYERS');
   hud.sheet('TWO PLAYERS', [
     { label: 'HERE', note: 'One keyboard, or two gamepads', run: () => { sound.pick(); against = 'local'; go('cut', () => page('TWO HANDS EACH', KEYS_FOR_TWO, [{ label: 'CHOOSE FIGHTERS', run: () => { sound.pick(); go('cut', () => toSelect()); } }, home])); } },
     { label: 'MAKE A ROOM', note: 'Send the link to a friend', run: () => { sound.pick(); go('cut', () => toRoom(true, newCode())); } },
     { label: 'JOIN A ROOM', note: 'With four letters', run: () => { sound.pick(); go('cut', () => { blank(); mode = 'wall'; setPaper(true, SKY); backdrop.show(true); hud.poster(true); showOnly([]); hud.initials({ head: 'ROOM', corner: '', text: 'The four letters on the other screen.', go: 'JOIN' }, 'AAAA', (c) => { sound.pick(); go('cut', () => toRoom(false, c)); }, () => { sound.pick(); go('brush', () => toFriends()); }); }); } },
-    { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu(3)); } },
-  ], (i) => { const [m, f] = MENU_POSE[(i + 2) % MENU_POSE.length]!; pose(0, m, f); sound.swing(true); director.kick({ z: -0.25, roll: 0.03 }); });
+    { label: 'BACK', run: () => { sound.pick(); go('brush', up); } },
+  ], posing(2));
 }
 const KEYS_FOR_TWO = 'Left: <b class="k">W</b><b class="k">A</b><b class="k">S</b><b class="k">D</b> <b class="k">F</b> light <b class="k">G</b> heavy<br>Right: <b class="k">←</b><b class="k">↑</b><b class="k">↓</b><b class="k">→</b> <b class="k">K</b> light <b class="k">L</b> heavy<br>Double tap to dash';
 function toRoom(host: boolean, code: string) {
@@ -531,7 +544,7 @@ function openStory() {
   const ch = chapterNow(), from = (n: number) => askHard(() => startChapter(n), true);
   if (!ch) { from(0); return; }
   const over = ch >= STORY.length, start = { label: over ? 'PLAY AGAIN' : 'START OVER', note: 'From the first chapter', run: () => { sound.pick(); go('cut', () => { keep.set(PAGE, '0'); from(0); }); } };
-  blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
+  blank(); mode = 'pick'; hero('lofi', 2.25); black = true; up = () => toMenu();
   hud.sheet('STORY', over ? [start, { label: 'BACK', note: 'To the menu', run: () => { sound.swing(true); go('cut', () => toMenu()); } }] : [{ label: 'CONTINUE', note: `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', () => from(ch)); } }, start], (i) => { pose(0, ...([['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); });
 }
 function startChapter(n: number, drawn = n === 0) {
@@ -739,15 +752,16 @@ function toSign(id: BoardId, score: number, next: (() => void) | null) {
 /** Everyone's best, read from the network. The one just signed is shown at once: the network can take a moment to list it. */
 function toWall(mine?: { g: BoardId; n: string; s: number }, next: (() => void) | null = null, first = false) {
   blank(); mode = 'wall'; setPaper(true, SKY); backdrop.show(true); hud.poster(true); showOnly([]); sound.music('title');
-  const say = hud.board([{ label: next ? 'GO ON' : 'BACK', run: () => { sound.pick(); if (next) next(); else go('brush', () => (first ? toMenu(3) : toGames())); } }]), me = keep.get('initials');
+  const say = hud.board([{ label: next ? 'GO ON' : 'BACK', run: () => { sound.pick(); if (next) next(); else go('brush', () => (first ? toMenu('SCORES') : toGames())); } }]), me = keep.get('initials');
   loadScores().then((all) => { if (mode !== 'wall') return; const r = rank(mine ? [...all, mine] : all); champ = r.run[0] ?? champ; sound.swing(true); say(WALL.map((g) => ({ name: wallName(g), rows: r[g].map((s): [string, number, boolean] => [s.n, s.s, s.n === me]) }))); })
     .catch(() => say('The network did not reply.'));
 }
 function toGames(at = 0) {
-  blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title');
+  blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title'); up = () => toFights('GAMES');
   const list: Item[] = ALL_GAMES.filter(met).map((g) => ({ label: GAMES[g].name, note: bestOf(g) ? `Best ${bestOf(g)}` : 'Not played yet', run: () => { sound.pick(); go('cut', () => toPlay(g)); } }));
   list.push({ label: 'THE WALL', note: 'Everyone who signed', run: () => { sound.pick(); go('cut', () => toWall()); } });
-  hud.sheet('GAMES', list, (i) => { const [m, f] = MENU_POSE[(i + 1) % MENU_POSE.length]!; pose(0, m, f); sound.swing(true); director.kick({ z: -0.25, roll: 0.03 }); }, at);
+  list.push({ label: 'BACK', run: () => { sound.pick(); go('brush', up); } });
+  hud.sheet('GAMES', list, posing(1), at);
 }
 /** The last picture is the game itself: he sleeps, and the other one goes. */
 function toEnd() {
@@ -786,7 +800,7 @@ controls.onKey = (code) => {
   if (code === 'Escape' || code === 'KeyP') {
     if (over) { if (paused) resume(); else { hud.resume(); controls.reset(); sound.page(); } }
     else if (mode === 'fight') pause();
-    else if (mode === 'menu') go('dive', () => toTitle(true)); else if (mode === 'pick') { if (picking?.side) go('cut', () => toSelect(0)); else go('brush', () => toMenu(1)); } else if (mode === 'where') go('brush', () => toSelect());
+    else if (mode === 'menu') go('dive', () => toTitle(true)); else if (mode === 'pick') { if (picking?.side) go('cut', () => toSelect(0)); else if (picking) { const from = { cpu: 'VERSUS', arcade: 'ARCADE', local: 'TWO PLAYERS', online: 'TWO PLAYERS' }[against]; go('brush', () => toFights(from)); } else go('brush', up); } else if (mode === 'where') go('brush', () => toSelect());
     else if (mode === 'play' || mode === 'wall') { const next = played?.next; playing = (playing?.dispose(), null); if (next) go('shatter', next); else go('brush', () => toGames()); }
     else if (mode === 'talk' && talking) { const t = talking; talking = null; acting = null; t.then(); }
     else if (mode === 'talk' && acting) acting.skip();
