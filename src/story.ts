@@ -14,6 +14,7 @@ export interface Chapter {
   level: number;
   /** Frost the rival starts with, in bars. */ bars?: number;
   /** Both are alight from the first moment, and nobody waits for a page with names on it. */ ablaze?: boolean;
+  /** What the music makes of it: nobody can take this one seriously, or it is no joke at all. */ mood?: 'goofy' | 'doom';
   before: Line[]; after: Line[];
   /** The picture cuts to black and only this is there. */ card?: string;
   /** A small game on the way to the next chapter, and what happens when it is over. */ play?: GameId; falls?: boolean;
@@ -51,7 +52,7 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   {
-    foe: 'blub', level: 0.4, card: 'Lofi told everybody.',
+    foe: 'blub', level: 0.4, mood: 'goofy', card: 'Lofi told everybody.',
     before: [
       ['blub', 'Halt. You stand before a king.'],
       ['lofi', "You're a fish."],
@@ -67,7 +68,7 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   // the night market: nobody to fight. They throw it, Lofi cuts it
-  { level: 0, place: 'market', open: 'market', play: 'cut', before: [], after: [] },
+  { level: 0, place: 'market', open: 'market', play: 'cut', mood: 'goofy', before: [], after: [] },
   {
     foe: 'sudeng', level: 0.9, card: 'He ran noisily.', play: 'ice', falls: true,
     before: [
@@ -141,7 +142,7 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   {
-    foe: 'fomo', meets: 'fud', open: 'again', place: 'gate', level: 1.8, bars: 1, card: 'Fud was quickly transported to the hospital.',
+    foe: 'fomo', meets: 'fud', open: 'again', place: 'gate', level: 1.8, bars: 1, mood: 'goofy', card: 'Fud was quickly transported to the hospital.',
     before: [
       ['lofi', 'You again'],
       ['fud', 'I...will not lose ...again...'],
@@ -174,7 +175,7 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   {
-    foe: 'harder', level: 2.1, bars: 2, ablaze: true,
+    foe: 'harder', level: 2.1, bars: 2, ablaze: true, mood: 'doom',
     before: [
       ['harder', "I've been holding back."],
       ['lofi', 'Me too.'],

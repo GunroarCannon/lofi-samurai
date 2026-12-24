@@ -52,5 +52,8 @@ Set `VITE_WALRUS_PUBLISHER`, `VITE_WALRUS_AGGREGATOR` and `VITE_WALRUS_EPOCHS` t
 
 ## Credits
 
-Characters rigged and animated with Mixamo. Props and weapons made with Meshy. The fighters' grunts were made with ElevenLabs. Built with Three.js, GSAP and PeerJS. Fonts: Anton and Barlow Condensed (SIL OFL). Music: "Of Far Different Nature - LOOP PACK #2" (CC-BY). Every sound and its licence: `public/audio/CREDITS.txt`.
+Characters rigged and animated with Mixamo. Props and weapons made with Meshy. The fighters' grunts were made with ElevenLabs. Built with Three.js, GSAP and PeerJS. Fonts: Anton and Barlow Condensed (SIL OFL). Music by Matthew Pablo, pickentcode, jobro, TAD, ISAo, majadroid, tgfcoder, dogchicken, omfgdude and Joth. Blast Girl's Japanese lines by RUOK.
+
+**Everybody whose work is in here, with licences and links: [`CREDITS.txt`](CREDITS.txt).** The website serves the same text as `public/audio/CREDITS.txt`; keep the two alike.
+
 The Sui ecosystem mascots appear as a fan tribute.

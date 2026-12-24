@@ -1,28 +1,139 @@
-Lofi Samurai: sound credits
+LOFI: THAWED ("Lofi Samurai")
+Everything in the game that other people made. Thank you, all of you.
 
-Music
-- title.ogg, fight.ogg: "Of Far Different Nature - LOOP PACK #2" ("Gentle One", "Withstand") by Of Far Different Nature (CC-BY)
+This text is also on the website, as audio/CREDITS.txt, and on the game's YOU page behind "Credits".
 
-Sound effects
-- hit, heavy: "Hits and Punches", Independent.nu Ljudbank (CC0)
-- cut, block, heavyswing, tick, pick: "Fleshy Fight Sounds" and "Metal Interactions", supplied by the game's owner (Once Upon a Brawl), CC0
-- steel, ring, slam, boom, thunder, ice, chime, quake, thud, rubble, shards, bubble, splash, water, blade, loop-water, loop-bubbles, part of plank, block and stone: rubberduck, OpenGameArt (CC0)
-- part of swing, step, page, swish, part of stone and plank, gravel, grass, wood, puddle, owl, gull, sizzle, shopbell, coins, loop-forest: "Cozy SFX Sampler" by Spaceyyy, aquumgifts.itch.io (CC-BY 4.0)
-- dash, part of swing and heavyswing: "Whoosh" by thatkellytrna, freesound 445229 (CC0); "iron whoosh" by squidge316, freesound 443466 (CC0)
-- fire: freesound 459941 by huw2k8, 368360 by is44c, 733905 by velcronator, 817958 by jriches1, 244926 by hnhnh, 260554 by LookIMadeAThing (all CC0)
-- bell: freesound 396551 by Techienanna, 462042 by 15HVojta_Michael (both CC0)
-- loop-night: "Crickets at night (2)" by cyberthilop, freesound 561325 (CC0)
-- loop-crowd: "market ext busy" by kyles, freesound 407154 (CC0)
-- loop-wind, loop-fire, loop-aura, zap, cheer: made in code by tools/pipeline/loops.py
+Licences by their short names:
+  CC0           no rights reserved     https://creativecommons.org/publicdomain/zero/1.0/
+  CC-BY 3.0     credit the author      https://creativecommons.org/licenses/by/3.0/
+  CC-BY 4.0     credit the author      https://creativecommons.org/licenses/by/4.0/
+  CC-BY-SA 3.0  credit, share alike    https://creativecommons.org/licenses/by-sa/3.0/
+  OGA-BY 3.0    credit the author      https://static.opengameart.org/OGA-BY-3.0.txt
 
-Voices
-- voice-*.mp3: grunts and cries without words, generated with ElevenLabs (sound effects v3), cut by tools/pipeline/voices.mjs
 
-Fonts
-- Anton (The Anton Project Authors) and Barlow Condensed (The Barlow Project Authors): SIL Open Font License 1.1, https://openfontlicense.org
+MUSIC
+=====
+All of these were changed for the game: silence cut off, brought to one loudness, and encoded again (.ogg and .m4a).
+What else was done is said with each song. tools/pipeline/songs.py does it.
 
-Pictures
-- ui/controller.png: line drawing of a game pad, supplied by the game's owner
+"Blackmoor Ninjas (Battle Theme)"
+  Music by Matthew Pablo, www.matthewpablo.com
+  CC-BY 3.0. https://opengameart.org/content/blackmoor-ninjas-battle-theme
+  Changed: shortened (16 bars left out).
+  Heard: the title and the main menu, and the last fight. File: blackmoor
 
-Code
-- three.js and PeerJS: MIT. GSAP: standard "no charge" licence, https://gsap.com/standard-license
+"God's Notebook, Main Theme"
+  Uploaded by pickentcode. The file itself names Tom Davidson as the artist ("God's Notebook OST", 2022).
+  CC0, as given on its OpenGameArt page of 4 August 2025.
+  [TO CHECK: the address of that page was not found, so title, author and licence are as the game's owner copied them.]
+  Changed: shortened (51 seconds left out), new fade at the end.
+  Heard: the main menu, the first fight against Try-Hard. File: notebook
+
+"Taiko drums (seamless loop)"
+  By jobro (freesound), submitted to OpenGameArt by congusbongus.
+  CC-BY 3.0. https://opengameart.org/content/taiko-drums-seamless-loop
+  Cut from https://freesound.org/people/jobro/sounds/112248/
+  Changed: 55 seconds out of the middle, looped.
+  Heard: choosing the fighters and the place. File: taiko
+
+"Samurai"
+  By TAD, https://www.youtube.com/channel/UCdGkcznHDqE1BcgTDVJ5aWQ, https://soundcloud.com/user-972828508
+  CC-BY 4.0. https://opengameart.org/content/samurai
+  Changed: trimmed, short fade at the end.
+  Heard: fights. File: samurai
+
+"Oga japanese hack"
+  SOUND AIRYLUVS by ISAo https://airyluvs.com/
+  OGA-BY 3.0. https://opengameart.org/content/japanese-samurai-ninja-battle-trailer
+  Changed: trimmed, short fade at the end.
+  Heard: fights. File: airyluvs
+
+"Samurai Nights"
+  By majadroid (Maik Hoffmann), http://www.majadroid.com, made for the game https://majadroid.itch.io/samurai-nights
+  CC-BY 3.0 (also offered under OGA-BY 3.0). https://opengameart.org/content/samurai-nights
+  Changed: the quiet beginning left out, looped.
+  Heard: fights. File: nights
+
+"Modern Dojo Battle"
+  By tgfcoder, https://twitter.com/tgfcoder, uploaded by quantumelle.
+  CC-BY-SA 3.0. https://opengameart.org/content/modern-dojo-battle
+  (The page gives CC-BY-SA 3.0 as the licence, and CC-BY 3.0 in its attribution notice. The stricter one is followed here.)
+  Changed: part of the beginning left out, looped. The changed files, dojo.ogg and dojo.m4a, are under CC-BY-SA 3.0 as well.
+  Heard: fights. File: dojo
+
+"dance music 1" (s6.mp3)
+  By dogchicken.
+  CC-BY 3.0. https://opengameart.org/content/dance-music-1
+  [TO CHECK: the game's owner noted a page title that begins with "thor". Author, file, date and licence are the same.]
+  Changed: looped.
+  Heard: the small games and the sillier chapters of the story. File: dance
+
+"Samurai Champloo lofi 2" (Audio_004_lowpass)
+  By omfgdude.
+  CC0. https://opengameart.org/content/samurai-champloo-lofi-2
+  Changed: looped.
+  Heard: after a lost fight, and while people talk. File: champloo
+
+"Death of a Ninja (Game Over)"
+  By Joth, https://opengameart.org/users/joth
+  CC0. https://opengameart.org/content/death-of-a-ninja-game-over
+  Changed: short fade at the end.
+  Heard: when a fight in the story is lost, and at its two darkest moments. File: death
+
+
+VOICES
+======
+Blast Girl's Japanese lines: "Japanese Female Alien/Robot Vocal SFX" by RUOK
+  CC0. https://opengameart.org/content/japanese-female-alienrobot-vocal-sfx
+  Changed: eight pieces cut out, levelled, played a little higher. File: voice-blast
+All other grunts and cries: made with ElevenLabs (https://elevenlabs.io), cut by tools/pipeline/voices.mjs
+
+
+SOUNDS
+======
+All of them trimmed, levelled and encoded again. Files are in public/audio.
+
+rubberduck, OpenGameArt, CC0, https://opengameart.org/users/rubberduck
+  steel, ring, slam, boom, thunder, ice, chime, quake, thud, rubble, shards, bubble, splash, water, blade, loop-water, loop-bubbles,
+  and part of plank, block and stone
+"Cozy SFX Sampler" by Spaceyyy, CC-BY 4.0, https://aquumgifts.itch.io
+  page, gravel, grass, wood, puddle, owl, gull, sizzle, shopbell, coins, loop-forest, and part of swing, step, swish, stone and plank
+"Hits and Punches" by Independent.nu Ljudbank, CC0
+  hit, heavy
+"Fleshy Fight Sounds" and "Metal Interactions", CC0, supplied by the game's owner (Once Upon a Brawl)
+  cut, block, heavyswing, tick, pick
+"Whoosh" by thatkellytrna, CC0, https://freesound.org/s/445229/
+"iron whoosh" by squidge316, CC0, https://freesound.org/s/443466/
+  dash, and part of swing and heavyswing
+Fire, all CC0, freesound:
+  huw2k8 https://freesound.org/s/459941/, is44c https://freesound.org/s/368360/, velcronator https://freesound.org/s/733905/,
+  jriches1 https://freesound.org/s/817958/, hnhnh https://freesound.org/s/244926/, LookIMadeAThing https://freesound.org/s/260554/
+Bells, both CC0, freesound:
+  Techienanna https://freesound.org/s/396551/, 15HVojta_Michael https://freesound.org/s/462042/
+"Crickets at night (2)" by cyberthilop, CC0, https://freesound.org/s/561325/
+  loop-night
+"market ext busy" by kyles, CC0, https://freesound.org/s/407154/
+  loop-crowd
+Wind, the fire bed, the hum of an aura, sparks and the cheering were made in code (tools/pipeline/loops.py).
+
+
+CHARACTERS AND PROPS
+====================
+Lofi, Fud, Blub, Sudeng, Walrus and the others are inspired by mascots of the Sui ecosystem and appear as a fan tribute.
+They belong to their owners. This game is not made or endorsed by them.
+Character models: supplied by the game's owner, rigged and partly animated with Adobe Mixamo, https://www.mixamo.com
+Weapons and props: made with Meshy, https://www.meshy.ai
+Line drawing of a game pad (ui/controller.png): supplied by the game's owner.
+
+
+FONTS
+=====
+Anton, by The Anton Project Authors. SIL Open Font License 1.1, https://openfontlicense.org
+Barlow Condensed, by The Barlow Project Authors. SIL Open Font License 1.1, https://openfontlicense.org
+
+
+CODE
+====
+three.js, MIT licence, https://threejs.org
+PeerJS, MIT licence, https://peerjs.com
+GSAP, standard "no charge" licence, https://gsap.com/standard-license

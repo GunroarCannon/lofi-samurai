@@ -4,6 +4,7 @@ import { cpuInput, newBrain, presses } from '../sim/cpu';
 import { Game, MAX_METER, createGame, hitbox, hurtbox, moveOf, step, world } from '../sim/game';
 import { ATK, DOWN, LEFT, RIGHT, SPC } from '../sim/input';
 import { ROSTER, moveLength } from '../sim/moves';
+import { SONG_NAMES, TUNES, type TuneName } from './audio';
 import { BLOW_SHOTS, KO_SHOTS, PARRY_SHOT, SUPER_SHOTS, WIN_SHOTS } from './camera';
 import type { Lab } from './main';
 import type { WipeKind } from './wipe';
@@ -111,7 +112,8 @@ export function startLab(l: Lab) {
     ],
     Sounds: () => [
       ['EVENTS', (['hit', 'guard', 'swish', 'clash', 'parry', 'ice', 'quake', 'superStart', 'thunder', 'ko', 'slam', 'dash', 'step', 'tick', 'pick', 'page'] as const).map((n): Entry => [n, play(() => l.sound[n]())]).concat([['hit, heavy', play(() => l.sound.hit(true))], ['swing', play(() => l.sound.swing())], ['swing, heavy', play(() => l.sound.swing(true))]])],
-      ['MUSIC', [['Title', () => void l.sound.music('title')], ['Fight', () => void l.sound.music('fight')], ['Stop', () => void l.sound.music(null)], ['Under water', play(() => l.sound.duck(1))]]],
+      ['MUSIC, BY PLACE', [...(Object.keys(TUNES) as TuneName[]).map((n): Entry => [n, () => l.sound.music(n, true)]), ['Next song', () => l.sound.onward()], ['Stop', () => l.sound.music(null)], ['Under water', play(() => l.sound.duck(1))]]],
+      ['SONGS', SONG_NAMES.map((n): Entry => [n, () => l.sound.hear(n)])],
       ['SINGLE TAKES', l.sound.names.map((n): Entry => [n, play(() => l.sound.play(n))])],
     ],
   };

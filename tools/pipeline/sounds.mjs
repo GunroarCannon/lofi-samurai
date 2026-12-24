@@ -1,7 +1,7 @@
 // Recorded sounds for the game, borrowed from the owner's other projects: trimmed so the hit is on the first sample,
-// levelled to the same peak, written to public/audio. Usage: node tools/pipeline/sounds.mjs   (needs ffmpeg)
+// levelled to the same peak, written to public/audio. The music is made by songs.py. Usage: node tools/pipeline/sounds.mjs   (needs ffmpeg)
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -46,7 +46,6 @@ const SFX = {
   pick: [`${brawl}/sfx/metal/metal_button_press2.ogg`],
   page: [`${cozy}/story/page-turn-1.wav`],
 };
-const MUSIC = { title: `${brawl}/music/fight/loop_pack_2/gentle_one.ogg`, fight: `${brawl}/music/fight/loop_pack_2/withstand.ogg` };
 
 mkdirSync(out, { recursive: true });
 const list = {};
@@ -64,11 +63,6 @@ for (const [name, takes] of Object.entries(SFX)) {
     bytes += statSync(file).size;
     list[name]++;
   }
-}
-for (const [name, src] of Object.entries(MUSIC)) {
-  copyFileSync(src, `${out}/${name}.ogg`); bytes += statSync(src).size;
-  // iPhones that cannot play ogg get this one
-  execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-vn', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', `${out}/${name}.m4a`]);
 }
 // made out of noise by loops.py
 Object.assign(list, { zap: 5, cheer: 1 });

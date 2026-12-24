@@ -40,7 +40,7 @@ export class MiniGame {
     const { hud, stage, sound } = l;
     hud.poster(false); l.setPaper(false);
     this.card = hud.play(GAMES[id].name, id === 'ice');
-    sound.music('fight');
+    sound.music('goofy');
     if (id === 'draw') { stage.go('gate'); this.stand('fud'); }
     else {
       l.game = createGame('lofi', 'fud'); const p = l.game.f[0]; if (id === 'ice') this.x = -0.95; p.x = this.x * 1000; p.facing = 1; l.showOnly([0]);

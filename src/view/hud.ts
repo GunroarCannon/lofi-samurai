@@ -658,6 +658,8 @@ export class Hud {
       .fromTo(q('h2 .l u'), { yPercent: -300, rotation: 40 }, { yPercent: 0, rotation: 0, duration: 0.32, stagger: 0.04, ease: 'back.out(1.8)' }, 0.05)
       .fromTo(els, { x: -700, rotation: -8 }, { x: 0, rotation: 0, duration: 0.34, stagger: 0.05, ease: 'back.out(1.4)' }, 0.1).fromTo(q('.hands svg'), { scale: 1.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.24, ease: 'power4.in' }, 0.12);
   }
+  /** Small, in the corner of the page that is open: whose work is in here. */
+  thanks(url: string) { this.screen?.append(Object.assign(document.createElement('a'), { className: 'thanks', href: url, target: '_blank', rel: 'noopener', textContent: 'Credits' })); }
   pads(back: () => void, touch: { at: TouchMode; pick: (m: TouchMode) => void; moves: () => void }) {
     if (currentDevice() === 'touch') { if (!this.over) this.kept = this.items; this.over?.remove(); this.over = null; this.items = null; this.glass(back, touch); return; }
     if (!this.over) this.kept = this.items;

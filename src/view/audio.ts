@@ -1,4 +1,4 @@
-// Recorded sounds only (tools/pipeline/sounds.mjs builds the set, public/audio/CREDITS.txt names the sources).
+// Recorded sounds only (tools/pipeline/sounds.mjs builds the set, songs.py the music; public/audio/CREDITS.txt names the sources).
 // Every event layers a few takes at slightly different speeds, so no two hits sound the same.
 import { AIR, type Air } from './air';
 
@@ -8,12 +8,41 @@ type Take = { vol?: number; rate?: number; delay?: number; pan?: number };
 const TONE: Record<string, { deep: number; chest: number; rasp: number; under: number; free?: number; air?: number; even?: Partial<Record<Cry, number[]>> }> = {
   lofi: { deep: 0.82, chest: 6, rasp: 0.2, under: 0.42 },
   // hers is light and stays where it is. `free`: how much of the chance in every sound she gets. `air`: dB of brightness.
-  // `even`: the recordings themselves lie far apart (166 to 457 Hz), so each has its own speed that brings it to the same height
-  blast: { deep: 1.12, chest: -7, rasp: 0, under: 0, free: 0.2, air: 3, even: { go: [1.12, 1.16, 1, 1.08, 1.04], ow: [1.38, 1.5, 1.1, 1.24, 1.3], big: [1, 1.12, 1.12, 1.16], hm: [1.3, 1.08, 1.3, 1.12, 1.34, 0.95] } },
+  // `even`: the recordings themselves lie far apart (166 to 457 Hz), so each has its own speed that brings it to the same height; the last ones are words
+  blast: { deep: 1.12, chest: -7, rasp: 0, under: 0, free: 0.2, air: 3, even: { go: [1.12, 1.16, 1, 1.08, 1.04, 1.13, 1.06, 1], ow: [1.38, 1.5, 1.1, 1.24, 1.3], big: [1, 1.12, 1.12, 1.16, 1.18, 1.18, 1.12], hm: [1.3, 1.08, 1.3, 1.12, 1.34, 0.95, 1.18, 1.13] } },
 };
+
+/** The songs (tools/pipeline/songs.py makes them, all equally loud). `loop`: where a round begins and how long it is, in seconds; it is gone round twice.
+ *  A song without one is played once and has its own end. */
+const SONGS: Record<string, { loop?: [number, number] }> = {
+  samurai: {}, airyluvs: {}, nights: { loop: [2.72, 48] }, dojo: { loop: [8, 64] }, blackmoor: {}, notebook: {}, death: {},
+  taiko: { loop: [0.1, 54.857] }, champloo: { loop: [0.1, 32.914] }, dance: { loop: [0.1, 64] },
+};
+export const SONG_NAMES = Object.keys(SONGS);
+/** They take turns, over all fights. */
+const BATTLE = ['samurai', 'airyluvs', 'nights', 'dojo'];
+/** What is played where. `first` opens (`once`: only the first time in a visit), then `songs` follow one another for as long as it lasts. */
+interface Tune { songs: string[]; first?: string; once?: boolean; vol?: number }
+export type TuneName = 'menu' | 'select' | 'fight' | 'rival' | 'final' | 'romp' | 'goofy' | 'story' | 'doom' | 'lost' | 'fallen';
+export const TUNES: Record<TuneName, Tune> = {
+  menu: { first: 'blackmoor', once: true, songs: ['notebook', 'blackmoor'] },
+  select: { songs: ['taiko', 'notebook'] },
+  fight: { songs: BATTLE },
+  // the two fights against Try-Hard, and a fight nobody can take seriously
+  rival: { first: 'notebook', songs: BATTLE }, final: { first: 'blackmoor', songs: BATTLE }, romp: { first: 'dance', songs: BATTLE },
+  // the silly chapters and the small games; people talking; the two moments that are no joke
+  goofy: { songs: ['dance', 'champloo'], vol: 0.85 }, story: { songs: ['champloo', 'notebook'], vol: 0.7 }, doom: { first: 'death', songs: ['champloo', 'notebook'], vol: 0.8 },
+  // a fight lost, and one lost in the story
+  lost: { songs: ['champloo', 'notebook'] }, fallen: { first: 'death', songs: ['champloo', 'notebook'] },
+};
+/** How loud the music is under everything else. Seconds before its end at which a song hands over; the next one is fetched a while before. */
+const MUSIC = 0.82, HAND = 2.5, FETCH = 14;
+interface Song { name: string; src: AudioBufferSourceNode; gain: GainNode; bells: ConstantSourceNode[]; next: { tune: Tune; name: string } | null }
 
 /** What rings a note keeps it. */
 const STEADY = new Set(['chime', 'bell', 'shopbell', 'ring', 'tick', 'pick', 'page']);
+/** Where a cry begins in the file, how long it is, and whether it is words: those are said to the end. */
+type Piece = [from: number, secs: number, words?: number];
 /** A strike, a blow taken, everything they have, and what they say without words. */
 export type Cry = 'go' | 'ow' | 'big' | 'hm';
 
@@ -27,9 +56,11 @@ export class Sound {
   private files = new Map<string, ArrayBuffer[]>();
   private takes = new Map<string, AudioBuffer[]>();
   private last = new Map<string, number>();
-  private tracks = new Map<string, AudioBuffer>();
-  private playing: { name: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private wanted: string | null = null;
+  /** What is wanted, what is heard, and what is fading out. `turn` counts the changes: a song that arrives after the next change is not played. */
+  private tune: TuneName | null = null; private song: Song | null = null; private going: Song | null = null; private turn = 0;
+  /** The last song that was fetched. Unpacked it is some 30 MB, so there is never more than this one and the one before it. */
+  private ready: { name: string; buf: Promise<AudioBuffer | null> } | null = null;
+  private round = Math.floor(Math.random() * BATTLE.length); private greeted = new Set<Tune>();
   muted = false;
   names: string[] = [];
 
@@ -58,7 +89,7 @@ export class Sound {
     this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.8;
     this.out.connect(limit).connect(c.destination);
     this.musicFilter = c.createBiquadFilter(); this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 20000;
-    this.musicGain = c.createGain(); this.musicGain.gain.value = 0.32;
+    this.musicGain = c.createGain(); this.musicGain.gain.value = MUSIC;
     this.musicFilter.connect(this.musicGain).connect(this.out);
     this.sfx = c.createGain(); this.bedOut = c.createGain(); this.bedOut.connect(this.out); this.sfx.connect(this.out); this.room = c.createConvolver(); this.wet = c.createGain(); this.wet.gain.value = 0; this.sfx.connect(this.room).connect(this.wet).connect(this.out);
     this.bedGain = c.createGain(); this.bedGain.connect(this.bedOut); this.balance(this.loud);
@@ -67,12 +98,12 @@ export class Sound {
       for (const b of bufs) c.decodeAudioData(b.slice(0)).then((d) => this.takes.get(name)!.push(d)).catch(() => {});
     }
     this.furnish();
-    if (this.wanted) { const w = this.wanted; this.wanted = null; this.music(w); }
+    if (this.tune) this.change();
   }
 
   /** How loud the music is and how loud everything else, 0 to 1 each. */
   private loud = { music: 1, sfx: 1 }; private bedOut!: GainNode;
-  balance(v: Partial<Sound['loud']>) { Object.assign(this.loud, v); const c = this.ctx; if (!c) return; this.musicGain.gain.setTargetAtTime(0.32 * this.loud.music, c.currentTime, 0.03); for (const g of [this.sfx, this.bedOut]) g.gain.setTargetAtTime(this.loud.sfx, c.currentTime, 0.03); }
+  balance(v: Partial<Sound['loud']>) { Object.assign(this.loud, v); const c = this.ctx; if (!c) return; this.musicGain.gain.setTargetAtTime(MUSIC * this.loud.music, c.currentTime, 0.03); for (const g of [this.sfx, this.bedOut]) g.gain.setTargetAtTime(this.loud.sfx, c.currentTime, 0.03); }
   setMuted(on: boolean) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.02); }
 
   play(name: string, { vol = 1, rate = 1, delay = 0, pan = 0 }: Take = {}) {
@@ -91,26 +122,57 @@ export class Sound {
     s.start(at);
   }
 
-  async music(name: string | null) {
-    if (this.wanted === name) return;
-    this.wanted = name;
-    const c = this.ctx;
-    if (!c) return;
-    if (this.playing) { const p = this.playing; p.gain.gain.setTargetAtTime(0, c.currentTime, 0.25); p.src.stop(c.currentTime + 1.5); this.playing = null; }
-    if (!name) return;
-    try {
-      if (!this.tracks.has(name)) {
-        // older iPhones cannot read ogg: they get the same music in the format they know
-        const get = async (kind: string) => c.decodeAudioData(await (await fetch(`${this.base}audio/${name}.${kind}`)).arrayBuffer());
-        this.tracks.set(name, await get('ogg').catch(() => get('m4a')));
-      }
-    } catch { return; }
-    if (this.wanted !== name || this.playing) return;
-    const src = c.createBufferSource(), gain = c.createGain();
-    src.buffer = this.tracks.get(name)!; src.loop = true;
-    gain.gain.value = 0; gain.gain.setTargetAtTime(1, c.currentTime, 0.3);
-    src.connect(gain).connect(this.musicFilter); src.start();
-    this.playing = { name, src, gain };
+  /** What this moment sounds like. Asking again for the same changes nothing, unless it is `fresh`: another fight, another song. */
+  music(name: TuneName | null, fresh = false) {
+    if (this.tune === name && !fresh) return;
+    this.tune = name; if (this.ctx) this.change();
+  }
+  /** One song by itself, for the lab. */
+  hear(name: string) { this.tune = null; if (!this.ctx) return; this.leave(0.8); void this.bring(name); }
+  /** Which song comes after this one; without one, which opens. */
+  private choose(t: Tune, after: string | null) {
+    if (!after && t.first && !(t.once && this.greeted.has(t))) { this.greeted.add(t); return t.first; }
+    if (t.songs === BATTLE) return BATTLE[this.round = (this.round + 1) % BATTLE.length]!;
+    return t.songs[(after ? t.songs.indexOf(after) + 1 : 0) % t.songs.length]!;
+  }
+  private change() {
+    const t = this.tune && TUNES[this.tune], name = t && this.choose(t, null);
+    // it is on already: it goes on, as loud as it should be here
+    if (t && this.song && this.song.name === name) { this.song.gain.gain.setTargetAtTime(t.vol ?? 1, this.ctx!.currentTime, 0.4); return; }
+    this.leave(1.6); void this.bring(name);
+  }
+  /** Whatever is on fades out. With 0 it is left to its own end. */
+  private leave(secs: number) {
+    const s = this.song, t = this.ctx!.currentTime; if (!s) return;
+    const out = (o: Song, d: number) => { o.gain.gain.setTargetAtTime(0, t, d / 5); o.src.stop(t + d); };
+    if (this.going) out(this.going, 0.2); // two at once is enough
+    for (const b of s.bells) { b.onended = null; b.stop(); b.disconnect(); }
+    this.going = s; this.song = null; if (secs) out(s, secs);
+  }
+  /** Fetch it, and play it if it is still wanted by then. One that cannot be had is passed over. */
+  private async bring(name: string | null, tries = 0) {
+    const turn = ++this.turn, b = name ? await this.unpack(name) : (this.ready = null), c = this.ctx; if (turn !== this.turn || !name || !c) return;
+    const t = this.tune && TUNES[this.tune]; if (!b) { if (t && tries < 3) void this.bring(this.choose(t, name), tries + 1); return; }
+    const src = c.createBufferSource(), gain = c.createGain(), at = c.currentTime + 0.02, loop = SONGS[name]?.loop; src.buffer = b;
+    if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[0] + loop[1]; }
+    gain.gain.value = 0; gain.gain.setTargetAtTime(t ? t.vol ?? 1 : 1, at, 0.3); src.connect(gain).connect(this.musicFilter); src.start(at);
+    const ends = at + (loop ? loop[0] + loop[1] * 2 : Math.max(1, b.duration - HAND)), s: Song = this.song = { name, src, gain, bells: [], next: null };
+    src.onended = () => { gain.disconnect(); if (this.going === s) this.going = null; };
+    s.bells = [this.alarm(Math.max(at, ends - FETCH), () => { const w = this.tune && TUNES[this.tune]; if (w) { s.next = { tune: w, name: this.choose(w, name) }; void this.unpack(s.next.name); } }), this.alarm(ends, () => this.onward())];
+  }
+  /** On to the next one: what goes round fades out while it does, what has an end of its own is left to it. */
+  onward() {
+    const s = this.song, t = this.tune && TUNES[this.tune]; if (!s) return;
+    this.leave(SONGS[s.name]?.loop ? 3.5 : 0); if (t) void this.bring(s.next?.tune === t ? s.next.name : this.choose(t, s.name));
+  }
+  /** Something that happens at a moment of the audio clock: a timer of the page is late when nobody looks, and goes on when the sound is stopped. */
+  private alarm(at: number, then: () => void) { const b = this.ctx!.createConstantSource(); b.offset.value = 0; b.connect(this.out); b.onended = () => { b.disconnect(); then(); }; b.start(); b.stop(at); return b; }
+  private unpack(name: string) {
+    if (this.ready?.name === name) return this.ready.buf;
+    // older iPhones cannot read ogg: they get the same music in the format they know
+    const c = this.ctx!, get = async (kind: string) => { const r = await fetch(`${this.base}audio/${name}.${kind}`); if (!r.ok) throw new Error(name); return c.decodeAudioData(await r.arrayBuffer()); };
+    const buf: Promise<AudioBuffer | null> = get('ogg').catch(() => get('m4a')).catch(() => { if (this.ready?.buf === buf) this.ready = null; return null; });
+    this.ready = { name, buf }; return buf;
   }
 
   /** Push the music under water for a moment: supers, parries, the last blow, the pause menu. */
@@ -126,7 +188,7 @@ export class Sound {
   // ---- what the game asks for ----
   swing(heavy = false, pan = 0) { if (heavy) { this.play('heavyswing', { vol: 0.75, rate: 0.85, pan }); this.play('swing', { vol: 0.5, rate: 0.8, pan }); } else this.play('swing', { vol: 0.5, rate: 1.15, pan }); }
   /** The fighters' own voices (tools/pipeline/voices.mjs): one file each, fetched when somebody is about to fight. */
-  private voices: Promise<Record<string, Record<string, [number, number][]>>> | null = null; private table: Record<string, Record<string, [number, number][]>> = {};
+  private voices: Promise<Record<string, Record<string, Piece[]>>> | null = null; private table: Record<string, Record<string, Piece[]>> = {};
   private rasp: Float32Array<ArrayBuffer> | null = null;
   private throats = new Map<string, ArrayBuffer | AudioBuffer>(); private spoke = new Map<string, number>();
   async throat(who: string) {
@@ -143,9 +205,9 @@ export class Sound {
     if (t.length < 2 || c.currentTime < (this.spoke.get(key) ?? 0)) return;
     let i = Math.floor(Math.random() * list.length); const id = `${key}${kind}`; if (list.length > 1 && i === this.last.get(id)) i = (i + 1) % list.length; this.last.set(id, i);
     // the same throat never does the same thing twice: higher or lower, bitten off or drawn out, falling or turning up at the end, now and then in two goes
-    const [from, whole] = list[i]!, tone = TONE[who], any = (lo: number, hi: number) => lo + Math.random() * (hi - lo), talk = kind === 'hm';
+    const [from, whole, words] = list[i]!, tone = TONE[who], any = (lo: number, hi: number) => lo + Math.random() * (hi - lo), talk = kind === 'hm';
     const free = tone?.free ?? 1, near = (lo: number, hi: number) => 1 + (any(lo, hi) - 1) * free;
-    const speed = rate * (tone?.deep ?? 1) * (tone?.even?.[kind]?.[i] ?? 1) * 2 ** (any(-0.2, 0.2) * free), long = talk || kind === 'big' ? whole : whole * any(0.72, 1), at = c.currentTime + delay, lasts = long / speed, head = near(1, 1.16), tail = kind === 'ow' ? near(0.72, 0.96) : talk ? near(0.92, 1.12) : near(0.8, 1.06);
+    const speed = rate * (tone?.deep ?? 1) * (tone?.even?.[kind]?.[i] ?? 1) * 2 ** (any(-0.2, 0.2) * free), long = talk || words || kind === 'big' ? whole : whole * any(0.72, 1), at = c.currentTime + delay, lasts = long / speed, head = near(1, 1.16), tail = kind === 'ow' ? near(0.72, 0.96) : talk ? near(0.92, 1.12) : near(0.8, 1.06);
     this.spoke.set(key, at + Math.max(rest, lasts * 0.8));
     const p = c.createStereoPanner(), chest = c.createBiquadFilter(), top = c.createBiquadFilter(); p.pan.value = Math.max(-0.7, Math.min(0.7, pan)); p.connect(this.sfx);
     chest.type = 'lowshelf'; chest.frequency.value = 230; chest.gain.value = (tone?.chest ?? 0) + any(-1, 3); top.type = 'highshelf'; top.frequency.value = 3200; top.gain.value = tone?.air !== undefined ? tone.air + any(-1, 1) : any(-6, 1) - (tone ? 3 : 0); chest.connect(top).connect(p);
@@ -155,7 +217,7 @@ export class Sound {
       const r = s.playbackRate; r.setValueAtTime(speed * pitch * head, t0); r.linearRampToValueAtTime(speed * pitch, t0 + Math.min(0.09, len * 0.3)); r.linearRampToValueAtTime(speed * pitch * tail, t0 + len);
       s.start(t0, from, long * part + 0.05); s.stop(t0 + len + 0.02);
     };
-    const twice = !talk && kind !== 'big' && Math.random() < 0.16 ? 0.085 : 0; if (twice) say(1.1, 0.5, chest, 0, 0.28);
+    const twice = !talk && !words && kind !== 'big' && Math.random() < 0.16 ? 0.085 : 0; if (twice) say(1.1, 0.5, chest, 0, 0.28);
     if (!tone?.rasp) { say(1, 0.8, chest, twice); return; }
     // a throat that rasps when it is pushed, and a second voice far below the first
     const rasp = c.createWaveShaper(), dirt = c.createGain(), growl = c.createBiquadFilter();
