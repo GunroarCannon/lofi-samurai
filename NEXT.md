@@ -36,6 +36,8 @@ Last full test run: 181 of 181 passed, production build fine.
 - Loaders while signing, sending a ghost, reading the wall and waiting for a friend.
 - The camera stops near the ends. Blub carries the trident beside the body (`carry` in `LOOKS`).
 - A ghost copies which moves a player likes, not how well they play.
+- Try-Hard hangs in an aura (`float`), but stands and walks on the ground wherever everything is a black shape (`grounded`).
+- A fighter who finishes loading during a fight has the portrait taken afterwards (`unseen` in `src/view/main.ts`): it used to put out the aura of the two who were fighting.
 
 ### 2026-12-23, night
 - Every place has a sound of its own: beds, small sounds now and then, what the ground says to a foot, echo (`src/view/air.ts`, played by `Sound`). Every scene has its sounds (`src/view/foley.ts`, one entry per picture, same order as `scenes.ts`).

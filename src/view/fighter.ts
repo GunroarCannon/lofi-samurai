@@ -307,7 +307,7 @@ export class FighterView {
   shut = false; private flames: THREE.Object3D[] = [];
   /** The water under someone without legs. */
   wave: Wave | null = null;
-  private aura: Aura | null = null; private aloft = 0; /** How much of the model's height is the floating, taken off again before the feet are measured. */ private raised = 0;
+  private aura: Aura | null = null; private aloft = 0; /** A black shape on paper has no aura to hang in: there he stands and walks like anybody. */ grounded = false; /** How much of the model's height is the floating, taken off again before the feet are measured. */ private raised = 0;
   /** Stands in the flame, whoever it is. */
   lit = false; /** Black against the sky, and still burning round the edges. */ halo = false;
   /** Looks this way (radians) whatever the fight says: for scenes. */
@@ -668,7 +668,7 @@ export class FighterView {
       case 'win': key = this.pick('win', 'taunt'); time = Math.min(len(key) - 0.01, sec); break;
     }
     // no steps for somebody whose feet are off the ground: he leans into it and is carried there
-    if (this.look.float && (p.state === 'walkF' || (p.state === 'walkB' && p.vx !== 0))) { key = this.pick(this.look.idle ?? 'idle', 'idle'); time = this.clock * 1.5; lean = p.state === 'walkF' ? 0.36 : -0.2; }
+    if (this.look.float && !this.grounded && (p.state === 'walkF' || (p.state === 'walkB' && p.vx !== 0))) { key = this.pick(this.look.idle ?? 'idle', 'idle'); time = this.clock * 1.5; lean = p.state === 'walkF' ? 0.36 : -0.2; }
     if (this.preview && this.has(this.preview)) { key = this.preview; time = this.clock % len(key); lean = 0; }
     this.play(key);
     if (this.current) {
@@ -754,8 +754,8 @@ export class FighterView {
       this.root.updateMatrixWorld(true);
     }
     if (this.look.float) {
-      const down = ['down', 'getup', 'ko', 'airHit', 'hit'].includes(p.state), want = down || p.y > 0 ? 0 : p.state === 'attack' || p.state === 'crouch' ? 0.4 : 1;
-      if (!frozen) this.aloft += (want - this.aloft) * Math.min(1, dt * 7);
+      const down = ['down', 'getup', 'ko', 'airHit', 'hit'].includes(p.state), want = down || this.grounded || p.y > 0 ? 0 : p.state === 'attack' || p.state === 'crouch' ? 0.4 : 1;
+      if (this.grounded) this.aloft = 0; else if (!frozen) this.aloft += (want - this.aloft) * Math.min(1, dt * 7);
       const c = this.clock, k = this.aloft; this.raised = this.look.float * k + 0.045 * k * Math.sin(c * 1.9); this.model.position.y += this.raised;
       // nobody stands on air: one knee is drawn up, the other leg trails, both drift, and at speed they stream out behind
       const go = dt > 0 && !frozen ? THREE.MathUtils.clamp(((x - this.lastX) / dt) * p.facing, -5, 9) : this.glide; this.glide += (go - this.glide) * Math.min(1, dt * 6);

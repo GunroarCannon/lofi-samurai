@@ -238,7 +238,10 @@ function still(i: number, w: number, h: number, room: number, at: [number, numbe
   return c;
 }
 /** The face beside the health bar. Whatever is on screen is put back before anyone can see it. */
-function portrait(id: string) {
+/** Fighters who came in while a fight was on: taking their picture then would put out everybody's aura and give back lost helmets. */
+const unseen = new Set<string>();
+function portrait(id: string, now = false) {
+  if (!now && mode === 'fight') { unseen.add(id); return; }
   const g = game, was = shown, paper = posterOn, tone = '#' + printColor.getHexString(), far = backdrop.mesh.visible, pic = picture.aside(true), ice = capsule.group.visible, soft = pillow.mesh.visible; capsule.group.visible = pillow.mesh.visible = false;
   backdrop.show(false); setPaper(true, LOOKS[id]!.element === 'fire' ? '#d8431c' : '#2f97dd');
   game = createGame(id, id === 'fud' ? 'lofi' : 'fud'); game.f[0].x = 0;
@@ -252,7 +255,7 @@ function showOnly(sides: number[]) {
   const on = new Set(sides.map((i) => game.f[i as 0 | 1]!.char + i));
   for (const [k, v] of views) { v.root.visible = on.has(k); v.ghosts.clear(); if (v instanceof FighterView && v.wave) v.wave.mesh.visible = on.has(k); v.depth = 0; v.poster(0); if (v instanceof FighterView) { v.heading = null; v.shut = false; v.hat?.wear(); v.blaze = 0; v.lit = false; v.stroll = false; v.sneak = 0; v.hair?.settle(); } if (!on.has(k)) trails.get(k)!.mesh.visible = false; }
 }
-function blank() { acting?.quiet(); acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); }
+function blank() { acting?.quiet(); acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); for (const id of [...unseen]) { unseen.delete(id); portrait(id, true); } }
 
 // ---------------------------------------------------------------- screens
 /** Everyone on this page is a black shape. */
@@ -1150,7 +1153,7 @@ function draw(dt = 0, slowDt = 0) {
     // struck a pose: the body stops dead, only the cloth still moves
     frozen ||= i === 0 && capsule.holds;
     if (v instanceof FighterView) {
-      v.lit = burning() || (blitz && i === you); v.halo = v.lit && flat;
+      v.lit = burning() || (blitz && i === you); v.halo = v.lit && flat; v.grounded = black && !v.lit;
       if (flat && burning()) { v.blaze = 1; aglow.add(v); } else if (flat && aglow.delete(v)) v.blaze = 0;
     }
     if (v instanceof FighterView && v.look.dances) v.dancing = groove(i, q, slowDt);
