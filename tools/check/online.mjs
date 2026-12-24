@@ -1,6 +1,7 @@
 // A whole online match between two separate browsers, played with real keys and clicks only, so it also works on the live site.
-// Usage: node tools/check/online.mjs <outDir> [relay] [phone]
+// Usage: node tools/check/online.mjs <outDir> [relay] [phone] [leave]
 //   relay: the two may only talk through a relay on the internet, never directly: what happens on two networks that cannot see each other.
+//   leave: only the last part, one of them closing the browser in the middle of the first fight. Two whole matches take ten minutes on a busy computer.
 //   phone: the guest is a phone (touch screen, 844x390, taps instead of keys).
 // LOFI_URL=https://... looks at another copy of the game, such as the live one.
 import { spawn } from 'node:child_process';
@@ -9,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stop } from './stop.mjs';
 
-const [out, ...flags] = process.argv.slice(2), relay = flags.includes('relay'), phone = flags.includes('phone');
+const [out, ...flags] = process.argv.slice(2), relay = flags.includes('relay'), phone = flags.includes('phone'), leave = flags.includes('leave');
 const base = process.env.LOFI_URL ?? 'http://localhost:5193';
 const exe = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
 if (!exe) throw new Error('no Chrome or Edge found');
@@ -79,14 +80,15 @@ async function match(pair, n) {
   const said = await Promise.all(pair.map(async (b) => { await b.shot(`end${n}-${b.name}`); return { word: await b.head(), stats: await b.run(`[...document.querySelectorAll('.result .stats > div')].map(d=>d.innerText.replace(/\\s+/g,' ')).join(', ')`) }; }));
   say(`match ${n} over after ${((Date.now() - t) / 1000).toFixed(0)} s. host: ${said[0].word} (${said[0].stats}); guest: ${said[1].word} (${said[1].stats})`);
   const words = said.map((s) => s.word.replace(/\s/g, '')).sort().join('/'); if (words !== 'LOSE/WIN') throw new Error(`the two do not agree on who won: ${words}`);
-  if (said[0].stats !== said[1].stats) say('NOTE: the two show different numbers');
+  // (the best combo is each player's own)
+  const same = (x) => x.stats.replace(/\d+ best combo/, ''); if (same(said[0]) !== same(said[1])) say('NOTE: the two show different numbers');
 }
 let ok = false;
-const guard = setTimeout(async () => { say('gave up after 11 minutes'); for (const b of open) await b.kill(); process.exit(1); }, 660000);
+const guard = setTimeout(async () => { say('gave up after 15 minutes'); for (const b of open) await b.kill(); process.exit(1); }, 900000);
 try {
   const host = await browser('host', '/', false);
   // everybody starts on a black page and lets the sound in with a press
-  const begin = async (b) => { await b.until('the black page', `!!document.querySelector('.begin .go')`, 60); await sleep(600); await b.press('Space'); };
+  const begin = async (b) => { await b.until('the black page', `!!document.querySelector('.begin .go')`, 150); await sleep(600); await b.press('Space'); };
   await begin(host); await host.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500);
   for (let i = 0; i < 8 && !(await host.run(`[...document.querySelectorAll('nav .item')].length>2`)); i++) { await host.press('Space'); await sleep(1500); }
   await host.choose('FIGHT'); await host.choose('TWO PLAYERS'); await host.choose('MAKE A ROOM');
@@ -101,13 +103,16 @@ try {
   const take = async (b) => { if (!b.touch) return b.press('KeyJ'); const [x, y] = await b.run(`(()=>{const r=document.querySelectorAll('.pickp .tile')[2].getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); for (let i = 0; i < 2; i++) { await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await sleep(50); await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700); } };
   await take(host); await sleep(700); await take(guest);
   await sleep(6000);
+  if (!leave) {
   await match(pair, 1);
   await sleep(1200); await host.choose('REMATCH'); await sleep(900); say('host waits:', await host.run(`document.querySelector('.waitline')?.textContent`)); await guest.choose('REMATCH');
   await Promise.all(pair.map((b) => b.until('the rematch to start', `!document.querySelector('.result')`, 20))); await sleep(5000);
   await match(pair, 2);
   await sleep(1200); await host.choose('REMATCH'); await guest.choose('REMATCH');
-  await Promise.all(pair.map((b) => b.until('the third match', `!document.querySelector('.result')`, 20))); await sleep(9000);
-  say('the host closes the browser in the middle of a fight'); const t = Date.now(); await host.kill();
+  await Promise.all(pair.map((b) => b.until('the third match', `!document.querySelector('.result')`, 20)));
+  }
+  await sleep(9000);
+  say('the host closes the browser in the middle of a fight'); const t = Date.now(); await host.kill(); say('its last process is gone');
   await guest.until('being told that they left', `/THEY\\s*LEFT/i.test(document.querySelector('h2')?.textContent??'')`, 45); say(`the guest was told after ${((Date.now() - t) / 1000).toFixed(1)} s`); await sleep(1200); await guest.shot('left-guest');
   await guest.choose('MAIN MENU'); await guest.until('the main menu', `[...document.querySelectorAll('nav .item')].length>3`, 20); say('and is back in the main menu');
   ok = true;
