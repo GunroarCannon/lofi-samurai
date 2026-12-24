@@ -13,12 +13,13 @@ export class Relay {
     if (this.done) return; let ws: WebSocket; try { ws = new WebSocket(BROKERS[i]!, 'mqtt'); } catch { return; } this.lines[i] = ws; ws.binaryType = 'arraybuffer';
     let rest = new Uint8Array(0);
     ws.onopen = () => ws.send(pack(0x10, [...word('MQTT'), 4, 2, 0, 60, ...word(`c${crypto.getRandomValues(new Uint32Array(2)).join('')}`.slice(0, 22))]));
-    ws.onclose = () => { this.ready[i] = false; if (this.lines[i] === ws) { this.lines[i] = null; if (!this.done) setTimeout(() => { if (!this.lines[i]) this.call(i); }, 1500); } };
+    ws.onclose = () => { if (this.lines[i] === ws) { this.ready[i] = false; this.lines[i] = null; if (!this.done) setTimeout(() => { if (!this.lines[i]) this.call(i); }, 1500); } };
     ws.onmessage = (e: MessageEvent<ArrayBuffer>) => {
       const b = new Uint8Array(rest.length + e.data.byteLength); b.set(rest); b.set(new Uint8Array(e.data), rest.length); let at = 0;
       while (at + 1 < b.length) {
         let i2 = at + 1, len = 0, k = 1, c = 128; while (c & 128 && i2 < b.length && k <= 2097152) { c = b[i2++]!; len += (c & 127) * k; k *= 128; }
         if (c & 128 || i2 + len > b.length) break; const type = b[at]! >> 4, p = b.subarray(i2, i2 + len); at = i2 + len;
+        if (this.lines[i] !== ws) return;
         if (type === 2) { if (p[1]) { ws.close(); return; } this.ready[i] = this.reached = true; for (const t of this.topics) this.ask(i, t); }
         else if (type === 3 && len > 2) { const n = (p[0]! << 8) | p[1]!; let d: unknown; try { d = JSON.parse(dec.decode(p.subarray(2 + n))); } catch { continue; } this.got(dec.decode(p.subarray(2, 2 + n)), d); }
       }
@@ -29,6 +30,6 @@ export class Relay {
   listen(t: string) { this.topics.push(t); this.ready.forEach((r, i) => { if (r) this.ask(i, t); }); }
   say(t: string, d: unknown) { const p = pack(0x30, [...word(t), ...enc.encode(JSON.stringify(d))]); this.ready.forEach((r, i) => { const w = this.lines[i]; if (r && w?.readyState === 1 && w.bufferedAmount < 60000) w.send(p); }); }
   /** Back from another app: the lines may look open and be long dead. */
-  wake() { this.lines.forEach((w, i) => { if (!w || w.readyState > 1) this.call(i); }); }
+  wake() { this.lines.forEach((w, i) => { this.lines[i] = null; this.ready[i] = false; w?.close(); this.call(i); }); }
   close() { if (this.done) return; this.done = true; clearInterval(this.timer); for (const w of this.lines) w?.close(); }
 }

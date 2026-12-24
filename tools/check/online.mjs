@@ -1,6 +1,7 @@
 // A whole online match between two separate browsers, played with real keys and clicks only, so it also works on the live site.
-// Usage: node tools/check/online.mjs <outDir> [relay] [phone] [leave] [type]
+// Usage: node tools/check/online.mjs <outDir> [relay] [phone] [leave] [type] [lobby]
 //   relay: the two can never talk directly: what happens on two networks that cannot see each other.
+//   lobby: nobody makes a room: both only open the page for two players and wait to be put together.
 //   type: the guest types the four letters instead of opening the link (on a phone: taps them).
 //   leave: only the last part, one of them closing the browser in the middle of the first fight. Two whole matches take ten minutes on a busy computer.
 //   phone: the guest is a phone (touch screen, 844x390, taps instead of keys).
@@ -11,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stop } from './stop.mjs';
 
-const [out, ...flags] = process.argv.slice(2), relay = flags.includes('relay'), phone = flags.includes('phone'), leave = flags.includes('leave'), typed = flags.includes('type');
+const [out, ...flags] = process.argv.slice(2), relay = flags.includes('relay'), phone = flags.includes('phone'), leave = flags.includes('leave'), typed = flags.includes('type'), lobby = flags.includes('lobby');
 const base = process.env.LOFI_URL ?? 'http://localhost:5193';
 const exe = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
 if (!exe) throw new Error('no Chrome or Edge found');
@@ -90,27 +91,46 @@ try {
   const host = await browser('host', '/', false);
   // everybody starts on a black page and lets the sound in with a press
   const begin = async (b) => { await b.until('the black page', `!!document.querySelector('.begin .go')`, 150); await sleep(600); await b.press('Space'); };
-  await begin(host); await host.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500);
-  for (let i = 0; i < 8 && !(await host.run(`[...document.querySelectorAll('nav .item')].length>2`)); i++) { await host.press('Space'); await sleep(1500); }
-  await host.choose('FIGHT'); await host.choose('TWO PLAYERS'); await host.choose('MAKE A ROOM');
+  const toTwo = async (b) => { await begin(b); await b.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500); for (let i = 0; i < 8 && !(await b.run(`[...document.querySelectorAll('nav .item')].length>2`)); i++) { await b.press('Space'); await sleep(1500); } if (b.touch) await b.run(`dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch'}))`); await b.choose('FIGHT'); await b.choose('TWO PLAYERS'); };
+  let guest, pair;
+  if (lobby) {
+    const says = `(document.querySelector('.looking')?.textContent??'').replace(/\\s+/g,' ')`;
+    await toTwo(host); await host.until('looking for somebody', `/LOOKING FOR A RIVAL/.test(${says})`, 20); await sleep(1500); say('alone:', await host.run(says)); await host.shot('looking-host');
+    guest = await browser('guest', '/', phone); pair = [host, guest]; await toTwo(guest); let two = false;
+    for (let i = 0; i < 100 && !(await host.run(`!!document.querySelector('.pickp')`)); i++) { if (!two && /2 online/.test(await host.run(says))) { two = true; say('the count:', await host.run(says)); await guest.shot('looking-guest'); } await sleep(150); }
+    if (!two) say('NOTE: the count of two was never seen');
+  } else {
+  await toTwo(host); await host.choose('MAKE A ROOM');
   await host.until('a room code', `/^[A-Z]{4}$/.test((document.querySelector('.rite h2')?.textContent??'').replace(/\\s/g,''))`);
   const code = (await host.head()).replace(/\s/g, ''); await sleep(2500); say('room', code);
-  const guest = await browser('guest', typed ? '/' : `/?room=${code}`, phone), pair = [host, guest];
-  await begin(guest);
+  guest = await browser('guest', typed ? '/' : `/?room=${code}`, phone); pair = [host, guest];
+  if (!typed) await begin(guest);
   if (typed) {
-    await guest.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500);
-    for (let i = 0; i < 8 && !(await guest.run(`[...document.querySelectorAll('nav .item')].length>2`)); i++) { await guest.press('Space'); await sleep(1500); }
-    if (guest.touch) await guest.run(`dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch'}))`);
-    await guest.choose('FIGHT'); await guest.choose('TWO PLAYERS'); await guest.choose('JOIN A ROOM'); await guest.until('the page for the letters', `!!document.querySelector('.initials')`); await sleep(1500);
+    await toTwo(guest); await guest.choose('JOIN A ROOM'); await guest.until('the page for the letters', `!!document.querySelector('.initials')`); await sleep(1500);
     for (const c of code) { if (!guest.touch) await guest.press(`Key${c}`); else { const [x, y] = await guest.run(`(()=>{const r=document.querySelector('[data-c="${c}"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); await guest.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await sleep(50); await guest.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } await sleep(120); }
     say('typed', await guest.run(`[...document.querySelectorAll('.slot b')].map((b)=>b.textContent).join('')`)); await guest.shot('typed-guest'); await guest.choose('JOIN');
+  }
   }
   await Promise.all(pair.map((b) => b.until('the fighter page', `!!document.querySelector('.pickp .tile')`, 60))); say('both on the fighter page:', await guest.run(ROAD));
   await sleep(2500); await host.press('KeyD'); await sleep(600);
   await Promise.all(pair.map((b) => b.shot(`pick-${b.name}`)));
-  // a finger first looks, then takes
-  const take = async (b) => { if (!b.touch) return b.press('KeyJ'); const [x, y] = await b.run(`(()=>{const r=document.querySelectorAll('.pickp .tile')[2].getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); for (let i = 0; i < 2; i++) { await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await sleep(50); await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700); } };
-  await take(host); await sleep(700); await take(guest);
+  // each sees the other one move along the fighters
+  const name = (side) => `(document.querySelector('.card.${side} .nm')?.textContent??'').replace(/\s/g,'').toUpperCase()`, line = `document.querySelector('.pickp .turn')?.textContent??''`;
+  const tap = async (b, q) => { const [x, y] = await b.run(`(()=>{const r=${q}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await sleep(50); await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const his = await host.run(name('a')); await guest.until(`seeing that the host is on ${his}`, `${name('b')}===${JSON.stringify(his)}`, 6);
+  if (guest.touch) await tap(guest, `document.querySelectorAll('.pickp .tile')[2]`); else { await guest.press('KeyD'); await sleep(400); await guest.press('KeyD'); }
+  await sleep(500); const hers = await guest.run(name('a')); await host.until(`seeing that the guest is on ${hers}`, `${name('b')}===${JSON.stringify(hers)}`, 6); say(`they see each other: host on ${his}, guest on ${hers}`);
+  await Promise.all(pair.map((b) => b.shot(`see-${b.name}`)));
+  // one stray key does not leave the room
+  await host.press('KeyP'); await sleep(900); const p1 = await host.run(`!!document.querySelector('.over')`); await host.press('Escape'); await host.until('being asked before leaving', `/LEAVE\\?/.test((document.querySelector('.over h2')?.textContent??'').replace(/\\s/g,''))`, 5); await sleep(700); await host.shot('ask-host'); await host.press('Space'); await sleep(900);
+  if (p1 || !(await host.run(`!!document.querySelector('.pickp') && !document.querySelector('.over')`))) throw new Error('P or STAY did not leave the host where they were'); say('P does nothing, ESC asks, STAY stays');
+  // the host's page goes to sleep, as when a phone shows another app, and wakes up again
+  await host.send('Debugger.enable'); await host.send('Debugger.pause'); host.run('0'); await guest.until('being told that they are away', `/AWAY/.test(${line})`, 12); await guest.shot('away-guest'); await sleep(12000); await host.send('Debugger.resume'); await host.send('Debugger.disable');
+  await guest.until('seeing them come back', `!/AWAY/.test(${line})`, 15); say('the host was away for a while and is back');
+  // ready, not ready after all, ready
+  const take = (b) => (b.touch ? tap(b, `document.querySelector('.pickp .take')`) : b.press('KeyJ'));
+  await take(host); await guest.until('seeing that the host is ready', `/THEY ARE READY/.test(${line})`, 6); await sleep(500); await guest.shot('ready-guest'); await take(host); await guest.until('seeing that the host changed their mind', `!/THEY ARE READY/.test(${line})`, 6);
+  await sleep(400); await take(host); await sleep(700); await take(guest); await guest.until('both being ready', `!document.querySelector('.pickp') || /HERE WE GO/.test(${line})`, 6); say('both ready');
   await sleep(6000);
   if (!leave) {
   await match(pair, 1);
@@ -121,8 +141,8 @@ try {
   await Promise.all(pair.map((b) => b.until('the third match', `!document.querySelector('.result')`, 20)));
   }
   await sleep(9000);
-  say('the host closes the browser in the middle of a fight'); const t = Date.now(); await host.kill(); say('its last process is gone');
-  await guest.until('being told that they left', `/THEY\\s*LEFT/i.test(document.querySelector('h2')?.textContent??'')`, 45); say(`the guest was told after ${((Date.now() - t) / 1000).toFixed(1)} s`); await sleep(1200); await guest.shot('left-guest');
+  say('the host closes the browser in the middle of a fight'); const t = Date.now(); await host.kill(); say('its last process is gone'); await guest.until('reading that they are away', `/AWAY/.test(document.querySelector('.waitline')?.textContent??'')`, 15); say(`away shows after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  await guest.until('being told that they left', `/THEY\\s*LEFT/i.test(document.querySelector('h2')?.textContent??'')`, 115); say(`the guest was told after ${((Date.now() - t) / 1000).toFixed(1)} s`); await sleep(1200); await guest.shot('left-guest');
   await guest.choose('MAIN MENU'); await guest.until('the main menu', `[...document.querySelectorAll('nav .item')].length>3`, 20); say('and is back in the main menu');
   ok = true;
 } catch (e) { say('FAILED:', e.message); }

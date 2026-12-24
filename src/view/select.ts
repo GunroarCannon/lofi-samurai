@@ -21,16 +21,17 @@ function stats(id: string, all: string[]): [string, number][] {
 
 export class Select {
   private root: HTMLElement; private cards: HTMLElement[]; private tiles: HTMLElement[]; private at = -1;
-  constructor(private hud: Hud, private cast: readonly string[], on: { focus: (i: number) => void; choose: () => void }, private words: { ask: [string, string]; stamp: [string, string] }, private glow: { on: boolean; flip: (on: boolean) => void } | null = null) {
-    const card = (c: string) => `<div class="card ${c}"><div class="nm worn"></div><ul class="traits"></ul><div class="stats4"></div><div class="chosen">${words.stamp[c === 'a' ? 0 : 1]}</div></div>`;
+  constructor(private hud: Hud, private cast: readonly string[], private on: { focus: (i: number) => void; choose: () => void }, private words: { ask: [string, string]; stamp: [string, string] }, private glow: { on: boolean; flip: (on: boolean) => void } | null = null, /** The other one chooses at the same time, on another screen. */ private apart = false) {
+    const card = (c: string) => `<div class="card ${c}"><div class="nm worn"></div><ul class="traits"></ul><div class="stats4"></div><div class="getting">LOADING</div><div class="chosen">${apart ? 'READY' : words.stamp[c === 'a' ? 0 : 1]}</div></div>`;
     const k = (t: string) => cap(t);
-    this.root = hud.open('pickp', `${card('a')}${card('b')}<div class="turn"></div>${glow ? '<button class="glow"><i></i><span>FULL AURA</span><b></b></button>' : ''}<div class="strip">${cast.map((c) => `<button class="tile"><img alt=""><span class="tag">${words.stamp[0]}</span><b>${ROSTER[c]!.name}</b></button>`).join('')}</div>
-      <div class="help">${both(`${k('A')}${k('D')} choose ${glow ? `${k('W')} full aura ` : ''}${k('SPACE')} take ${k('ESC')} back`, '')}</div>`);
+    this.root = hud.open('pickp', `${card('a')}${card('b')}<div class="turn"></div>${glow ? '<button class="glow"><i></i><span>FULL AURA</span><b></b></button>' : ''}<div class="strip">${cast.map((c) => `<button class="tile"><img alt=""><span class="tag">${words.stamp[0]}</span><span class="tag two">${words.stamp[1]}</span><b>${ROSTER[c]!.name}</b></button>`).join('')}</div><button class="take">${apart ? 'READY' : 'CHOOSE'}</button>
+      <div class="help">${both(`${k('A')}${k('D')} choose ${glow ? `${k('W')} full aura ` : ''}${k('SPACE')} ${apart ? 'ready' : 'take'} ${k('ESC')} ${apart ? 'leave' : 'back'}`, '')}</div>`);
+    this.root.classList.toggle('apart', apart); this.root.querySelector('.take')!.addEventListener('click', (e) => { e.stopPropagation(); this.on.choose(); });
     this.cards = [...this.root.querySelectorAll<HTMLElement>('.card')]; this.tiles = [...this.root.querySelectorAll<HTMLElement>('.tile')];
     this.tiles.forEach((t, i) => {
       t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') on.focus(i); });
       // a finger first looks, then takes
-      t.addEventListener('click', (e) => { e.stopPropagation(); if (currentDevice() === 'touch' && this.at !== i) on.focus(i); else on.choose(); });
+      t.addEventListener('click', (e) => { e.stopPropagation(); if ((apart || currentDevice() === 'touch') && this.at !== i) on.focus(i); else if (!apart) on.choose(); });
     });
     const g = this.root.querySelector<HTMLElement>('.glow'); if (g) crackle(g, () => !!this.glow?.on);
     this.root.querySelector('.glow')?.addEventListener('click', (e) => { e.stopPropagation(); this.flip(); }); this.mark();
@@ -50,9 +51,13 @@ export class Select {
 
   show(side: 0 | 1, i: number) {
     const id = this.cast[i]!, d = side ? 1 : -1, tone = LOOKS[id]!.trail;
-    this.says(this.words.ask[side]);
-    this.at = i; this.fill(side, i);
-    this.tiles.forEach((t, k) => { t.classList.toggle('on', k === i); t.style.setProperty('--tone', tone); });
+    this.fill(side, i);
+    // over the network the right side is somebody else's: their mark moves along the tiles, the big one stays yours
+    if (this.apart && side) this.tiles.forEach((t, k) => t.classList.toggle('theirs', k === i));
+    else {
+      if (!this.apart) this.says(this.words.ask[side]); this.at = i;
+      this.tiles.forEach((t, k) => { t.classList.toggle('on', k === i); t.style.setProperty('--tone', tone); });
+    }
     gsap.fromTo(this.tiles[i]!, { y: -26 }, { y: 0, duration: 0.34, ease: 'back.out(2.6)' });
     const q = gsap.utils.selector(this.cards[side]!), v = stats(id, [...this.cast]);
     gsap.fromTo(q('.nm .l u'), { x: d * 420, skewX: d * -40, opacity: 0 }, { x: 0, skewX: 0, opacity: 1, duration: 0.3, stagger: 0.022, ease: 'expo.out' });
@@ -70,6 +75,14 @@ export class Select {
     card.querySelector('.stats4')!.innerHTML = stats(id, [...this.cast]).map(([t, v]) => `<div class="stat"><span>${t}</span><i style="transform:scaleX(${v})"></i></div>`).join('');
   }
 
+  /** Is this side's fighter still on its way? */
+  getting(side: 0 | 1, yes: boolean) { this.cards[side]!.classList.toggle('waits', yes); }
+  /** Over the network a choice can be taken back until both have made it. */
+  ready(side: 0 | 1, yes: boolean, i: number) {
+    if (yes === this.cards[side]!.classList.contains('locked')) return;
+    if (yes) this.lock(side, i); else { this.cards[side]!.classList.remove('locked'); if (!side) this.tiles.forEach((t) => t.classList.remove('mine')); }
+    if (!side) { const b = this.root.querySelector('.take')!; b.textContent = yes ? 'CHANGE' : 'READY'; b.classList.toggle('done', yes); }
+  }
   /** Taken: a stamp on the card and on the tile. */
   lock(side: 0 | 1, i: number) {
     const card = this.cards[side]!; if (!card.classList.contains('live')) this.fill(side, i);

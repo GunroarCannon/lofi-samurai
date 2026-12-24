@@ -641,12 +641,18 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- pause and the move list, over whatever is on
+  /** A line in the corner of the open page: somebody is being looked for, and how many are there. */
+  looking() {
+    const e = el('looking', this.screen!, `${working('CONNECTING')}<em></em>`), b = e.querySelector('b')!, n = e.querySelector('em')!; gsap.fromTo(e, { x: 700 }, { x: 0, duration: 0.4, delay: 0.7, ease: 'back.out(1.2)' });
+    return (text: string, sub: string) => { if (b.textContent !== text) { b.textContent = text; e.classList.toggle('found', text === 'FOUND ONE'); } if (n.textContent !== sub) { n.textContent = sub; if (sub) gsap.fromTo(n, { scale: 1.25 }, { scale: 1, duration: 0.3, ease: 'back.out(3)' }); } };
+  }
   /** Does the open page say BACK itself? */
   get goesBack() { return !!this.items?.list.some((i) => i.label === 'BACK'); }
   get overlayOpen() { return !!this.over; }
-  pause(list: Item[]) {
+  pause(list: Item[], head = 'PAUSE') {
+    if (!this.over) this.kept = this.items;
     this.dropOverlay();
-    const o = this.over = el('over pause', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters('PAUSE', 0.9)}</h2><nav></nav>`), q = gsap.utils.selector(o);
+    const o = this.over = el('over pause', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters(head, 0.9)}</h2><nav></nav>`), q = gsap.utils.selector(o);
     const els = this.menu(o.querySelector('nav')!, list);
     gsap.timeline()
       .fromTo(q('.veil'), { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0)
