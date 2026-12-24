@@ -1,7 +1,7 @@
 # Where things stand (2026-12-24)
 
 Start the game: `npm run dev -- --port 5193`, then http://localhost:5193 (`/dev` has the test buttons).
-Last full test run: 181 of 181 passed, production build fine.
+Last full test run: 203 of 203 passed, production build fine.
 
 ## Left to do
 
@@ -21,13 +21,17 @@ Last full test run: 181 of 181 passed, production build fine.
 
 ### Then
 11. Done 2026-12-23. Credits (`public/audio/CREDITS.txt`, README), unused fonts removed. The owner says all remaining sound packs are CC0.
-12. Sui: published on testnet 2026-12-23, package `0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889` (`move/Published.toml`), 5 of 5 tests pass, tried for real (create, record_clear). Publisher address `0xb0f7...a5d4`; its key is only in `%USERPROFILE%/.sui/lofi-testnet`, never in the repo. The game does not call the contract yet (needs a wallet button). Mainnet: publishing costs about 1.04 SUI of real money; Walrus has no free public publisher there, so saving would need a paid server of our own.
+12. Sui: published on testnet 2026-12-23, package `0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889` (`move/Published.toml`), 5 of 5 tests pass, tried for real (create, record_clear). Publisher address `0xb0f7...a5d4`; its key is only in `%USERPROFILE%/.sui/lofi-testnet`, never in the repo. The game calls it since 2026-12-24, for players who connect a wallet. Still to do by hand: one real signature with a real wallet (needs a person; the three calls were simulated on testnet and accepted).
 13. Hosted on Vercel (`sh tools/deploy.sh`), the owner's choice; no Walrus Sites. Logos: `node tools/logos.mjs` writes `launch/logos`. The form wants a PUBLIC repo, a square logo and a 3 to 5 minute video (YouTube). Submit by Dec 30.
 14. Done 2026-12-23. The video: `launch/lofi-samurai-demo.mp4` (3:14, not in git), filmed from the game with `tools/film.mjs`. Still the owner's: YouTube, a public repo, the form.
 
 ## Done
 
 ### 2026-12-24
+- Optional Sui wallet (`src/net/purse.ts`, pages `toPurse` and `toKeep` in `src/view/main.ts`), testnet only. Loaded when the page is opened. Slush is always offered: its web page works without an extension. The browser may only open that page right after a press, so everything is prepared first and SIGN is a press of its own. A finished arcade run waits in `lofi-samurai.clear` until it is signed.
+- Settings have their own page (YOU, then SETTINGS). First page: STORY, FIGHT, SCORES, TRAINING, CONTROLS.
+- New music, ten songs (`SONGS` and `TUNES` in `src/view/audio.ts`, made by `tools/pipeline/songs.py`); a loop goes round twice and hands over. Blast Girl also speaks (`WORDS` in `tools/pipeline/voices.mjs`). Whose work it is: `CREDITS.txt`, the same file in `public/audio/`. Look at its TO CHECK marks before publishing anywhere else.
+- Clips for the trailer are in `launch/clips`, animated words in `launch/text` (`transparent` for editors that know alpha, `green` for the others).
 - Each place has its own barrier at both ends (`src/view/ends.ts`): carp streamers, snowed-in fence, shop curtain, tied cane, lake ice, cave chains, burning stakes. The shrine keeps its rope, the ring its ropes.
 - Full aura changes clothes and lights the eyes of everyone (`SWAPS` and `EYES` in `src/view/blaze.ts`, places measured on each model). It shows in menus and scenes too.
 - Blast Girl: Lift Off and Overkill use the rocket, Full Auto redone, voice steadier and lighter. The bear's market is painted.
@@ -35,7 +39,7 @@ Last full test run: 181 of 181 passed, production build fine.
 - First page: SCORES and the leader of the wall; moves are inside CONTROLS; the logo opens stats (`src/stats.ts`, this device only) and settings. Long lists shrink to fit (`Hud.fit`).
 - Loaders while signing, sending a ghost, reading the wall and waiting for a friend.
 - The camera stops near the ends. Blub carries the trident beside the body (`carry` in `LOOKS`).
-- A ghost copies which moves a player likes, not how well they play.
+- A ghost copies which moves a player likes and how well they fight: `judge` in `src/net/memory.ts` compares blows given and taken with the level of the rival, `skill` (0 to 10) moves a third of the way with every fight, and the ghost thinks on that level. Old ghosts without it fight at 2.5.
 - Try-Hard hangs in an aura (`float`), but stands and walks on the ground wherever everything is a black shape (`grounded`).
 - A fighter who finishes loading during a fight has the portrait taken afterwards (`unseen` in `src/view/main.ts`): it used to put out the aura of the two who were fighting.
 
@@ -105,7 +109,7 @@ Last full test run: 181 of 181 passed, production build fine.
 - Brush strokes end in torn tongues (`torn` in `src/view/brush.ts`), laid along the stroke so they bend with the loading ring.
 - ANYWHERE cuts between places while it is chosen, under three a second on purpose (flashing), slower with reduced motion.
 - In Git Bash, put `MSYS_NO_PATHCONV=1` before `shot.mjs` when passing a path such as `/`, or it opens a wrong address and stays blank.
-- Is the ghost on chain? It is a public file on Walrus testnet, registered on Sui testnet by the public publisher. Our own Move package is not published.
+- Is the ghost on chain? It is a public file on Walrus testnet, registered on Sui testnet by the public publisher. Only a player who signs with a wallet also has a pointer to it, in their own name.
 - Scores are whatever the player's browser sends; they are not proof.
 - Online uses PeerJS' public server to connect; it gets only a random room code. The two browsers then connect directly and can see each other's network address.
 - Run browser checks two at a time at most, and never beside the tests.

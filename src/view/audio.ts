@@ -58,6 +58,8 @@ export class Sound {
   private last = new Map<string, number>();
   /** What is wanted, what is heard, and what is fading out. `turn` counts the changes: a song that arrives after the next change is not played. */
   private tune: TuneName | null = null; private song: Song | null = null; private going: Song | null = null; private turn = 0;
+  /** Another one is on its way, and takes over by itself. */
+  private coming = false;
   /** The last song that was fetched. Unpacked it is some 30 MB, so there is never more than this one and the one before it. */
   private ready: { name: string; buf: Promise<AudioBuffer | null> } | null = null;
   private round = Math.floor(Math.random() * BATTLE.length); private greeted = new Set<Tune>();
@@ -138,8 +140,9 @@ export class Sound {
   private change() {
     const t = this.tune && TUNES[this.tune], name = t && this.choose(t, null);
     // it is on already: it goes on, as loud as it should be here
-    if (t && this.song && this.song.name === name) { this.song.gain.gain.setTargetAtTime(t.vol ?? 1, this.ctx!.currentTime, 0.4); return; }
-    this.leave(1.6); void this.bring(name);
+    if (t && this.song && this.song.name === name) { this.turn++; this.coming = false; this.song.gain.gain.setTargetAtTime(t.vol ?? 1, this.ctx!.currentTime, 0.4); return; }
+    // the old one stays until the new one is unpacked: on a slow computer that takes seconds, and they would be silent ones
+    if (!name) this.leave(1.6); void this.bring(name, 0, 1.6);
   }
   /** Whatever is on fades out. With 0 it is left to its own end. */
   private leave(secs: number) {
@@ -150,9 +153,11 @@ export class Sound {
     this.going = s; this.song = null; if (secs) out(s, secs);
   }
   /** Fetch it, and play it if it is still wanted by then. One that cannot be had is passed over. */
-  private async bring(name: string | null, tries = 0) {
-    const turn = ++this.turn, b = name ? await this.unpack(name) : (this.ready = null), c = this.ctx; if (turn !== this.turn || !name || !c) return;
-    const t = this.tune && TUNES[this.tune]; if (!b) { if (t && tries < 3) void this.bring(this.choose(t, name), tries + 1); return; }
+  private async bring(name: string | null, tries = 0, out = 0) {
+    this.coming = !!name; const turn = ++this.turn, b = name ? await this.unpack(name) : (this.ready = null), c = this.ctx; if (turn !== this.turn || !name || !c) return;
+    this.coming = false;
+    const t = this.tune && TUNES[this.tune]; if (!b) { if (t && tries < 3) void this.bring(this.choose(t, name), tries + 1, out); else if (out) this.leave(out); return; }
+    if (out) this.leave(out);
     const src = c.createBufferSource(), gain = c.createGain(), at = c.currentTime + 0.02, loop = SONGS[name]?.loop; src.buffer = b;
     if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[0] + loop[1]; }
     gain.gain.value = 0; gain.gain.setTargetAtTime(t ? t.vol ?? 1 : 1, at, 0.3); src.connect(gain).connect(this.musicFilter); src.start(at);
@@ -162,7 +167,7 @@ export class Sound {
   }
   /** On to the next one: what goes round fades out while it does, what has an end of its own is left to it. */
   onward() {
-    const s = this.song, t = this.tune && TUNES[this.tune]; if (!s) return;
+    const s = this.song, t = this.tune && TUNES[this.tune]; if (!s || this.coming) return;
     this.leave(SONGS[s.name]?.loop ? 3.5 : 0); if (t) void this.bring(s.next?.tune === t ? s.next.name : this.choose(t, s.name));
   }
   /** Something that happens at a moment of the audio clock: a timer of the page is late when nobody looks, and goes on when the sound is stopped. */

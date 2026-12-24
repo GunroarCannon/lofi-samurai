@@ -425,6 +425,8 @@ export class Hud {
   /** `busy`: something is on its way and nobody knows how long it takes. A brush goes round and round, and these lines take turns; the last one stays. */
   rite(head: string, sub: string, list: Item[] = [], even = false, busy: string[] = []) {
     const s = this.open('rite', `<div class="ink"></div><h2 class="worn" style="--fit:${Math.min(1, 9 / head.length)}">${letters(head, even ? 0 : 1)}</h2><p>${sub}</p>${busy.length ? working(busy[0]!, list.length > 0) : ''}<nav></nav>`), q = gsap.utils.selector(s);
+    // many lines: the word goes up and leaves them room
+    s.classList.toggle('long', list.length > 2 || (list.length > 1 && sub.length > 100));
     if (list.length) this.menu(s.querySelector('nav')!, list);
     busy.slice(1).forEach((t, k) => setTimeout(() => { const b = s.isConnected && s.querySelector('.busy b'); if (b) { b.textContent = t; gsap.fromTo(b, { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: 0.25, ease: 'power3.out' }); } }, [1600, 4200, 11000][k]!));
     this.tl = gsap.timeline()

@@ -37,8 +37,8 @@ npm run build
 ## How Walrus and Sui are used
 
 - **Player memory.** After each duel the game keeps a small count of the moves you lean on, and the CPU guards your favourites. It lives on your device first, so the game never waits on a network.
-- **Walrus.** The result card can save that memory as a public Walrus blob (testnet). `/?ghost=<blob id>` lets anyone fight a copy of that player. Only move counts are stored.
-- **Sui.** `move/` holds `PlayerMemoryRef`, an object that points at a player's latest memory blob and records arcade clears. The game does not call it yet. Live on Sui testnet as package [`0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889`](https://testnet.suivision.xyz/package/0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889); tests in `move/tests`.
+- **Walrus.** The result card can save that memory as a public Walrus blob (testnet). `/?ghost=<blob id>` lets anyone fight a copy of that player, who also fights about as well as they do. Only combat numbers are stored: move counts, fights, wins and a skill from 0 to 10.
+- **Sui.** `move/` holds `PlayerMemoryRef`, an object that points at a player's latest memory blob and records arcade clears. A player who wants to can connect a Sui wallet (YOU page, behind the logo) and sign for it: `create` or `update` with their ghost's blob id, `record_clear` after an arcade run (`src/net/purse.ts`). Nothing in the game needs a wallet, and its code is only loaded when somebody opens that page. Live on Sui testnet as package [`0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889`](https://testnet.suivision.xyz/package/0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889); tests in `move/tests`.
 
 Set `VITE_WALRUS_PUBLISHER`, `VITE_WALRUS_AGGREGATOR` and `VITE_WALRUS_EPOCHS` to change network.
 

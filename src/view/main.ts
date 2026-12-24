@@ -344,18 +344,25 @@ function toMe() {
   jot();
   blank(); mode = 'result'; hero('lofi', 2.2); black = true; game.wins = [1, 0]; pose(0, 'REPLY', 5); sound.music('menu');
   const ch = Math.min(chapterNow(), STORY.length), m = memory, most = Object.entries(m.moves).filter(([id]) => ROSTER[m.char]?.names[id]).sort((a, b) => b[1] - a[1])[0];
-  const turn = (i: number, key: string, label: string, list: string[]) => ({ label: `${label}: ${list.includes(keep.get(key) ?? '') ? keep.get(key) : list[0]}`, run: () => { const next = list[(list.indexOf(keep.get(key) ?? list[0]!) + 1) % list.length]!; keep.set(key, next); settle(); hud.relabel(i, `${label}: ${next}`); sound.pick(); if (key === 'shake') director.shake(0.7); } });
   hud.result(true, [
     ['time played', playedFor(stats.time)], ['strokes made', short(stats.strokes)], ['hits landed', short(stats.hits)], ['damage dealt', short(stats.dealt)],
     ['fights', short(m.fights)], ['won', `${m.fights ? Math.round((m.wins / m.fights) * 100) : 0}%`], ['knockouts', short(stats.kos)], ['parries', short(stats.parries)],
     ['supers', short(stats.supers)], ['best combo', keep.get('combo') ?? '0'], ['best arcade', short(bestOf('run'))], ['story', `${ch}/${STORY.length}`],
   ], [
-    turn(0, 'music', 'MUSIC', ['ON', 'LOW', 'OFF']), turn(1, 'sfx', 'SOUND', ['ON', 'LOW', 'OFF']), turn(2, 'shake', 'CAMERA SHAKE', ['ON', 'OFF']),
     { label: 'SEND YOUR GHOST', locked: !m.fights, note: !m.fights ? 'It learns from your fights. Have one first.' : `It fights the way you do, and as well: ${ghostLevel(m).toFixed(1)} of 10.${most ? ` Its favourite: ${ROSTER[m.char]!.names[most[0]]}.` : ''}`, run: () => { sound.pick(); go('cut', () => rite(m.char)); } },
     { label: purse() ? `WALLET ${brief(purse()!.a)}` : 'WALLET', note: purse() ? 'What is written down in your name' : 'Only if you want one', run: () => { sound.pick(); go('cut', toPurse); } },
+    { label: 'SETTINGS', run: () => { sound.pick(); go('cut', toSettings); } },
     { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu('YOU')); } },
   ], 'YOU');
   hud.thanks(`${BASE}audio/CREDITS.txt`);
+}
+
+function toSettings() {
+  const turn = (i: number, key: string, label: string, list: string[]) => ({ label: `${label}: ${list.includes(keep.get(key) ?? '') ? keep.get(key) : list[0]}`, run: () => { const next = list[(list.indexOf(keep.get(key) ?? list[0]!) + 1) % list.length]!; keep.set(key, next); settle(); hud.relabel(i, `${label}: ${next}`); sound.pick(); if (key === 'shake') director.shake(0.7); } });
+  page('SETTINGS', '', [
+    turn(0, 'music', 'MUSIC', ['ON', 'LOW', 'OFF']), turn(1, 'sfx', 'SOUND', ['ON', 'LOW', 'OFF']), turn(2, 'shake', 'CAMERA SHAKE', ['ON', 'OFF']),
+    toYou,
+  ]);
 }
 
 /** Easy, normal, hard: only how well the rival thinks. Blows cost the same on every one. Remembered. */
@@ -726,6 +733,7 @@ function rite(char: string) {
 // ---------------------------------------------------------------- a wallet, for whoever wants one
 /** Which wallet and which account, chosen by the player and remembered here. */
 const purse = () => { const [name = '', a] = (keep.get('purse') ?? '').split('|'); return isAddress(a) ? { name, a } : null; };
+const lap = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** A finished arcade run waits here, in seconds, until it is written down. */
 const unwritten = () => Math.max(0, Math.round(Number(keep.get('clear') ?? 0)) || 0);
 /** A slow answer must not open its page over another one. */
@@ -745,11 +753,11 @@ function toPurse() {
     return;
   }
   const line = `<b class="k">${brief(me.a)}</b>`, still = tell('WALLET', line, [
-    ...(late ? [{ label: 'KEEP THE CLEAR', note: `Arcade finished in ${playedFor(late)}`, run: () => { sound.pick(); void toKeep('clear'); } }] : []),
+    ...(late ? [{ label: 'KEEP THE CLEAR', note: `Arcade finished in ${lap(late)}`, run: () => { sound.pick(); void toKeep('clear'); } }] : []),
     ...(memory.fights ? [{ label: 'KEEP MY GHOST', note: 'The way you fight, in your name', run: () => { sound.pick(); void toKeep('ghost'); } }] : []),
     { label: 'DISCONNECT', run: () => { sound.swing(true); keep.set('purse', ''); void disconnect(); toPurse(); } }, toYou,
   ]);
-  kept(me.a).then((k) => { if (still()) hud.retell(`${line} ${k.id ? `Arcade clears: ${k.clears}.${k.best ? ` Best: ${playedFor(k.best)}.` : ''}` : 'Nothing written down yet.'}`); }).catch(() => {});
+  kept(me.a).then((k) => { if (still()) hud.retell(`${line} ${k.id ? `Arcade clears: ${k.clears}.${k.best ? ` Best: ${lap(k.best)}.` : ''}` : 'Nothing written down yet.'}`); }).catch(() => {});
 }
 /** Writes one thing down. A clear needs something to stand on: whoever has nothing there yet signs for the ghost first. */
 async function toKeep(what: 'ghost' | 'clear') {

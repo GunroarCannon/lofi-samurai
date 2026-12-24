@@ -264,6 +264,7 @@ html[data-device='touch'] .main .mark { width: calc(var(--u) * 32); } html[data-
 @keyframes drip { 0%, 70%, 100% { translate: 0 0; scale: 1; opacity: .35; } 30% { translate: 0 -.42em; scale: 1.25 .9; opacity: 1; } 45% { translate: 0 .04em; scale: 1.4 .6; opacity: 1; } }
 /* the keyboard is somewhere else */
 .elsewhere { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; background: rgba(4, 10, 24, .78); cursor: pointer; font-family: var(--hand); font-weight: 600; } .elsewhere b { font: 400 calc(var(--u) * 24)/1.05 var(--cut); color: var(--ice); rotate: -4deg; } .elsewhere span { font-size: calc(var(--u) * 4); color: var(--snow); }
+.rite.long > .ink { top: calc(var(--vh) * 1); } .rite.long h2 { top: calc(var(--vh) * 4); } .rite.long p { top: calc(var(--vh) * 36); }
 .rite .busy.side { left: auto; right: calc(6vw + var(--sr)); top: calc(var(--vh) * 72); }
 .still, .still * { transition: none !important; }
 
@@ -272,6 +273,7 @@ html[data-device='touch'] .main .mark { width: calc(var(--u) * 32); } html[data-
 /* everything he has done so far */
 .result.many h2 { font-size: calc(var(--u) * 14); top: calc(var(--vh) * 3); } .many .stats { top: calc(var(--vh) * 20); display: grid; grid-template-columns: repeat(4, max-content); gap: calc(var(--u) * 1.8) calc(var(--u) * 4); } .many .stats b, .many .stats > div:nth-child(2) b { font-size: calc(var(--u) * 6.4); } .many nav { bottom: calc(var(--vh) * 4) !important; }
 @media (max-aspect-ratio: 1/1) { .many .stats { grid-template-columns: repeat(3, max-content); } }
+@media (pointer: coarse) { .many .item:not(.on) small { display: none; } .many .item + .item { margin-top: calc(var(--u) * .7); } .result.many h2 { font-size: calc(var(--u) * 11); } .many .stats { top: calc(var(--vh) * 15); row-gap: calc(var(--u) * .9); } .many .stats s { line-height: 1.15; margin-top: 0; } .many .item { font-size: calc(var(--u) * 6.4) !important; } }
 .pads .foot { position: absolute; right: calc(9vw + var(--sr)); bottom: calc(var(--vh) * 20); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 1); } .pads .foot .item { position: relative; }
 /* on a phone held sideways: the list on the left, the heap in the middle below, nothing over anything */
 @media (min-aspect-ratio: 1/1) { .glass nav { z-index: 3; gap: calc(var(--u) * .6); } .glass .mash { left: 36vw; width: 46vw; height: calc(var(--vh) * 40); } .glass .mash .say b { font-size: calc(var(--u) * 10.5); } .glass .mash .say span { font-size: calc(var(--u) * 4); } .glass .heap { font-size: calc(var(--u) * 7); } .glass h2 { display: none; } .glass .hands { width: 50vw !important; right: calc(3vw + var(--sr)); left: auto; } .glass .hands svg { height: calc(var(--vh) * 30); width: auto; } .glass .hands ul { font-size: calc(var(--u) * 2.9); } .glass .hands li span { white-space: normal; } }

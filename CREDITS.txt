@@ -136,4 +136,5 @@ CODE
 ====
 three.js, MIT licence, https://threejs.org
 PeerJS, MIT licence, https://peerjs.com
+Sui TypeScript SDK, wallet standard and Slush wallet, Apache License 2.0, https://sdk.mystenlabs.com
 GSAP, standard "no charge" licence, https://gsap.com/standard-license
