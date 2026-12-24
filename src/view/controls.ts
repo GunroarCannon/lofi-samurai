@@ -36,7 +36,7 @@ export class Controls {
   private latched = 0;
   anyKey: (() => void) | null = null;
   /** Keys that are not part of the fight: Escape, Enter, M... Return true to swallow it. */
-  onKey: ((code: string) => boolean) | null = null;
+  onKey: ((code: string, key?: string) => boolean) | null = null;
   /** The keyboard has left the page, or is back. */
   onAway: ((away: boolean) => void) | null = null;
   /** A pad has been plugged in or woken up. */
@@ -47,9 +47,11 @@ export class Controls {
     addEventListener('keydown', (e) => {
       // Alt and F10 would hand the keyboard to the browser's own menu
       if (e.code === 'AltLeft' || e.code === 'AltRight' || e.code === 'F10') { e.preventDefault(); return; }
+      // the browser's own shortcuts (copy, paste, reload) stay the browser's while a page is open
+      if ((e.ctrlKey || e.metaKey) && this.menus()) return;
       // a key that was down before the page was looked at again counts from now on
       if (e.repeat) { const bit = this.two ? 0 : KEYS[e.code] ?? 0; if (bit) { e.preventDefault(); if (bit & (LEFT | RIGHT | UP | DOWN) && !this.menus()) this.held |= bit; } return; } using('keys'); this.touchLayer.classList.remove('on');
-      if (this.onKey?.(e.code)) { e.preventDefault(); return; }
+      if (this.onKey?.(e.code, e.key)) { e.preventDefault(); return; }
       if (this.two) { const a = LEFT_HALF[e.code] ?? 0, b = RIGHT_HALF[e.code] ?? 0; this.held |= a; this.latched |= a; this.held2 |= b; this.latched2 |= b; if (a || b) e.preventDefault(); this.anyKey?.(); return; }
       const bit = KEYS[e.code];
       if (bit) { this.held |= bit; this.latched |= bit; e.preventDefault(); }

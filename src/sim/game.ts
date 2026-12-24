@@ -113,7 +113,7 @@ const swift = (g: Game, v: number) => (g.glow ? Math.trunc((v * GLOW_SPEED) / 10
 export const ROUND_TIME = 99;
 /** Rounds to win, unless a game says otherwise (`need`). */
 export const ROUNDS_TO_WIN = 2;
-const GRAVITY = 7, HIT_GRAVITY = 5, PREJUMP = 3, LAND = 3, BUFFER = 12, DASH_WINDOW = 17;
+const GRAVITY = 7, HIT_GRAVITY = 5, PREJUMP = 3, LAND = 3, BUFFER = 12, DASH_WINDOW = 17, /** Frames that up and a cut may lie apart and still throw. */ UP_LATE = 5;
 const DASH_FRAMES = 15, BACKDASH_FRAMES = 17, AIRDASH_FRAMES = 11;
 /** Swing second and he runs into it: a blow that arrives in the first frames of an answer to it is parried. There is no button. */
 export const PARRY_WINDOW = 8;
@@ -390,6 +390,9 @@ function act(g: Game, i: number, input: number) {
     if (input & UP) { const v = p.vx; set(p, 'prejump'); p.push = v >> 1; p.high = p.chase = false; return; }
     if (p.buffer > 0 && p.cool === 0) { const id = chooseMove(p, p.bufferKind, p.bufferDir); if (id && (!def.moves[id]!.cost || p.meter >= def.moves[id]!.cost!)) { startMove(g, i, id); return; } }
   }
+  // up and a cut are one thing even when the two come a little apart, in either order
+  if (p.state === 'air' && p.frame <= UP_LATE && p.buffer > 0 && p.bufferKind & ATK && !(p.bufferKind & SUP) && p.bufferDir === 'u' && !p.high && !p.chase && !p.airJumped && !p.airAttack && p.cool === 0) { p.y = p.vy = 0; startMove(g, i, def.ground.u); return; }
+  if (p.state === 'attack' && p.y === 0 && p.move === def.ground.n && p.frame <= UP_LATE && p.wantJump > 0) { p.wantJump = 0; startMove(g, i, def.ground.u); return; }
   // cancels: a chain on connect, or a special / super out of any connected normal
   if (p.state === 'attack' && p.buffer > 0 && p.landed && !p.stopped) {
     const m = moveOf(p)!;

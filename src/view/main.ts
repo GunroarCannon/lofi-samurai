@@ -393,7 +393,8 @@ function askHard(next: () => void, story = false) {
 
 /** The tutorial comes first, once. */
 function taught(next: () => void) { if (keep.get('taught')) next(); else startLesson(next); }
-function startLesson(next: () => void) { bout = { kind: 'lesson', you: 'lofi', foe: 'dummy', level: 0, then: () => { keep.set('taught', '1'); next(); } }; withThem(['dummy'], toFight); }
+/** Learnt with whoever was chosen last. */
+function startLesson(next: () => void) { const you = CAST.find((c) => c === keep.get('who')) ?? 'lofi'; bout = { kind: 'lesson', you, foe: 'dummy', level: 0, then: () => { keep.set('taught', '1'); next(); } }; withThem([you, 'dummy'], toFight); }
 
 // ---------------------------------------------------------------- both fighters, chosen on one page
 /** Whose turn it is to be chosen, and who the marker is on for each side. */
@@ -422,7 +423,7 @@ const PICK_DIST = () => 4.75 * Math.min(narrow(), 1.6);
 function pickMove(i: number) { const s = picking; if (!s || s.done || s.at[s.side] === i) return; s.at[s.side] = i; lineUp(); s.page.show(s.side, i); sound.swing(true); sound.tick(); director.shake(0.26); director.kick({ z: -0.2, roll: s.side ? -0.03 : 0.03 }); }
 function pickThis() {
   const s = picking; if (!s || s.done || wipe.busy) return;
-  lastPick = [...s.at];
+  lastPick = [...s.at]; keep.set('who', CAST[s.at[0]]!);
   sound.pick(); sound.slam(1, 0.8); director.shake(0.7); s.page.lock(s.side, s.at[s.side]); viewOf(s.side)?.hitFlash(1);
   if (against === 'arcade') { s.done = true; pose(0, 'REPLY', 5); const c = CAST[s.at[0]]!; later(0.45, () => go('cut', () => taught(() => startArcade(c)))); return; }
   if (against === 'online') { s.done = true; pose(0, 'REPLY', 5); s.page.says('WAITING FOR THEM'); if (room) { room.mine = CAST[s.at[0]]!; room.link.send({ t: 'me', char: room.mine }); pair(); } return; }
@@ -477,7 +478,7 @@ function runResult(g: Game, won: boolean) {
 /** Who the next fight is against. */
 let against: 'cpu' | 'arcade' | 'local' | 'online' = 'cpu';
 /** The two games must be the same game. */
-const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches']));
+const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches, up and a cut may come a little apart, the host says how far ahead']));
 interface Room { link: Link; code: string; lock: Lockstep | null; mine: string | null; theirs: string | null; again: [boolean, boolean]; /** Which match this is: both count along. */ n: number }
 let room: Room | null = null;
 function leave() { room?.link.close(); room = null; you = 0; against = 'cpu'; }
@@ -490,7 +491,7 @@ function toFriends() {
   hud.sheet('TWO PLAYERS', [
     { label: 'HERE', note: 'One keyboard, or two gamepads', run: () => { sound.pick(); against = 'local'; go('cut', () => page('TWO HANDS EACH', KEYS_FOR_TWO, [{ label: 'CHOOSE FIGHTERS', run: () => { sound.pick(); go('cut', () => toSelect()); } }, home])); } },
     { label: 'MAKE A ROOM', note: 'Send the link to a friend', run: () => { sound.pick(); go('cut', () => toRoom(true, newCode())); } },
-    { label: 'JOIN A ROOM', note: 'With four letters', run: () => { sound.pick(); go('cut', () => { blank(); mode = 'wall'; setPaper(true, SKY); backdrop.show(true); hud.poster(true); showOnly([]); hud.initials({ head: 'ROOM', corner: '', text: 'The four letters on the other screen.', go: 'JOIN' }, 'AAAA', (c) => { sound.pick(); go('cut', () => toRoom(false, c)); }, () => { sound.pick(); go('brush', () => toFriends()); }); }); } },
+    { label: 'JOIN A ROOM', note: 'With four letters', run: () => { sound.pick(); go('cut', () => { blank(); mode = 'wall'; setPaper(true, SKY); backdrop.show(true); hud.poster(true); showOnly([]); hud.initials({ head: 'ROOM', corner: '', text: 'The four letters on the other screen.', go: 'JOIN' }, '    ', (c) => { sound.pick(); go('cut', () => toRoom(false, c)); }, () => { sound.pick(); go('brush', () => toFriends()); }); }); } },
     { label: 'BACK', run: () => { sound.pick(); go('brush', up); } },
   ], posing(2));
 }
@@ -502,7 +503,7 @@ function toRoom(host: boolean, code: string) {
   else page('KNOCKING', `Looking for room ${code}.`, [home], false, ['Knocking', 'Still knocking']);
   const mine = () => room === r;
   link.onFail = (w) => { if (!mine()) return; if (w === 'taken') { toRoom(true, newCode()); return; } leave(); soon('cut', () => page(w === 'nobody' ? 'NOBODY THERE' : 'NO ANSWER', w === 'nobody' ? 'That room is empty. Check the letters.' : w === 'blocked' ? 'Your two networks will not connect. Try other Wi-Fi, or both on the same one.' : 'The network did not reply.', [{ label: 'TRY AGAIN', run: () => { sound.pick(); go('cut', () => toRoom(host, host ? newCode() : code)); } }, home])); };
-  link.onOpen = () => { if (mine()) link.send({ t: 'hi', v: RULES }); };
+  link.onOpen = () => { document.documentElement.dataset.road = link.road; if (mine()) link.send({ t: 'hi', v: RULES }); };
   link.onClose = () => { if (mine()) gone('THEY LEFT', 'The other side is gone.'); };
   link.onData = (d) => { if (mine() && d && typeof d === 'object') hear(r, d as Record<string, unknown>); };
 }
@@ -516,15 +517,15 @@ function hear(r: Room, m: Record<string, unknown>) {
     case 'me': if (inCast(m.char)) { r.theirs = String(m.char); pair(); } return;
     case 'again': if (m.n !== r.n) return; r.again[1 - you as 0 | 1] = true; rematch(); return; // a second tap belongs to the match before
     case 'change': r.mine = r.theirs = null; r.lock = null; soon('cut', () => toSelect()); return;
-    case 'go': if (r.link.host || !inCast(m.a) || !inCast(m.b) || !(String(m.place) in PLACES) || !Number.isInteger(m.seed)) return; begin(r, Number(m.seed), String(m.place), String(m.a), String(m.b), m.glow === true); return;
+    case 'go': if (r.link.host || !inCast(m.a) || !inCast(m.b) || !(String(m.place) in PLACES) || !Number.isInteger(m.seed) || !Number.isInteger(m.ahead) || Number(m.ahead) < 4 || Number(m.ahead) > 18) return; begin(r, Number(m.seed), String(m.place), String(m.a), String(m.b), m.glow === true, Number(m.ahead)); return;
   }
 }
 /** The host waits for both choices, throws the dice and says go. */
 function pair() { const r = room; if (r?.link.host && r.mine && r.theirs) deal(r); }
 function rematch() { const r = room; if (r?.link.host && r.again[0] && r.again[1]) deal(r); }
-function deal(r: Room) { const seed = 1 + Math.floor(Math.random() * 65000), place = anywhere(), glow = keep.get('glow') === '1'; r.link.send({ t: 'go', seed, place, a: r.mine, b: r.theirs, glow }); begin(r, seed, place, r.mine!, r.theirs!, glow); }
-function begin(r: Room, seed: number, place: string, a: string, b: string, glow: boolean) {
-  r.lock = new Lockstep(you, (p) => r.link.send(p)); r.again = [false, false]; r.n++; [r.mine, r.theirs] = you ? [b, a] : [a, b];
+function deal(r: Room) { const seed = 1 + Math.floor(Math.random() * 65000), place = anywhere(), glow = keep.get('glow') === '1', ahead = r.link.delay; r.link.send({ t: 'go', seed, place, a: r.mine, b: r.theirs, glow, ahead }); begin(r, seed, place, r.mine!, r.theirs!, glow, ahead); }
+function begin(r: Room, seed: number, place: string, a: string, b: string, glow: boolean, ahead: number) {
+  r.lock = new Lockstep(you, (p) => r.link.send(p), ahead); r.again = [false, false]; r.n++; [r.mine, r.theirs] = you ? [b, a] : [a, b];
   soon('cut', () => toVs({ kind: 'online', you: a, foe: b, level: 0, seed, place, glow }));
 }
 /** One frame over the line. The world stands still while the other side is late. */
@@ -872,9 +873,11 @@ controls.onAway = (away) => { hud.away(away); if (away && bout.kind !== 'demo' &
 controls.menus = () => hud.overlayOpen || (mode !== 'fight' && mode !== 'play' && mode !== 'lab');
 controls.anyKey = () => { sound.unlock(); advance = true; };
 hud.onTick = () => sound.tick();
-controls.onKey = (code) => {
+controls.onKey = (code, key) => {
   if (mode === 'lab') return false;
   const over = hud.overlayOpen;
+  // where letters are typed, P is a letter
+  if (code !== 'Escape' && !over && hud.onCode) { sound.unlock(); if (wipe.busy || hud.onCode(code, key)) return true; }
   if (code === 'Escape' || code === 'KeyP') {
     if (over) { if (paused) resume(); else { hud.resume(); controls.reset(); sound.page(); } }
     else if (mode === 'fight') pause();
@@ -886,7 +889,6 @@ controls.onKey = (code) => {
     return true;
   }
   if (!over && picking) { sound.unlock(); pickKey(code); return true; }
-  if (!over && !wipe.busy && hud.onCode?.(code)) { sound.unlock(); return true; }
   if (playing) return false;
   if (over || mode === 'where' || mode === 'menu' || mode === 'pick' || mode === 'result' || mode === 'rite' || mode === 'wall' || mode === 'play') {
     const way = ['ArrowUp', 'KeyW', 'ArrowLeft', 'KeyA'].includes(code) ? -1 : ['ArrowDown', 'KeyS', 'ArrowRight', 'KeyD'].includes(code) ? 1 : 0;
@@ -1183,8 +1185,12 @@ function frame(now: number) {
   if (mode === 'fight' && !paused && real < 200) { watched++; late += real; if (watched === 100) { if (late / 100 > 18.4 && sharp > 0.62) { sharp *= 0.86; renderer.setPixelRatio(sharp); resize(); } watched = late = 0; } }
 }
 
+// ESC for fingers: only on pages that do not say BACK themselves
+const outBtn = document.createElement('button'); outBtn.className = 'outbtn'; outBtn.textContent = 'BACK'; document.body.append(outBtn);
+outBtn.addEventListener('click', (e) => { e.stopPropagation(); if (!wipe.busy && outBtn.classList.contains('on')) { sound.pick(); controls.onKey?.('Escape'); } });
 function render(dt: number) {
   if (mode === 'loading') return;
+  outBtn.classList.toggle('on', (mode === 'pick' || mode === 'where') && !picking?.done && !hud.goesBack && !hud.overlayOpen && !wipe.busy);
   controls.poll();
   if (paused) dt = 0;
   if (bout.kind !== 'demo' || mode !== 'fight') { stats.time += dt; if ((unsaved += dt) > 20) jot(); }

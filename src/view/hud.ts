@@ -299,7 +299,7 @@ export class Hud {
 
   // ---------------------------------------------------------------- screens
   /** Keys a page wants for itself. Says whether it used this one. */
-  onCode: ((code: string) => boolean) | null = null;
+  onCode: ((code: string, key?: string) => boolean) | null = null;
   open(cls: string, html: string) { this.close(); this.screen = el(`screen ${cls}`, document.body, html); return this.screen; }
   close() { this.onCode = null; this.tl?.kill(); this.tl = null; this.items = null; this.screen?.remove(); this.screen = null; }
 
@@ -588,17 +588,30 @@ export class Hud {
       signal: (on: boolean) => { gsap.killTweensOf(q('.sign')); if (on) gsap.fromTo(q('.sign'), { scale: 1.9, rotation: -14 }, { scale: 1, rotation: 0, duration: 0.22, ease: 'power3.out' }); else gsap.set(q('.sign'), { scale: 0 }); },
     };
   }
-  /** Three letters, the way it was always done. */
+  /** A few letters: typed, turned like wheels the way it was always done, pasted, or tapped on glass. A blank in `was` is still to be filled. */
   initials(say: { head: string; corner: string; text: string; go: string }, was: string, done: (name: string) => void, back: () => void) {
-    const n = was.length, s = this.open(`initials n${n}`, `<h2 class="worn">${letters(say.head, 0.8)}</h2><b class="score">${say.corner}</b><div class="abc">${[...was].map(() => '<div class="slot"><button aria-label="previous letter"><svg viewBox="0 0 20 12"><path d="M1 11 L10 1 L19 11 Z"/></svg></button><b></b><button aria-label="next letter"><svg viewBox="0 0 20 12"><path d="M1 1 L10 11 L19 1 Z"/></svg></button></div>').join('')}</div><p>${say.text}</p><nav></nav><div class="help">${TOUCH ? '' : `${key('W')}${key('S')} letter ${key('A')}${key('D')} place ${key('SPACE')} ${say.go.toLowerCase()} ${key('ESC')} back`}</div>`);
-    const at = [...was].map((c) => c.charCodeAt(0) - 65), els = [...s.querySelectorAll<HTMLElement>('.slot')]; let i = 0;
-    const put = (k: number, d = 0) => { const b = els[k]!.querySelector('b')!; b.textContent = String.fromCharCode(65 + at[k]!); if (d) gsap.fromTo(b, { yPercent: d * 70, opacity: 0.2 }, { yPercent: 0, opacity: 1, duration: 0.16, ease: 'back.out(2)', overwrite: true }); };
-    const pick = (k: number) => { i = (k + n) % n; els.forEach((e, q) => e.classList.toggle('on', q === i)); }, turn = (k: number, d: number) => { pick(k); at[k] = (at[k]! + d + 26) % 26; put(k, d); this.onTick?.(); };
-    const sign = () => done(at.map((c) => String.fromCharCode(65 + c)).join(''));
-    els.forEach((e, k) => { put(k); const [up, down] = e.querySelectorAll('button'); up!.addEventListener('click', (v) => { v.stopPropagation(); turn(k, -1); }); down!.addEventListener('click', (v) => { v.stopPropagation(); turn(k, 1); }); }); pick(0);
+    const n = was.length, cap = (k: string) => `<b class="k">${k}</b>`, s = this.open(`initials n${n}`, `<h2 class="worn">${letters(say.head, 0.8)}</h2><b class="score">${say.corner}</b><div class="abc">${[...was].map(() => '<div class="slot"><button aria-label="previous letter"><svg viewBox="0 0 20 12"><path d="M1 11 L10 1 L19 11 Z"/></svg></button><b></b><button aria-label="next letter"><svg viewBox="0 0 20 12"><path d="M1 1 L10 11 L19 1 Z"/></svg></button></div>').join('')}</div>
+      <div class="typing">${['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<'].map((r) => `<div>${[...r].map((c) => (c === '<' ? '<button data-c="<" class="rub" aria-label="delete"><svg viewBox="0 0 30 20"><path d="M9 1 H29 V19 H9 L1 10 Z"/><path class="x" d="M14 6 L23 14 M23 6 L14 14"/></svg></button>' : `<button data-c="${c}">${c}</button>`)).join('')}</div>`).join('')}</div>
+      <p>${say.text}</p><nav></nav><div class="help">${TOUCH ? '' : `Type it, or ${cap('↑')}${cap('↓')} letter ${cap('←')}${cap('→')} place ${key('ENTER')} ${say.go.toLowerCase()} ${key('ESC')} back`}</div>`);
+    const at = [...was].map((c) => (c === ' ' ? -1 : c.charCodeAt(0) - 65)), els = [...s.querySelectorAll<HTMLElement>('.slot')]; let i = 0;
+    const put = (k: number, d = 0) => { const b = els[k]!.querySelector('b')!; b.textContent = at[k]! < 0 ? '_' : String.fromCharCode(65 + at[k]!); if (d) gsap.fromTo(b, { yPercent: d * 70, opacity: 0.2 }, { yPercent: 0, opacity: 1, duration: 0.16, ease: 'back.out(2)', overwrite: true }); };
+    const pick = (k: number) => { i = (k + n) % n; els.forEach((e, q) => e.classList.toggle('on', q === i)); }, turn = (k: number, d: number) => { pick(k); at[k] = at[k]! < 0 ? (d > 0 ? 0 : 25) : (at[k]! + d + 26) % 26; put(k, d); this.onTick?.(); };
+    const type = (c: string) => { at[i] = c.charCodeAt(0) - 65; put(i, 1); pick(Math.min(n - 1, i + 1)); this.onTick?.(); };
+    const rub = () => { if (at[i]! < 0 && i > 0) pick(i - 1); at[i] = -1; put(i, -1); this.onTick?.(); };
+    const sign = () => { const gap = at.findIndex((c) => c < 0); if (gap >= 0) { pick(gap); gsap.fromTo(els.filter((_, k) => at[k]! < 0), { x: -14 }, { x: 0, duration: 0.5, ease: 'elastic.out(1.4, .25)', overwrite: 'auto' }); this.onTick?.(); return; } done(at.map((c) => String.fromCharCode(65 + c)).join('')); };
+    els.forEach((e, k) => { put(k); const [up, down] = e.querySelectorAll('button'); up!.addEventListener('click', (v) => { v.stopPropagation(); turn(k, -1); }); down!.addEventListener('click', (v) => { v.stopPropagation(); turn(k, 1); }); e.addEventListener('click', () => { pick(k); this.onTick?.(); }); });
+    pick(Math.max(0, at.findIndex((c) => c < 0)));
+    // the finger coming down is the press: two quick thumbs lose nothing that way
+    s.querySelector('.typing')!.addEventListener('pointerdown', (v) => { const c = (v.target as Element).closest<HTMLElement>('[data-c]'); if (!c) return; v.preventDefault(); if (c.dataset.c === '<') rub(); else type(c.dataset.c!); gsap.fromTo(c, { scale: 0.86 }, { scale: 1, duration: 0.2, ease: 'back.out(3)', overwrite: true }); });
+    const paste = (e: ClipboardEvent) => { if (this.screen !== s) { removeEventListener('paste', paste); return; } const t = (e.clipboardData?.getData('text') ?? '').trim().toUpperCase(), w = /[?&]ROOM=([A-Z]+)/.exec(t)?.[1] ?? t.replace(/\s/g, ''); if (w.length !== n || /[^A-Z]/.test(w)) return; e.preventDefault(); pick(0); for (const c of w) type(c); };
+    addEventListener('paste', paste);
     this.menu(s.querySelector('nav')!, [{ label: say.go, run: sign }, { label: 'BACK', run: back }]);
-    this.onCode = (c) => { if (/^Key[A-Z]$/.test(c) && !'WASD'.includes(c[3]!)) { at[i] = c.charCodeAt(3) - 65; put(i, 1); pick(Math.min(n - 1, i + 1)); return true; } if (['ArrowUp', 'KeyW'].includes(c)) turn(i, -1); else if (['ArrowDown', 'KeyS'].includes(c)) turn(i, 1); else if (['ArrowLeft', 'KeyA'].includes(c)) pick(i - 1); else if (['ArrowRight', 'KeyD'].includes(c)) pick(i + 1); else if (['Enter', 'Space'].includes(c)) sign(); else return false; return true; };
+    this.onCode = (c, k = '') => {
+      const l = /^[a-z]$/i.test(k) ? k.toUpperCase() : /^Key([A-Z])$/.exec(c)?.[1]; if (l) { type(l); return true; }
+      if (c === 'ArrowUp') turn(i, -1); else if (c === 'ArrowDown') turn(i, 1); else if (c === 'ArrowLeft') pick(i - 1); else if (c === 'ArrowRight') pick(i + 1); else if (c === 'Backspace') rub(); else if (['Enter', 'NumpadEnter', 'Space'].includes(c)) sign(); else return false; return true;
+    };
     gsap.fromTo(els, { y: -700, rotation: (k: number) => k * 20 - 20 }, { y: 0, rotation: 0, duration: 0.45, stagger: 0.09, ease: 'bounce.out' });
+    gsap.fromTo(s.querySelectorAll('.typing button'), { y: 260 }, { y: 0, duration: 0.3, stagger: 0.008, ease: 'back.out(1.4)' });
   }
   /** The wall itself. `say` fills it when the answer comes. */
   board(list: Item[]) {
@@ -628,6 +641,8 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- pause and the move list, over whatever is on
+  /** Does the open page say BACK itself? */
+  get goesBack() { return !!this.items?.list.some((i) => i.label === 'BACK'); }
   get overlayOpen() { return !!this.over; }
   pause(list: Item[]) {
     this.dropOverlay();

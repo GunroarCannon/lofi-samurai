@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Lesson, STEPS } from './lesson';
 import { STAGE_HALF, createGame, step } from './sim/game';
 import { ATK, LEFT, SPC, SUP, UP } from './sim/input';
+import { ROSTER } from './sim/moves';
 
 const at = (title: string) => STEPS.findIndex((s) => s.title === title);
 function training(title: string) {
@@ -37,5 +38,23 @@ describe('the tutorial', () => {
     for (let i = 0; i < 90; i++) { t.go(i % 20 === 0 ? 128 | LEFT : 0); expect(Math.abs(t.g.f[0].x)).toBeLessThanOrEqual(STAGE_HALF); }
     for (let i = 0; i < 60; i++) t.go(LEFT);
     expect(t.g.f[0].x).toBeLessThan(-STAGE_HALF - 200);
+  });
+});
+
+describe('throwing him up', () => {
+  // up and the cut: pressed up to five frames apart, whichever comes first
+  for (const [up, cut] of [[0, 0], [0, 2], [0, 4], [0, 5], [2, 0], [4, 0]] as const) it(`works with up at frame ${up} and the cut at frame ${cut}`, () => {
+    const t = training('THROW HIM UP');
+    for (let i = 0; i < 120 && !t.seen.length && !t.log.includes('done'); i++) t.go((i >= up && i < up + 6 ? UP : 0) | (i >= cut && i < cut + 4 ? ATK : 0));
+    expect(t.log).toContain('done'); expect(t.g.f[1].state).toBe('airHit');
+  });
+  it('a real jump with a later cut is still a jump', () => {
+    const t = training('THROW HIM UP'); let high = 0;
+    for (let i = 0; i < 40; i++) { t.go((i < 6 ? UP : 0) | (i >= 14 && i < 17 ? ATK : 0)); high = Math.max(high, t.g.f[0].y); }
+    expect(high).toBeGreaterThan(900);
+  });
+  it('blocking is the second thing to learn', () => expect(at('BLOCK')).toBe(1));
+  for (const who of ['lofi', 'fud', 'blub', 'sudeng', 'walrus', 'blast', 'bear', 'tryhard'] as const) it(`${who} can do every step`, () => {
+    const m = ROSTER[who]!; for (const id of ['5JJ', '5JJJ', 'RUSH', 'CROSS', '8J', '5K', '6K', '4K', '2K', '8K', 'jK', 'L', 'L6', 'L2']) expect(Object.keys(m.moves)).toContain(id);
   });
 });

@@ -36,9 +36,9 @@ export class Exit {
     this.t += dt; const away = cam.position.z - BACK, half = away * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
     for (const s of this.signs) {
       s.group.visible = on; if (!on) continue;
-      const near = Math.max(0, 1 - Math.abs(s.side * END - x) / 3.2), small = Math.min(1, half / 2.4) * 0.62 * (away / 5.7), pin = cam.position.x - half + 0.95 * small, kept = s.side < 0 && pin > -END;
+      const near = Math.max(0, 1 - Math.abs(s.side * END - x) / 3.2), small = Math.min(1, half / 2.4) * 0.82 * (away / 5.7), pin = cam.position.x - half + 0.98 * small, kept = s.side < 0 && pin > -END;
       if (kept && (busy || x > STAGE_HALF / 1000)) { s.group.visible = false; continue; }
-      const size = kept ? Math.min(small, 1) : 1 + near * 0.25;
+      const size = kept ? Math.min(small, 1.15) : 1.2 + near * 0.3;
       s.group.position.set(kept ? pin : s.side * END, HIGH, BACK); s.group.scale.setScalar(s.group.scale.x + (size - s.group.scale.x) * Math.min(1, dt * 9)); s.update(this.t, near, this.calm);
     }
   }

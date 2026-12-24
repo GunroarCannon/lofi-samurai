@@ -1,6 +1,7 @@
 // A whole online match between two separate browsers, played with real keys and clicks only, so it also works on the live site.
-// Usage: node tools/check/online.mjs <outDir> [relay] [phone] [leave]
-//   relay: the two may only talk through a relay on the internet, never directly: what happens on two networks that cannot see each other.
+// Usage: node tools/check/online.mjs <outDir> [relay] [phone] [leave] [type]
+//   relay: the two can never talk directly: what happens on two networks that cannot see each other.
+//   type: the guest types the four letters instead of opening the link (on a phone: taps them).
 //   leave: only the last part, one of them closing the browser in the middle of the first fight. Two whole matches take ten minutes on a busy computer.
 //   phone: the guest is a phone (touch screen, 844x390, taps instead of keys).
 // LOFI_URL=https://... looks at another copy of the game, such as the live one.
@@ -10,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stop } from './stop.mjs';
 
-const [out, ...flags] = process.argv.slice(2), relay = flags.includes('relay'), phone = flags.includes('phone'), leave = flags.includes('leave');
+const [out, ...flags] = process.argv.slice(2), relay = flags.includes('relay'), phone = flags.includes('phone'), leave = flags.includes('leave'), typed = flags.includes('type');
 const base = process.env.LOFI_URL ?? 'http://localhost:5193';
 const exe = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
 if (!exe) throw new Error('no Chrome or Edge found');
@@ -19,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), t0 = Date.now(), sa
 const open = [];
 // the page is told nothing: this only notes how the two are connected, and keeps them off the direct road when asked
 const SPY = `(()=>{const R=window.RTCPeerConnection;if(!R)return;window.__pcs=[];window.RTCPeerConnection=class extends R{constructor(c={}){super(${relay} ? {...c,iceTransportPolicy:'relay'} : c);window.__pcs.push(this);}};})()`;
-const ROAD = `(async()=>{for(const p of window.__pcs??[]){if(p.connectionState!=='connected')continue;const s=[...(await p.getStats()).values()],pair=s.find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');if(!pair)continue;const k=(i)=>s.find(x=>x.id===i)?.candidateType;return k(pair.localCandidateId)+' to '+k(pair.remoteCandidateId)+', '+Math.round((pair.currentRoundTripTime??0)*1000)+' ms there and back';}return 'not connected'})()`;
+const ROAD = `(async()=>{for(const p of window.__pcs??[]){if(p.connectionState!=='connected')continue;const s=[...(await p.getStats()).values()],pair=s.find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');if(!pair)continue;const k=(i)=>s.find(x=>x.id===i)?.candidateType;return k(pair.localCandidateId)+' to '+k(pair.remoteCandidateId)+', '+Math.round((pair.currentRoundTripTime??0)*1000)+' ms there and back';}return document.documentElement.dataset.road==='relay'?'through the public relays':'not connected'})()`;
 
 async function browser(name, path, touch) {
   const profile = mkdtempSync(join(tmpdir(), 'lofi-shot-')), [w, h] = touch ? [844, 390] : [1100, 620];
@@ -94,8 +95,16 @@ try {
   await host.choose('FIGHT'); await host.choose('TWO PLAYERS'); await host.choose('MAKE A ROOM');
   await host.until('a room code', `/^[A-Z]{4}$/.test((document.querySelector('.rite h2')?.textContent??'').replace(/\\s/g,''))`);
   const code = (await host.head()).replace(/\s/g, ''); await sleep(2500); say('room', code);
-  const guest = await browser('guest', `/?room=${code}`, phone), pair = [host, guest];
+  const guest = await browser('guest', typed ? '/' : `/?room=${code}`, phone), pair = [host, guest];
   await begin(guest);
+  if (typed) {
+    await guest.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500);
+    for (let i = 0; i < 8 && !(await guest.run(`[...document.querySelectorAll('nav .item')].length>2`)); i++) { await guest.press('Space'); await sleep(1500); }
+    if (guest.touch) await guest.run(`dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch'}))`);
+    await guest.choose('FIGHT'); await guest.choose('TWO PLAYERS'); await guest.choose('JOIN A ROOM'); await guest.until('the page for the letters', `!!document.querySelector('.initials')`); await sleep(1500);
+    for (const c of code) { if (!guest.touch) await guest.press(`Key${c}`); else { const [x, y] = await guest.run(`(()=>{const r=document.querySelector('[data-c="${c}"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); await guest.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await sleep(50); await guest.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } await sleep(120); }
+    say('typed', await guest.run(`[...document.querySelectorAll('.slot b')].map((b)=>b.textContent).join('')`)); await guest.shot('typed-guest'); await guest.choose('JOIN');
+  }
   await Promise.all(pair.map((b) => b.until('the fighter page', `!!document.querySelector('.pickp .tile')`, 60))); say('both on the fighter page:', await guest.run(ROAD));
   await sleep(2500); await host.press('KeyD'); await sleep(600);
   await Promise.all(pair.map((b) => b.shot(`pick-${b.name}`)));
