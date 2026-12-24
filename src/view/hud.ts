@@ -567,6 +567,12 @@ export class Hud {
   }
   /** A strip across the top while the other side is late. */
   private waitEl: HTMLElement | null = null;
+  /** The fight stands still because the other side is late: the picture dims and the words will not sit still. */
+  hold(text: string) {
+    if (!text && !this.holdEl) return; const e = this.holdEl ??= el('holdline', document.body, '<b></b>'); e.classList.toggle('on', !!text);
+    if (text && e.dataset.says !== text) { e.dataset.says = text; e.firstElementChild!.innerHTML = letters(text, 0.9); e.querySelectorAll<HTMLElement>('u').forEach((u, i) => { u.style.animationDelay = `${-((i * 0.37) % 1).toFixed(2)}s`; u.style.animationDuration = `${(0.42 + ((i * 7) % 5) * 0.05).toFixed(2)}s`; }); }
+  }
+  private holdEl: HTMLElement | null = null;
   wait(text: string) { if (!text && !this.waitEl) return; const e = this.waitEl ??= el('waitline', document.body); if (e.textContent === text) return; e.textContent = text; e.style.display = text ? '' : 'none'; if (text) gsap.fromTo(e, { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: 'back.out(1.6)' }); }
   /** The mark over the head of whoever you are. */
   private youEl: HTMLElement | null = null;
@@ -649,10 +655,13 @@ export class Hud {
   /** Does the open page say BACK itself? */
   get goesBack() { return !!this.items?.list.some((i) => i.label === 'BACK'); }
   get overlayOpen() { return !!this.over; }
-  pause(list: Item[], head = 'PAUSE') {
+  /** What the open overlay asks. */
+  get asked() { return this.over?.dataset.head ?? ''; }
+  pause(list: Item[], head = 'PAUSE', text = '') {
     if (!this.over) this.kept = this.items;
     this.dropOverlay();
-    const o = this.over = el('over pause', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters(head, 0.9)}</h2><nav></nav>`), q = gsap.utils.selector(o);
+    const o = this.over = el('over pause', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters(head, 0.9)}</h2>${text ? `<p class="why">${text}</p>` : ''}<nav></nav>`), q = gsap.utils.selector(o); o.dataset.head = head;
+    if (text) gsap.fromTo(q('.why'), { x: -500, opacity: 0 }, { x: 0, opacity: 1, duration: 0.3, delay: 0.1, ease: 'power4.out' });
     const els = this.menu(o.querySelector('nav')!, list);
     gsap.timeline()
       .fromTo(q('.veil'), { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0)
@@ -729,7 +738,7 @@ export class Hud {
     this.over = null; this.items = this.kept; this.kept = null; o.style.pointerEvents = 'none';
     const q = gsap.utils.selector(o);
     gsap.timeline({ onComplete: () => o.remove() })
-      .to(q('.item, li, h4, .keysline'), { x: 800, duration: 0.18, stagger: 0.005, ease: 'power3.in' }, 0)
+      .to(q('.item, li, h4, .keysline, .why'), { x: 800, duration: 0.18, stagger: 0.005, ease: 'power3.in' }, 0)
       .to(q('h2'), { scale: 3, opacity: 0, duration: 0.2, ease: 'power3.in' }, 0)
       .to(q('.band'), { scaleX: 0, transformOrigin: '100% 50%', duration: 0.22, ease: 'power3.in' }, 0.05)
       .to(q('.veil'), { opacity: 0, duration: 0.15 }, 0.12);

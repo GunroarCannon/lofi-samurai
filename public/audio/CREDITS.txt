@@ -24,8 +24,7 @@ What else was done is said with each song. tools/pipeline/songs.py does it.
 
 "God's Notebook, Main Theme"
   Uploaded by pickentcode. The file itself names Tom Davidson as the artist ("God's Notebook OST", 2022).
-  CC0, as given on its OpenGameArt page of 4 August 2025.
-  [TO CHECK: the address of that page was not found, so title, author and licence are as the game's owner copied them.]
+  CC0, as given on its OpenGameArt page of 4 August 2025 and confirmed by the owner of this game.
   Changed: shortened (51 seconds left out), new fade at the end.
   Heard: the main menu, the first fight against Try-Hard. File: notebook
 

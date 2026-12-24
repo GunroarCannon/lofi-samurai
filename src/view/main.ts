@@ -262,7 +262,9 @@ function showOnly(sides: number[]) {
 }
 /** Looking for a stranger, on the page for two players. Any other page ends it. */
 let looking: (() => void) | null = null;
-function blank() { looking?.(); looking = null; acting?.quiet(); acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); for (const id of [...unseen]) { unseen.delete(id); portrait(id, true); } }
+/** A stranger has been found and the question is up: the answer. */
+let spar: ((yes: boolean) => void) | null = null;
+function blank() { looking?.(); looking = null; acting?.quiet(); acting = null; staging.clear(); picture.clear(); capsule.clear(); pillow.clear(); director.plain = post.plain = false; backdrop.show(false); hud.close(); hud.lesson(null); hud.showFight(false); for (const w of words) w.mesh.visible = false; fx.clear(); post.clear(); director.stop(); timers.length = 0; show[0] = show[1] = null; lesson = null; slow = print = 0; paused = black = controls.two = false; hud.wait(''); hud.hold(''); picking = null; playing?.dispose(); playing = null; document.body.classList.remove('playing'); for (const id of [...unseen]) { unseen.delete(id); portrait(id, true); } }
 
 // ---------------------------------------------------------------- screens
 /** Everyone on this page is a black shape. */
@@ -531,11 +533,17 @@ function toFriends() {
     { label: 'BACK', run: () => { sound.pick(); go('brush', up); } },
   ], posing(2));
   // meanwhile, anybody else who is on this page will do
-  const show = hud.looking(); let met = false;
-  looking = openLobby(RULES, () => !document.hidden && !wipe.busy && !met, {
-    count: (n, reached) => { if (!met) show(reached ? 'LOOKING FOR A RIVAL' : 'CONNECTING', reached ? (n > 1 ? `${n} online here` : 'Only you here so far') : ''); },
-    found: (host, code) => { met = true; show('FOUND ONE', ''); sound.slam(1, 1.1); director.shake(0.5); soon('cut', () => toRoom(host, code, true)); },
+  const show = hud.looking(); let asked = 0, both = false;
+  // a press that was meant for the menu must not answer a question that has just jumped up
+  const ask = (yes: boolean) => { if (yes && performance.now() - asked < 600) return; spar = null; hud.resume(); controls.reset(); lobby.answer(yes); if (yes) { if (both) return; spar = () => { spar = null; hud.resume(); controls.reset(); lobby.answer(false); sound.swing(); }; hud.pause([{ label: 'NEVER MIND', run: () => spar?.(false) }], 'ASKED', 'Waiting for their answer.'); sound.pick(); } else sound.swing(); };
+  const shut = () => { if (!spar) return; spar = null; hud.resume(); controls.reset(); };
+  const lobby = openLobby(RULES, () => !document.hidden && !wipe.busy && !hud.overlayOpen, {
+    count: (n, reached) => show(reached ? 'LOOKING FOR A RIVAL' : 'CONNECTING', reached ? (n > 1 ? `${n} online here` : 'Only you here so far') : ''),
+    spar: (yes) => { if (wipe.busy && !spar) { lobby.answer(false); return; } if (spar && !yes) return; if (hud.asked === 'ASKED') return; if (!spar) asked = performance.now(); spar = ask; if (document.hidden) document.title = 'SPAR?'; hud.pause([{ label: 'SPAR', run: () => ask(true) }, { label: 'NOT NOW', run: () => ask(false) }], 'SPAR?', yes ? 'A stranger wants to spar with you.' : 'You found a stranger online. Want to spar?'); sound.slam(1, 1.1); director.shake(0.5); },
+    over: (w) => { shut(); hud.toast(w === 'no' ? 'THEY SAID NOT NOW' : w === 'gone' ? 'THEY LEFT' : 'NO ANSWER'); },
+    found: (host, code) => { both = true; shut(); show('FOUND ONE', ''); sound.slam(1, 1.1); soon('cut', () => toRoom(host, code, true)); },
   });
+  looking = () => { shut(); lobby.close(); };
 }
 const KEYS_FOR_TWO = 'Left: <b class="k">W</b><b class="k">A</b><b class="k">S</b><b class="k">D</b> <b class="k">F</b> light <b class="k">G</b> heavy<br>Right: <b class="k">←</b><b class="k">↑</b><b class="k">↓</b><b class="k">→</b> <b class="k">K</b> light <b class="k">L</b> heavy<br>Double tap to dash';
 function toRoom(host: boolean, code: string, chance = false) {
@@ -543,7 +551,7 @@ function toRoom(host: boolean, code: string, chance = false) {
   const link = new Link(host, code), r: Room = room = { link, code, lock: null, mine: null, theirs: null, look: 0, picks: false, chance, again: [false, false], n: 0 }, url = `${location.origin}${location.pathname}?room=${code}`;
   history.pushState(null, '');
   const send = TOUCH && typeof navigator.share === 'function';
-  if (chance) { page('FOUND ONE', 'Meeting them now.', [{ label: 'BACK', run: () => { sound.pick(); go('brush', () => toFriends()); } }], false, ['Meeting']); setTimeout(() => { if (room === r && !link.opened) { leave(); soon('cut', () => toFriends()); } }, 20000); }
+  if (chance) { page('FOUND ONE', 'Meeting them now.', [{ label: 'BACK', run: () => { sound.pick(); go('brush', () => toFriends()); } }], false, ['Meeting']); setTimeout(() => { if (room === r && !link.opened) { leave(); soon('cut', () => toFriends()); } }, 30000); }
   else if (host) page(code, 'Send the link, or read them the letters. The room stays open while you are in another app.', [{ label: send ? 'SEND THE LINK' : 'COPY THE LINK', run: () => { if (send) { void navigator.share({ url }).catch(() => {}); return; } void navigator.clipboard?.writeText(url).then(() => { sound.slam(); director.shake(0.5); }).catch(() => {}); } }, home], true, ['Waiting for a friend']);
   else page('KNOCKING', `Looking for room ${code}.`, [home], false, ['Knocking', 'Still knocking', 'They may be in another app. Still knocking']);
   const mine = () => room === r;
@@ -552,7 +560,7 @@ function toRoom(host: boolean, code: string, chance = false) {
   link.onClose = (e) => { if (mine()) gone('THEY LEFT', e === 'bye' ? 'They closed the room.' : 'Nothing has come from them for a minute and a half.'); };
   link.onData = (d) => { if (mine() && d && typeof d === 'object') hear(r, d as Record<string, unknown>); };
 }
-function gone(head: string, sub: string) { leave(); hud.resume(); hud.wait(''); soon('shatter', () => page(head, sub, [{ label: 'FIND ANOTHER', run: () => { sound.pick(); go('brush', () => toFriends()); } }, home])); }
+function gone(head: string, sub: string) { leave(); hud.resume(); hud.wait(''); hud.hold(''); soon('shatter', () => page(head, sub, [{ label: 'FIND ANOTHER', run: () => { sound.pick(); go('brush', () => toFriends()); } }, home])); }
 const sees = (i: unknown) => Number.isInteger(i) && Number(i) >= 0 && Number(i) < CAST.length;
 const inCast = (c: unknown) => (CAST as readonly unknown[]).includes(c);
 /** What the other side says is checked before it is believed. */
@@ -581,8 +589,8 @@ function begin(r: Room, seed: number, place: string, a: string, b: string, glow:
 function onlineFrame() {
   const k = room?.lock; if (!k) return;
   if (k.needs) k.press(hud.overlayOpen ? 0 : controls.read());
-  const v = k.next(); if (!v) { if (k.waited >= 40) hud.wait(room!.link.away ? 'THEY ARE AWAY. WAITING' : 'WAITING FOR THEM'); return; }
-  hud.wait(''); step(game, v); k.check(game); afterStep();
+  const v = k.next(); if (!v) { if (k.waited >= 25 && game.phase !== 'over') hud.hold(room!.link.away ? 'THEY ARE AWAY' : 'WAITING FOR THEM'); return; }
+  hud.hold(''); step(game, v); k.check(game); afterStep();
   if (k.apart) gone('OUT OF STEP', 'The two games stopped agreeing. This one does not count.');
 }
 
@@ -928,7 +936,7 @@ controls.onKey = (code, key) => {
   // where letters are typed, P is a letter
   if (code !== 'Escape' && !over && hud.onCode) { sound.unlock(); if (wipe.busy || hud.onCode(code, key)) return true; }
   if (code === 'Escape' || (code === 'KeyP' && (mode === 'fight' || over))) {
-    if (over) { if (paused) resume(); else { hud.resume(); controls.reset(); sound.page(); } }
+    if (over) { if (paused) resume(); else if (spar) spar(false); else { hud.resume(); controls.reset(); sound.page(); } }
     else if (mode === 'fight') pause();
     else if (bound()) askLeave();
     else if (mode === 'menu') go('dive', () => toTitle(true)); else if (mode === 'pick') { if (picking?.side) go('cut', () => toSelect(0)); else if (picking) { const from = { cpu: 'VERSUS', arcade: 'ARCADE', local: 'TWO PLAYERS', online: 'TWO PLAYERS' }[against]; go('brush', () => toFights(from)); } else go('brush', up); } else if (mode === 'where') go('brush', () => toSelect());
@@ -1264,6 +1272,8 @@ function render(dt: number) {
     playing?.draw(dt);
   } else { presses(dt); acting?.update(dt); picture.update(dt); }
   if (mode === 'ready' || (mode === 'title' && opening?.dark())) return;
+  // the other side is late: everything stands still with the rules, sparks, cloth and camera too
+  const stuck = mode === 'fight' && bout.kind === 'online' && game.phase !== 'over' && (room?.lock?.waited ?? 0) > 5; if (stuck) dt = 0;
   draw(dt, dt * speed); hum(); sound.breathe(dt);
   // over your own head, while there is a fight to follow
   const mark = mode === 'fight' && bout.kind !== 'demo' && bout.kind !== 'local' && game.phase === 'fight' && !director.busy && game.freeze === 0 && !game.qte && !wipe.busy;

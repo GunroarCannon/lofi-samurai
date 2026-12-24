@@ -97,8 +97,14 @@ try {
     const says = `(document.querySelector('.looking')?.textContent??'').replace(/\\s+/g,' ')`;
     await toTwo(host); await host.until('looking for somebody', `/LOOKING FOR A RIVAL/.test(${says})`, 20); await sleep(1500); say('alone:', await host.run(says)); await host.shot('looking-host');
     guest = await browser('guest', '/', phone); pair = [host, guest]; await toTwo(guest); let two = false;
-    for (let i = 0; i < 100 && !(await host.run(`!!document.querySelector('.pickp')`)); i++) { if (!two && /2 online/.test(await host.run(says))) { two = true; say('the count:', await host.run(says)); await guest.shot('looking-guest'); } await sleep(150); }
+    for (let i = 0; i < 100 && !(await host.run(`!!document.querySelector('.over.pause')`)); i++) { if (!two && /2 online/.test(await host.run(says))) { two = true; say('the count:', await host.run(says)); await guest.shot('looking-guest'); } await sleep(150); }
     if (!two) say('NOTE: the count of two was never seen');
+    const asks = `document.querySelector('.over.pause')?.dataset.head+' / '+document.querySelector('.over.pause .why')?.textContent`;
+    await Promise.all(pair.map((b) => b.until('the question', `!!document.querySelector('.over.pause .why')`, 15))); await sleep(900); say('asked:', await host.run(asks)); await host.shot('spar-host');
+    if (await host.run(`!!document.querySelector('.pickp')`)) throw new Error('went to the fighters without a yes');
+    await host.choose('SPAR'); await sleep(2600); say('host after its yes:', await host.run(asks)); say('guest is told:', await guest.run(asks)); await guest.shot('spar-guest');
+    if (!/stranger wants/.test(await guest.run(asks))) say('NOTE: the guest has not heard the yes yet');
+    await guest.choose('SPAR');
   } else {
   await toTwo(host); await host.choose('MAKE A ROOM');
   await host.until('a room code', `/^[A-Z]{4}$/.test((document.querySelector('.rite h2')?.textContent??'').replace(/\\s/g,''))`);
@@ -141,7 +147,7 @@ try {
   await Promise.all(pair.map((b) => b.until('the third match', `!document.querySelector('.result')`, 20)));
   }
   await sleep(9000);
-  say('the host closes the browser in the middle of a fight'); const t = Date.now(); await host.kill(); say('its last process is gone'); await guest.until('reading that they are away', `/AWAY/.test(document.querySelector('.waitline')?.textContent??'')`, 15); say(`away shows after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  say('the host closes the browser in the middle of a fight'); const t = Date.now(); await host.kill(); say('its last process is gone'); await guest.until('reading that they are away', `/AWAY/.test(document.querySelector('.holdline.on')?.textContent??'')`, 15); say(`away shows after ${((Date.now() - t) / 1000).toFixed(1)} s`);
   await guest.until('being told that they left', `/THEY\\s*LEFT/i.test(document.querySelector('h2')?.textContent??'')`, 115); say(`the guest was told after ${((Date.now() - t) / 1000).toFixed(1)} s`); await sleep(1200); await guest.shot('left-guest');
   await guest.choose('MAIN MENU'); await guest.until('the main menu', `[...document.querySelectorAll('nav .item')].length>3`, 20); say('and is back in the main menu');
   ok = true;
