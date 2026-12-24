@@ -500,7 +500,7 @@ export class Hud {
       if (it.spark) crackle(b.querySelector('span')!, () => true);
       // the list moves when a line is chosen: a mouse lying still under it has not pointed at anything
       b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && this.items?.at !== i) { this.focus(i); this.onTick?.(); } });
-      b.addEventListener('click', (e) => { e.stopPropagation(); if (currentDevice() === 'touch' && big && this.items?.at !== i) { this.focus(i); this.onTick?.(); return; } this.focus(i); this.nav(0); });
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (currentDevice() === 'touch' && big && this.items?.at !== i) { this.focus(i); this.onTick?.(); return; } this.focus(i); this.deaf = 0; this.nav(0); });
       return b;
     });
     this.items = { els, list, at: -1, big, onFocus };
@@ -518,11 +518,16 @@ export class Hud {
     m.at = i; m.onFocus?.(i);
   }
   /** Keys in a menu: -1 up, 1 down, 0 confirm. Says whether there was a menu to use. */
+  private deaf = 0; private deafEnd = 0;
+  /** Milliseconds of moving picture: it stands still when the computer does, so nothing runs out that nobody could see. */
+  private seen() { return gsap.globalTimeline.time() * 1000; }
   nav(step: number) {
     const m = this.items; if (!m) return false;
     if (step) { this.focus((m.at + step + m.list.length) % m.list.length); this.onTick?.(); return true; }
     const it = m.list[m.at], e = m.els[m.at];
     if (!it) return true;
+    // whoever is still hammering from the fight has not chosen anything: it counts again after a short pause, or after three seconds
+    const now = this.seen(); if (now < this.deaf) { this.deaf = Math.min(Math.max(this.deaf, now + 450), this.deafEnd); return true; }
     if (it.locked) { if (e) gsap.fromTo(e, { x: -14 }, { x: 0, duration: 0.4, ease: 'elastic.out(1.4, 0.25)' }); return true; }
     void it.run();
     return true;
@@ -532,7 +537,7 @@ export class Hud {
   relabel(i: number, text: string) { const e = this.items?.els[i]?.querySelector('span'); if (e) { e.textContent = text; gsap.fromTo(e, { y: -10 }, { y: 0, duration: 0.18, ease: 'back.out(3)' }); } }
   result(won: boolean, stats: [string, string][], list: Item[], word = won ? 'WIN' : 'LOSE') {
     const s = this.open(`result ${stats.length > 6 ? 'many' : ''}`, `<h2 class="worn">${letters(word, 0.9)}</h2><div class="stats">${stats.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div><nav></nav>`), q = gsap.utils.selector(s);
-    const els = this.menu(s.querySelector('nav')!, list);
+    const els = this.menu(s.querySelector('nav')!, list), now = this.seen(); if (stats.length <= 6) { this.deaf = now + 900; this.deafEnd = now + 3000; }
     this.tl = gsap.timeline({ delay: 0.3 })
       .fromTo(q('h2 .l u'), { yPercent: won ? 260 : -260, rotation: (i: number) => (i % 2 ? 40 : -30), scale: 1.6 }, { yPercent: 0, rotation: 0, scale: 1, duration: 0.42, stagger: 0.05, ease: won ? 'back.out(1.8)' : 'bounce.out' })
       .fromTo(q('.stats > div'), { x: -500, rotation: -20 }, { x: 0, rotation: 0, duration: 0.32, stagger: 0.08, ease: 'back.out(1.5)' }, '<0.25')
