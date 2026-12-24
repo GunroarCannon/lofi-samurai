@@ -149,7 +149,7 @@ CHAPTER 7 - BEAR
 BEFORE THE FIGHT
 + BEAR: How long did you sleep?
 + LOFI: I lost count.
-+ BEAR: Well atleast you got to sleep.
++ BEAR: Well at least you got to sleep.
 + LOFI: I'm just passing through.
 + BEAR: That's what they all say, til I smash them to the floor.
 + BEAR: Try-Hard said if I stop you, nobody wakes me till spring.

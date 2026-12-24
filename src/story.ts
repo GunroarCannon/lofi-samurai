@@ -128,7 +128,7 @@ export const WHOLE_STORY: Chapter[] = [
     before: [
       ['bear', 'How long did you sleep?'],
       ['lofi', 'I lost count.'],
-      ['bear', 'Well atleast you got to sleep.'],
+      ['bear', 'Well at least you got to sleep.'],
       ['lofi', "I'm just passing through."],
       ['bear', "That's what they all say, til I smash them to the floor."],
       ['bear', 'Try-Hard said if I stop you, nobody wakes me till spring.'],

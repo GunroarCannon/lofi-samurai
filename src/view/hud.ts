@@ -340,6 +340,8 @@ export class Hud {
       .fromTo(q('.help'), { yPercent: 300 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' }, '<0.3');
   }
 
+  /** The text of a page like `rite` says something else now. */
+  retell(html: string) { const p = this.screen?.querySelector('p'); if (p) { p.innerHTML = html; gsap.fromTo(p, { opacity: 0 }, { opacity: 1, duration: 0.3 }); } }
   /** The small line under one word of the open list says something else from now on. */
   remark(label: string, text: string) { const m = this.items, e = m?.els[m.list.findIndex((l) => l.label === label)]?.querySelector('small em'); if (e) e.textContent = text; }
   /** The first page: the list hangs on a slant, and the chosen word is thrown across the screen on a brush stroke. */

@@ -10,6 +10,9 @@
     "assets": "node tools/pipeline/assets.mjs"
   },
   "dependencies": {
+    "@mysten/slush-wallet": "^2.0.6",
+    "@mysten/sui": "^3.2.0",
+    "@mysten/wallet-standard": "^0.23.0",
     "gsap": "^3.13.0",
     "peerjs": "1.5.5",
     "three": "^0.187.0"

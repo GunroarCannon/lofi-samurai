@@ -12,7 +12,8 @@ import { GAMES, GameId, RIVALS } from '../sim/games';
 import { BoardId, loadScores, rank, sendScore } from '../net/scores';
 import { Link, asCode, newCode } from '../net/link';
 import { Lockstep, print as fingerprint } from '../net/lockstep';
-import { Memory, learn, loadLocal, loadWalrus, saveLocal, saveWalrus } from '../net/memory';
+import { FAUCET, PurseError, brief, connect, disconnect, isAddress, kept, plainName, prepare, wallets } from '../net/purse';
+import { Memory, ghostLevel, learn, loadLocal, loadWalrus, saveLocal, saveWalrus } from '../net/memory';
 import { Line, STORY } from '../story';
 import { Sound, type Cry } from './audio';
 import { Backdrop } from './backdrop';
@@ -306,7 +307,7 @@ function toMenu(at = '') {
     { label: 'TRAINING', note: 'Learn the controls', run: () => { sound.pick(); go('cut', () => startLesson(() => toMenu('TRAINING'))); } },
     { label: 'CONTROLS', note: 'Every button and every move', run: openPads },
   ];
-  if (g) list.unshift({ label: 'GHOST', note: 'Fight a copy of the player who sent you here', run: () => { sound.pick(); go('cut', () => taught(() => toVs({ kind: 'versus', you: 'lofi', foe: g.char, level: 2.5, ghost: true }))); } });
+  if (g) list.unshift({ label: 'GHOST', note: 'Fight a copy of the player who sent you here', run: () => { sound.pick(); go('cut', () => taught(() => toVs({ kind: 'versus', you: 'lofi', foe: g.char, level: ghostLevel(g), ghost: true }))); } });
   hud.main(list, posing(0), at === 'YOU' ? -1 : Math.max(0, list.findIndex((l) => l.label === at)), { label: 'You', note: 'Your stats and settings', run: () => { sound.pick(); go('cut', toMe); } });
   if (!champ) void loadScores().then((all) => { champ = rank(all).run[0] ?? null; if (champ && mode === 'menu') hud.remark('SCORES', lead()); }).catch(() => {});
 }
@@ -335,6 +336,8 @@ function settle() { sound.balance({ music: SETTING[setTo('music')]!.v, sfx: SETT
 const steady = director.calm; settle();
 /** Counted while he plays, written down now and then. */
 const stats = readStats(keep.get('stats')); let unsaved = 0;
+/** The same, of this fight alone: a ghost is made as good as its player was. */
+let tally = readStats(null);
 const jot = () => { unsaved = 0; keep.set('stats', JSON.stringify({ ...stats, time: Math.round(stats.time) })); };
 addEventListener('pagehide', jot);
 function toMe() {
@@ -348,7 +351,8 @@ function toMe() {
     ['supers', short(stats.supers)], ['best combo', keep.get('combo') ?? '0'], ['best arcade', short(bestOf('run'))], ['story', `${ch}/${STORY.length}`],
   ], [
     turn(0, 'music', 'MUSIC', ['ON', 'LOW', 'OFF']), turn(1, 'sfx', 'SOUND', ['ON', 'LOW', 'OFF']), turn(2, 'shake', 'CAMERA SHAKE', ['ON', 'OFF']),
-    { label: 'SEND YOUR GHOST', locked: !m.fights, note: !m.fights ? 'It learns from your fights. Have one first.' : most ? `It has learned your favourite: ${ROSTER[m.char]!.names[most[0]]}.` : 'It fights the way you do.', run: () => { sound.pick(); go('cut', () => rite(m.char)); } },
+    { label: 'SEND YOUR GHOST', locked: !m.fights, note: !m.fights ? 'It learns from your fights. Have one first.' : `It fights the way you do, and as well: ${ghostLevel(m).toFixed(1)} of 10.${most ? ` Its favourite: ${ROSTER[m.char]!.names[most[0]]}.` : ''}`, run: () => { sound.pick(); go('cut', () => rite(m.char)); } },
+    { label: purse() ? `WALLET ${brief(purse()!.a)}` : 'WALLET', note: purse() ? 'What is written down in your name' : 'Only if you want one', run: () => { sound.pick(); go('cut', toPurse); } },
     { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu('YOU')); } },
   ], 'YOU');
 }
@@ -434,20 +438,21 @@ function askPlace(next: (place: string) => void) {
 }
 
 // ---------------------------------------------------------------- arcade: the whole cast, one life
-let run: { you: string; order: string[]; at: number; score: number; hp: number } | null = null;
+let run: { you: string; order: string[]; at: number; score: number; hp: number; /** Seconds since everybody was last beaten. */ time: number } | null = null;
 function startArcade(who: string) {
   const o = CAST.filter((c) => c !== who && c !== 'tryhard'); for (let i = o.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [o[i], o[k]] = [o[k]!, o[i]!]; }
-  if (who !== 'tryhard') o.push('tryhard'); run = { you: who, order: o, at: 0, score: 0, hp: ROSTER[who]!.hp }; nextRun();
+  if (who !== 'tryhard') o.push('tryhard'); run = { you: who, order: o, at: 0, score: 0, hp: ROSTER[who]!.hp, time: 0 }; nextRun();
 }
 /** Every fight they think a little better. After the last of them it starts over, and they come with frost. */
 function nextRun() { const r = run!, n = r.at, k = r.order.length; toVs({ kind: 'arcade', you: r.you, foe: r.order[n % k]!, level: Math.min(8, 0.3 + n * 0.4), bars: Math.min(3, Math.floor(n / k)), place: anywhere() }); }
 function runResult(g: Game, won: boolean) {
-  const r = run!, max = ROSTER[r.you]!.hp;
-  if (won) { r.score += Math.round((500 + (500 * g.f[0].hp) / max + Math.floor(g.timer / 60) * 5 + bestCombo * 20) * (1 + r.at * 0.2)); r.hp = Math.min(max, g.f[0].hp + Math.round(max * 0.35)); r.at++; nextRun(); return; }
+  const r = run!, max = ROSTER[r.you]!.hp; r.time += clock;
+  if (won) { r.score += Math.round((500 + (500 * g.f[0].hp) / max + Math.floor(g.timer / 60) * 5 + bestCombo * 20) * (1 + r.at * 0.2)); r.hp = Math.min(max, g.f[0].hp + Math.round(max * 0.35)); r.at++; if (r.at % r.order.length === 0) { const t = Math.max(1, Math.round(r.time)); keep.set('clear', String(unwritten() ? Math.min(unwritten(), t) : t)); r.time = 0; } nextRun(); return; }
   const best = bestOf('run'), record = r.score > best; if (record) keep.set('best.run', String(r.score));
   blank(); mode = 'result'; hero(r.you, 2.2); backdrop.show(true, !record); game.wins = record ? [1, 0] : [0, 1]; pose(0, 'REPLY', record && LOOKS[r.you]!.dances ? undefined : 5); sound.music('title');
   const list: Item[] = [{ label: 'AGAIN', run: () => { sound.pick(); go('brush', () => startArcade(r.you)); } }, { label: 'FIGHTERS', run: () => { sound.pick(); against = 'arcade'; go('shatter', () => toSelect()); } }, { label: 'MAIN MENU', run: () => { sound.pick(); go('shatter', () => toMenu(), [0.7, 0.4]); } }];
   if (r.score > 0) list.splice(1, 0, { label: 'SIGN THE WALL', note: 'Your three letters, where every player can see them.', run: () => { sound.pick(); go('cut', () => toSign('run', r.score, null)); } });
+  if (r.at >= r.order.length && unwritten()) list.splice(-1, 0, { label: 'KEEP THE CLEAR', note: 'In a wallet of your own, if you want one.', run: () => { sound.pick(); go('cut', toPurse); } });
   hud.result(record, [['score', String(r.score)], ['beaten', String(r.at)], [record ? 'was the best' : 'best', String(best)]], list, record ? 'BEST' : 'LOSE');
 }
 
@@ -652,7 +657,7 @@ function toFight() {
   if (b.kind === 'arcade' && run) { game.need = 1; game.f[0].hp = run.hp; }
   controls.two = b.kind === 'local'; hud.prompts(controls.two ? [controls.names(0), controls.names(1)] : null);
   brains = [newBrain(6), newBrain(Math.max(0, Math.min(10, b.level + h.level + (game.glow && b.kind !== 'story' ? HARD[AURA]!.level : 0))), b.ghost || b.kind === 'demo' ? {} : memory.moves, b.ghost ? ghost?.moves : undefined)];
-  bestCombo = 0; clock = 0; acc = 0;
+  bestCombo = 0; clock = 0; acc = 0; tally = readStats(null);
   director.snap(followFight());
   hud.setup(game, b.kind === 'demo' ? -1 : you, b.kind === 'local' ? ['PLAYER 1', 'PLAYER 2'] : b.kind === 'online' ? (you ? ['RIVAL', 'YOU'] : ['YOU', 'RIVAL']) : [undefined, b.ghost ? 'GHOST' : undefined]);
   hud.showFight(true); hud.enter();
@@ -664,7 +669,7 @@ function toResult() {
   const b = bout, g = game, two = b.kind === 'local' || b.kind === 'online', left = g.wins[0] > g.wins[1], won = b.kind === 'online' ? left === (you === 0) : left;
   if (b.kind === 'demo') { params.set('seed', String((Date.now() & 0xffff) + 1)); toFight(); return; }
   if (b.kind !== 'local' && bestCombo > Number(keep.get('combo') ?? 0)) keep.set('combo', String(bestCombo));
-  if (!two) { memory = learn(memory, g.f[you]!.habits, won, String(g.f[you]!.char)); saveLocal(memory); }
+  if (!two) { memory = learn(memory, g.f[you]!.habits, won, String(g.f[you]!.char), { ...tally, level: brains[1]!.level }); saveLocal(memory); ghostLink = ''; }
   if (b.kind === 'arcade') { runResult(g, won); return; }
   if (b.kind === 'story' && won) {
     lost = 0; const n = b.chapter!, c = STORY[n]!; told(n + 1);
@@ -713,6 +718,58 @@ function rite(char: string) {
     over = true; ghostLink = link; fx.beam(0, 3.4, 1.8, look.trail); fx.storm(new THREE.Vector3(0, h * 0.6, 0), 14, 4, look.trail, 1); fx.cracks(0, 12); stage.flash = 1; post.blow(new THREE.Vector2(0.67, 0.5), 1); post.cut(new THREE.Vector2(0.67, 0.5), 1.4, 1); director.shake(1); sound.ko(); sound.thunder(0.8);
     later(0.5, () => hud.rite('GHOST SENT', `<a href="${link}">${link.replace(/^https?:\/\//, '')}</a>`, [{ label: 'COPY THE LINK', note: 'Whoever opens it has to fight you.', run: () => { void navigator.clipboard?.writeText(link).then(() => { sound.slam(); director.shake(0.5); hud.rite('COPIED', 'Send it to someone.', [back]); }).catch(() => {}); } }, back]));
   }).catch(() => { if (mode !== 'rite') return; over = true; fx.lift(); sound.quake(); hud.rite('NO ANSWER', 'The network did not reply. Nothing was sent.', [{ label: 'TRY AGAIN', run: () => rite(char) }, back]); });
+}
+// ---------------------------------------------------------------- a wallet, for whoever wants one
+/** Which wallet and which account, chosen by the player and remembered here. */
+const purse = () => { const [name = '', a] = (keep.get('purse') ?? '').split('|'); return isAddress(a) ? { name, a } : null; };
+/** A finished arcade run waits here, in seconds, until it is written down. */
+const unwritten = () => Math.max(0, Math.round(Number(keep.get('clear') ?? 0)) || 0);
+/** A slow answer must not open its page over another one. */
+let errand = 0;
+const toYou: Item = { label: 'BACK', run: () => { sound.pick(); go('brush', toMe); } };
+/** The same page with something else on it: nothing is wiped, so a press still counts as one when the wallet wants to open its window. */
+function tell(head: string, sub: string, list: Item[], busy: string[] = []) { const mine = ++errand; hud.rite(head, sub, list, false, busy); return () => mine === errand && mode === 'rite'; }
+function toPurse() {
+  const me = purse(), late = unwritten(); page('WALLET', '', [toYou]);
+  if (!me) {
+    const why = 'Nobody needs one to play. With a Sui wallet, your ghost and the arcade runs you finish are written down in your own name. It is the test network: it costs no real money.';
+    const still = tell('WALLET', why, [toYou], ['Looking for wallets']);
+    wallets().then((all) => { if (still()) tell('WALLET', why, [...all.slice(0, 4).map((w): Item => ({ label: plainName(w.name).toUpperCase(), note: 'Connect this one', run: () => {
+      sound.pick(); const here = tell('CONNECTING', 'The wallet asks you now, in a window of its own.', [toYou], ['Waiting for the wallet']);
+      connect(w).then((a) => { keep.set('purse', `${plainName(w.name)}|${a}`); sound.slam(); if (here()) toPurse(); }).catch(() => { if (here()) tell('NOT CONNECTED', 'The wallet said no, or was closed. Nothing has changed.', [{ label: 'TRY AGAIN', run: () => { sound.pick(); toPurse(); } }, toYou]); });
+    } })), toYou]); }).catch(() => { if (still()) tell('WALLET', 'No wallet could be found. Everything else works without one.', [toYou]); });
+    return;
+  }
+  const line = `<b class="k">${brief(me.a)}</b>`, still = tell('WALLET', line, [
+    ...(late ? [{ label: 'KEEP THE CLEAR', note: `Arcade finished in ${playedFor(late)}`, run: () => { sound.pick(); void toKeep('clear'); } }] : []),
+    ...(memory.fights ? [{ label: 'KEEP MY GHOST', note: 'The way you fight, in your name', run: () => { sound.pick(); void toKeep('ghost'); } }] : []),
+    { label: 'DISCONNECT', run: () => { sound.swing(true); keep.set('purse', ''); void disconnect(); toPurse(); } }, toYou,
+  ]);
+  kept(me.a).then((k) => { if (still()) hud.retell(`${line} ${k.id ? `Arcade clears: ${k.clears}.${k.best ? ` Best: ${playedFor(k.best)}.` : ''}` : 'Nothing written down yet.'}`); }).catch(() => {});
+}
+/** Writes one thing down. A clear needs something to stand on: whoever has nothing there yet signs for the ghost first. */
+async function toKeep(what: 'ghost' | 'clear') {
+  const me = purse(); if (!me) { toPurse(); return; }
+  const retry: Item = { label: 'TRY AGAIN', run: () => { sound.pick(); void toKeep(what); } };
+  let still = tell('ONE MOMENT', 'Getting it ready.', [toYou], ['Packing it up', 'Handing it to the network', 'Waiting for its word', 'Still waiting. It is slow today']);
+  try {
+    const have = await kept(me.a), first = what === 'clear' && !have.id, ghostly = what === 'ghost' || first;
+    const send = await prepare(ghostly ? { do: 'ghost', blob: await saveWalrus(memory) } : { do: 'clear', seconds: unwritten() }, me.name, me.a); if (!still()) return;
+    still = tell('READY', first ? 'Two things to sign the first time: your ghost, then the clear.' : 'Your wallet shows you what it is, and you sign it there.', [{ label: 'SIGN', note: ghostly ? 'Your ghost' : 'Your clear', run: () => {
+      sound.pick(); still = tell('SIGNING', 'Look at your wallet.', [toYou], ['Waiting for you', 'Waiting for you', 'Waiting for the network', 'Still waiting']);
+      send().then(() => {
+        if (!ghostly) keep.set('clear', '0'); if (!still()) return;
+        if (first) { void toKeep('clear'); return; }
+        sound.slam(1, 0.8); director.shake(0.6); tell('WRITTEN', ghostly ? 'Your ghost is yours now.' : 'Nobody can take that one away.', [toYou]);
+      }).catch(fail);
+    } }, toYou]);
+  } catch (e) { fail(e); }
+  function fail(e: unknown) {
+    if (!still()) return; const why = e instanceof PurseError ? e.why : 'failed'; sound.quake();
+    if (why === 'poor') tell('NO COINS', `Writing costs a little test money, and that is free: <a href="${FAUCET}/?address=${me!.a}" target="_blank" rel="noopener">faucet.sui.io</a>`, [retry, toYou]);
+    else if (why === 'refused') tell('NOT SIGNED', 'The wallet said no, or was closed. Nothing was written.', [retry, toYou]);
+    else tell('NO ANSWER', 'The network did not reply. Look at your wallet before you try again.', [retry, toYou]);
+  }
 }
 // ---------------------------------------------------------------- the small games and the wall
 const ALL_GAMES = Object.keys(GAMES) as GameId[], met = (g: GameId) => keep.get(`met.${g}`) === '1', bestOf = (g: BoardId) => Number(keep.get(`best.${g}`) ?? 0);
@@ -1041,7 +1098,7 @@ function afterStep() {
   bestCombo = Math.max(bestCombo, game.f[you]!.combo);
   if (game.phase === 'fight') clock += STEP;
   for (const e of game.events) onEvent(e);
-  if (mode === 'fight' && bout.kind !== 'demo') count(stats, game.events, you);
+  if (mode === 'fight' && bout.kind !== 'demo') { count(stats, game.events, you); count(tally, game.events, you); }
   if (!kindled && canKindle() && game.phase === 'fight' && game.freeze === 0 && game.hitstop === 0 && !game.qte && game.f[1].hp > 0 && game.f[1].hp <= ROSTER[game.f[1].char]!.hp / 2) kindle();
   game.f.forEach((p, i) => {
     staging.beat(i, STEP);
