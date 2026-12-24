@@ -36,7 +36,9 @@ export const TUNES: Record<TuneName, Tune> = {
   lost: { songs: ['champloo', 'notebook'] }, fallen: { first: 'death', songs: ['champloo', 'notebook'] },
 };
 /** How loud the music is under everything else. Seconds before its end at which a song hands over; the next one is fetched a while before. */
-const MUSIC = 0.82, HAND = 2.5, FETCH = 14;
+const MUSIC = 1, HAND = 2.5, FETCH = 14;
+/** Everything together. */
+const LOUD = 0.85;
 interface Song { name: string; src: AudioBufferSourceNode; gain: GainNode; bells: ConstantSourceNode[]; next: { tune: Tune; name: string } | null }
 
 /** What rings a note keeps it. */
@@ -53,7 +55,8 @@ export class Sound {
   private sfx!: GainNode; private room!: ConvolverNode; private wet!: GainNode; private bedGain!: GainNode;
   private musicGain!: GainNode;
   private musicFilter!: BiquadFilterNode;
-  private files = new Map<string, ArrayBuffer[]>();
+  /** Unpacks recordings before the first press: that needs no sound to be allowed yet. */
+  private early: OfflineAudioContext | null = null;
   private takes = new Map<string, AudioBuffer[]>();
   private last = new Map<string, number>();
   /** What is wanted, what is heard, and what is fading out. `turn` counts the changes: a song that arrives after the next change is not played. */
@@ -68,14 +71,14 @@ export class Sound {
 
   constructor(private base: string) {}
 
-  /** Fetch everything while the game loads; decoding waits for the first press. */
+  /** Fetch and unpack everything while the game loads, so that nothing is left to do when the music starts. */
   async load() {
     try {
-      const list = await (await fetch(`${this.base}audio/sounds.json`)).json() as Record<string, number>;
+      const c = this.early = new OfflineAudioContext(1, 1, 48000), list = await (await fetch(`${this.base}audio/sounds.json`)).json() as Record<string, number>;
       this.names = Object.keys(list);
       await Promise.all(Object.entries(list).map(async ([name, n]) => {
         const got = await Promise.all(Array.from({ length: n }, (_, i) => fetch(`${this.base}audio/${name}${i}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)));
-        this.files.set(name, got.filter((b): b is ArrayBuffer => !!b));
+        this.takes.set(name, (await Promise.all(got.map((b) => b && c.decodeAudioData(b).catch(() => null)))).filter((b): b is AudioBuffer => !!b));
       }));
     } catch { /* no sound is better than no game */ }
   }
@@ -88,17 +91,17 @@ export class Sound {
     try { this.ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
     const c = this.ctx, limit = c.createDynamicsCompressor();
     limit.threshold.value = -10; limit.ratio.value = 10; limit.attack.value = 0.002; limit.release.value = 0.12;
-    this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.8;
-    this.out.connect(limit).connect(c.destination);
+    // what hits hard is held down by itself, so a blow no longer pushes the music away; the last one only catches what is too loud together
+    const hits = c.createGain(), last = c.createDynamicsCompressor(); hits.gain.value = 0.8; hits.connect(limit);
+    last.threshold.value = -3; last.knee.value = 3; last.ratio.value = 20; last.attack.value = 0.001; last.release.value = 0.1;
+    this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : LOUD; limit.connect(this.out).connect(last).connect(c.destination);
     this.musicFilter = c.createBiquadFilter(); this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 20000;
     this.musicGain = c.createGain(); this.musicGain.gain.value = MUSIC;
-    this.musicFilter.connect(this.musicGain).connect(this.out);
-    this.sfx = c.createGain(); this.bedOut = c.createGain(); this.bedOut.connect(this.out); this.sfx.connect(this.out); this.room = c.createConvolver(); this.wet = c.createGain(); this.wet.gain.value = 0; this.sfx.connect(this.room).connect(this.wet).connect(this.out);
+    // the songs are equally loud as a whole, but some of them whisper for half a minute: the quiet parts are brought up to the loud ones
+    const even = c.createDynamicsCompressor(); even.threshold.value = -26; even.knee.value = 10; even.ratio.value = 3; even.attack.value = 0.03; even.release.value = 0.45;
+    this.musicFilter.connect(even).connect(this.musicGain).connect(this.out);
+    this.sfx = c.createGain(); this.bedOut = c.createGain(); this.bedOut.connect(hits); this.sfx.connect(hits); this.room = c.createConvolver(); this.wet = c.createGain(); this.wet.gain.value = 0; this.sfx.connect(this.room).connect(this.wet).connect(hits);
     this.bedGain = c.createGain(); this.bedGain.connect(this.bedOut); this.balance(this.loud);
-    for (const [name, bufs] of this.files) {
-      this.takes.set(name, []);
-      for (const b of bufs) c.decodeAudioData(b.slice(0)).then((d) => this.takes.get(name)!.push(d)).catch(() => {});
-    }
     this.furnish();
     if (this.tune) this.change();
   }
@@ -106,7 +109,7 @@ export class Sound {
   /** How loud the music is and how loud everything else, 0 to 1 each. */
   private loud = { music: 1, sfx: 1 }; private bedOut!: GainNode;
   balance(v: Partial<Sound['loud']>) { Object.assign(this.loud, v); const c = this.ctx; if (!c) return; this.musicGain.gain.setTargetAtTime(MUSIC * this.loud.music, c.currentTime, 0.03); for (const g of [this.sfx, this.bedOut]) g.gain.setTargetAtTime(this.loud.sfx, c.currentTime, 0.03); }
-  setMuted(on: boolean) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.02); }
+  setMuted(on: boolean) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : LOUD, this.ctx.currentTime, 0.02); }
 
   play(name: string, { vol = 1, rate = 1, delay = 0, pan = 0 }: Take = {}) {
     const c = this.ctx, takes = this.takes.get(name);
@@ -172,10 +175,12 @@ export class Sound {
   }
   /** Something that happens at a moment of the audio clock: a timer of the page is late when nobody looks, and goes on when the sound is stopped. */
   private alarm(at: number, then: () => void) { const b = this.ctx!.createConstantSource(); b.offset.value = 0; b.connect(this.out); b.onended = () => { b.disconnect(); then(); }; b.start(); b.stop(at); return b; }
+  /** The song a page opens with, made ready before it is wanted. */
+  warm(tune: TuneName) { const t = TUNES[tune]; if (this.early) void this.unpack(t.first ?? t.songs[0]!); }
   private unpack(name: string) {
     if (this.ready?.name === name) return this.ready.buf;
     // older iPhones cannot read ogg: they get the same music in the format they know
-    const c = this.ctx!, get = async (kind: string) => { const r = await fetch(`${this.base}audio/${name}.${kind}`); if (!r.ok) throw new Error(name); return c.decodeAudioData(await r.arrayBuffer()); };
+    const c = (this.ctx ?? this.early)!, get = async (kind: string) => { const r = await fetch(`${this.base}audio/${name}.${kind}`); if (!r.ok) throw new Error(name); return c.decodeAudioData(await r.arrayBuffer()); };
     const buf: Promise<AudioBuffer | null> = get('ogg').catch(() => get('m4a')).catch(() => { if (this.ready?.buf === buf) this.ready = null; return null; });
     this.ready = { name, buf }; return buf;
   }

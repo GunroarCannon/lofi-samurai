@@ -3,6 +3,7 @@
 // takes a little longer to do it, so the bend is always one smooth curve and a change runs down the cloth like a slow wave.
 // Pure view: never touches the sim.
 import * as THREE from 'three';
+import type { Hat } from './hat';
 
 /** Where a stiff tail starts and ends on the model, in metres along the head bone's own axes. */
 export interface TailSpec { base: [number, number, number]; tip: [number, number, number]; /** Everything within this distance of the line belongs to the tail. */ radius: number }
@@ -49,9 +50,9 @@ export class Bandana {
 
   /** `vel` is the fighter's velocity (m/s), `facing` the way they look: the cloth always trails behind the head. */
   /** `hilt` and `point` are the blade in his hand: the cloth gives way to it and always lies behind it. */
-  update(dt: number, vel: THREE.Vector3, facing: number, hilt?: THREE.Vector3, point?: THREE.Vector3) {
+  update(dt: number, vel: THREE.Vector3, facing: number, hilt?: THREE.Vector3, point?: THREE.Vector3, hat?: Hat | null) {
     this.time += dt;
-    this.head.updateWorldMatrix(true, false);
+    this.head.updateWorldMatrix(true, false); if (hat && !hat.loose) hat.body.updateWorldMatrix(false, false);
     const h = this.head.matrixWorld, t = this.time;
     // the air they feel: a mild wind at their back, and their own speed, both taken up gradually
     a3.set(-facing * (1.0 + 0.25 * Math.sin(t * 0.7)) - THREE.MathUtils.clamp(vel.x, -9, 9) * 0.22, 0.05 - THREE.MathUtils.clamp(vel.y, -9, 9) * 0.16, 0);
@@ -70,7 +71,7 @@ export class Bandana {
         a3.copy(this.wind); a3.y += -0.5 + swell * 0.34 * u; a3.z += 0.16 + Math.cos(t * 1.4 - u * 2.1 + tail.phase) * 0.22 * u; a3.normalize();
         a3.multiplyScalar(give).addScaledVector(rest, 1 - give).normalize();
         d.lerp(a3, this.fresh ? 1 : 1 - Math.exp(-dt * (13 - 8.5 * u))).normalize();
-        at.addScaledVector(d, step);
+        at.addScaledVector(d, step); hat?.under(at, 0.07);
         a3.copy(at);
         if (hilt && point) {
           // how near the blade passes in the picture, and how far behind it the cloth has to be

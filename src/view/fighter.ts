@@ -793,7 +793,7 @@ export class FighterView {
     if (this.tails) {
       if (Math.abs(x - this.lastX) > 1) this.tails.settle();
       const vel = new THREE.Vector3((x - this.lastX) / Math.max(dt, 1e-3), (y - this.lastY) / Math.max(dt, 1e-3), 0);
-      this.tails.update(frozen && !cloth ? 0 : dt, vel, p.facing, this.bladeBase, this.bladeTip);
+      this.tails.update(frozen && !cloth ? 0 : dt, vel, p.facing, this.bladeBase, this.bladeTip, this.hat);
     }
     this.wave?.update(frozen ? 0 : dt, x, p.facing, dt > 0 ? THREE.MathUtils.clamp(((x - this.lastX) / dt) * p.facing, -12, 14) : 0, y, this.inkV);
     this.lastX = x; this.lastY = y;

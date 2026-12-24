@@ -130,6 +130,8 @@ export class Scene {
   loud = 1;
   private at = -1; private t = 0; private cues: { left: number; run: () => void }[] = [];
   over = false; private beds = new Set<string>();
+  /** How far each of them has stepped off the line, and where that was. */
+  private off = [0, 0]; private seen = [0, 0];
   constructor(readonly l: Lab, private acts: Act[], private then: () => void) { this.next(); }
   /** Something that goes on as long as this picture does: a fire, the wind. */
   bed(file: string, vol: number, rate = 1, cut = 18000) { this.beds.add(file); this.l.sound.loop(`scene:${file}`, file, vol, rate, cut); }
@@ -146,7 +148,10 @@ export class Scene {
     // what goes on into the next picture is not begun again
     const old = this.beds; this.beds = new Set(); a.cue?.(this); a.heard?.(this); for (const f of old) if (!this.beds.has(f)) this.l.sound.loop(`scene:${f}`, f, 0); a.tick?.(this, 0); this.place(0);
   }
-  private end() { if (this.over) return; this.over = true; this.quiet(); if (this.l.capsule.on && !this.l.capsule.open) this.l.capsule.clear(); for (const i of [0, 1]) this.l.viewOf(i).depth = 0; const f = this.l.game.f; f.forEach((p, i) => { p.y = 0; p.vx = 0; p.state = 'idle'; p.facing = i ? -1 : 1; }); this.then(); }
+  private end() { if (this.over) return; this.over = true; this.quiet(); if (this.l.capsule.on && !this.l.capsule.open) this.l.capsule.clear();
+    // nobody speaks after these two: who sank stays down, and who walked off stays where he is, until the next picture covers it
+    if (this.acts === SINKING || this.acts === LEAVING) { this.then(); return; }
+    for (const i of [0, 1]) this.l.viewOf(i).depth = 0; const f = this.l.game.f; f.forEach((p, i) => { p.y = 0; p.vx = 0; p.state = 'idle'; p.facing = i ? -1 : 1; }); this.then(); }
   /** Straight to the talking; where a story is being told, only to its next line. */
   skip() { while (this.acts[this.at]!.say && this.at + 1 < this.acts.length && !this.acts[this.at + 1]!.say) this.at++; if (this.acts[this.at]!.say || this.acts === PROLOGUE) { if (this.t > 0.25 || this.at) this.next(); } else this.end(); }
 
@@ -192,17 +197,18 @@ export class Scene {
       if (d.as === 'drop' && this.t < 1.5) p.state = 'crouch';
       const v = l.viewOf(d.who) as Actor & { heading?: number | null };
       if (d.deep) { const n = Math.min(1, t / Math.max(0.01, (Math.abs(d.deep[1] - d.deep[0])) / (d.pace ?? PACE))); v.depth = d.deep[0] + (d.deep[1] - d.deep[0]) * n; if (n < 1 && t > 0) { p.state = 'walkF'; p.vx = 19; } v.heading = d.deep[1] < d.deep[0] ? Math.PI : 0; }
-      else v.depth = d.near ?? (d.tiptoe ? -0.75 : this.aside(d.who, walking, way * k, way * (1 - k), to)); (v as { stroll?: boolean }).stroll = true;
+      else v.depth = d.near ?? (d.tiptoe ? -0.75 : this.aside(d.who, d.from, to, way * k)); (v as { stroll?: boolean }).stroll = true;
       if (d.tiptoe) { p.x = Math.round((d.from - Picture.tiptoe(this.t, d.tiptoe)) * 1000); p.facing = -1; if (Picture.moving(this.t)) { p.state = 'walkF'; p.vx = -20; } (v as { sneak?: number }).sneak = 0.35; }
     }
   }
-  /** Whoever is walking goes round the one who stands there, on the side of the viewer: nobody passes through anybody. */
-  private aside(who: 0 | 1, walking: boolean, done: number, left: number, to: number) {
-    const f = this.l.game.f, p = f[who], o = f[1 - who as 0 | 1]!; if (Math.abs(p.y - o.y) > 1500 || (!walking && who === 1)) return 0;
-    const room = (ROSTER[p.char]!.half + ROSTER[o.char]!.half) / 1000 + 0.3, gap = Math.abs(p.x - o.x) / 1000, k = Math.max(0, Math.min(1, (room + 0.75 - gap) / 0.75));
-    // off the line and back onto it while he is still walking, so nobody slides sideways once he stands
-    const ease = (q: number) => { const t = Math.min(1, q / 0.8); return t * t * (3 - 2 * t); }, stays = Math.abs(to - o.x / 1000) < room;
-    return walking || gap < room ? k * k * (3 - 2 * k) * room * ease(done) * (stays ? 1 : ease(left)) : 0;
+  /** Whoever walks past somebody goes round them, on the side of the viewer: nobody passes through anybody. Once off the line he keeps to it and
+   *  just walks on: nobody sensible goes back to a line that only he can see. Who stops before he gets there never leaves it. */
+  private aside(who: 0 | 1, from: number, to: number, done: number) {
+    const f = this.l.game.f, p = f[who], o = f[1 - who as 0 | 1]!, x = p.x / 1000, there = o.x / 1000;
+    if (Math.abs(x - this.seen[who]!) > 0.4) this.off[who] = 0; this.seen[who] = x;
+    if (Math.abs(p.y - o.y) > 1500 || (from - there) * (to - there) >= 0) return this.off[who]!;
+    const room = (ROSTER[p.char]!.half + ROSTER[o.char]!.half) / 1000 + 0.3, k = Math.max(0, Math.min(1, (room + 0.75 - Math.abs(x - there)) / 0.75)), t = Math.min(1, done / 0.8);
+    return (this.off[who] = Math.max(this.off[who]!, k * k * (3 - 2 * k) * room * t * t * (3 - 2 * t)));
   }
   /** A foot comes down on whatever is there. */
   foot(i: number) {

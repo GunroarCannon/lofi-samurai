@@ -8,7 +8,7 @@ export function dice(seed: number) {
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }
 
-const at = (p: P[], t: number): P => {
+export const at = (p: P[], t: number): P => {
   const n = p.length - 1, i = Math.min(n - 1, Math.floor(t * n)), k = t * n - i;
   const a = p[Math.max(0, i - 1)]!, b = p[i]!, c = p[i + 1]!, d = p[Math.min(n, i + 2)]!;
   const f = (w: number, x: number, y: number, z: number) => 0.5 * (2 * x + (y - w) * k + (2 * w - 5 * x + 4 * y - z) * k * k + (3 * x - w - 3 * y + z) * k ** 3);

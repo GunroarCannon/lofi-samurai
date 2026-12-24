@@ -13,6 +13,8 @@ export class Hat {
   private v = new THREE.Vector3(); private spin = 0; private tumble = 0; private lean = new THREE.Vector3();
   private seat = new THREE.Vector3(); private set = new THREE.Quaternion(); private size = 1;
   private half = 0; private hops = 0;
+  /** How far the brim reaches from its middle, and how high the crown stands over it, in metres. */
+  private wide = 0; private tall = 0;
   private q = new THREE.Quaternion(); private u = new THREE.Vector3();
   /** When it touches the floor. */
   onLand: (x: number, z: number) => void = () => {};
@@ -21,6 +23,7 @@ export class Hat {
   constructor(model: THREE.Object3D, width: number, private head: THREE.Object3D, at: THREE.Vector3, back: number, outline: string, readonly hard = false) {
     const box = new THREE.Box3().setFromObject(model);
     model.scale.multiplyScalar(width / (box.max.x - box.min.x));
+    this.wide = width / 2; this.tall = ((box.max.y - box.min.y) * width) / (box.max.x - box.min.x);
     this.body.add(model);
     // a helmet turns round its own middle, not round its rim
     if (hard) { this.half = ((box.max.y - box.min.y) * width) / (box.max.x - box.min.x) / 2; model.position.y -= this.half; }
@@ -40,6 +43,14 @@ export class Hat {
   }
 
   wear() { this.loose = this.lying = this.bounced = false; this.hops = 0; this.head.add(this.body); this.body.position.copy(this.seat); this.body.quaternion.copy(this.set); this.body.scale.setScalar(this.size); }
+
+  /** Cloth cannot go through straw: pushes a point in the world down until it is inside the crown or below the brim, `thick` away from it. */
+  under(p: THREE.Vector3, thick: number) {
+    if (this.loose) return;
+    const e = this.body.matrixWorld.elements, l = Math.hypot(e[4]!, e[5]!, e[6]!) || 1, ux = e[4]! / l, uy = e[5]! / l, uz = e[6]! / l, dx = p.x - e[12]!, dy = p.y - e[13]!, dz = p.z - e[14]!;
+    const high = dx * ux + dy * uy + dz * uz, far = Math.hypot(dx - ux * high, dy - uy * high, dz - uz * high), over = high - (this.tall * Math.max(0, 1 - far / this.wide) - thick);
+    if (over > 0) { p.x -= ux * over; p.y -= uy * over; p.z -= uz * over; }
+  }
 
   /** Off it goes, along `dir`, into `stage`. */
   knock(stage: THREE.Object3D, dir: number, power = 1) {

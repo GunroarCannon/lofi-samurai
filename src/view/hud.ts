@@ -1,6 +1,7 @@
 // Everything flat on top of the fight: blades of health, the ink clock, calls, names of moves, and every screen.
 // Reads the sim, never writes it. Nothing simply appears: it is cut in, thrown in, or grows out of something. And once it
 // has landed it holds still. Big things sit on the thirds of the frame, never in its middle.
+import type { Tip } from '../tips';
 import gsap from 'gsap';
 import type { Step } from '../lesson';
 import { Game, MAX_METER, ROUNDS_TO_WIN, ROUND_TIME } from '../sim/game';
@@ -309,6 +310,12 @@ export class Hud {
     ring.style.setProperty('--left', '0');
     return (k: number) => { gsap.to(at, { v: k, duration: 0.35, ease: 'power2.out', overwrite: true, onUpdate: () => { ring.style.setProperty('--left', String(at.v)); n.textContent = String(Math.round(at.v * 100)); } }); };
   }
+  /** Everything is in. Black, and one thing to do: browsers allow no sound before a press. */
+  ready() {
+    const s = this.open('load begin', `<div class="go"><i class="ink"></i><span>${both('CLICK', 'TAP')} TO CONTINUE</span></div>`), q = gsap.utils.selector(s);
+    this.tl = gsap.timeline().fromTo(q('.ink'), { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: 'expo.out' }).fromTo(q('span'), { yPercent: 160 }, { yPercent: 0, duration: 0.25, ease: 'back.out(2)' }, 0.12)
+      .fromTo(q('.go'), { scale: 1 }, { scale: 1.05, duration: 0.7, ease: 'sine.inOut', repeat: -1, yoyo: true }, 0.8);
+  }
   error(text: string) { this.open('load', `<p>${text}</p>`); }
 
   /** The opening. A press while it plays jumps to its end; the next one goes on. */
@@ -320,7 +327,7 @@ export class Hud {
       .fromTo(q('.go .ink'), { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: 'expo.out' }, '<')
       .fromTo(q('.go span'), { yPercent: 160 }, { yPercent: 0, duration: 0.25, ease: 'back.out(2)' }, '<0.08');
     if (skip) tl.progress(1);
-    return { done: () => tl.progress() >= 1, skip: () => tl.progress(1) };
+    return { done: () => tl.progress() >= 1, skip: () => tl.progress(1), /** Nothing but black behind the letters: the place need not be drawn. */ dark: () => tl.time() > 0.2 && tl.time() < tl.labels.stamp! + 0.05 };
   }
   /** Where the S sits on screen, 0..1: the way out of the title goes through it. */
   logoAt(): P { const b = this.screen?.querySelector('canvas.s')?.getBoundingClientRect(); return b ? [(b.left + b.width * 0.4) / innerWidth, (b.top + b.height * 0.3) / innerHeight] : [0.3, 0.6]; }
@@ -535,13 +542,14 @@ export class Hud {
 
   /** A line that says how something is set, after it has been changed. */
   relabel(i: number, text: string) { const e = this.items?.els[i]?.querySelector('span'); if (e) { e.textContent = text; gsap.fromTo(e, { y: -10 }, { y: 0, duration: 0.18, ease: 'back.out(3)' }); } }
-  result(won: boolean, stats: [string, string][], list: Item[], word = won ? 'WIN' : 'LOSE') {
-    const s = this.open(`result ${stats.length > 6 ? 'many' : ''}`, `<h2 class="worn">${letters(word, 0.9)}</h2><div class="stats">${stats.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div><nav></nav>`), q = gsap.utils.selector(s);
+  result(won: boolean, stats: [string, string][], list: Item[], word = won ? 'WIN' : 'LOSE', tip?: Tip) {
+    const s = this.open(`result ${stats.length > 6 ? 'many' : ''}`, `<h2 class="worn">${letters(word, 0.9)}</h2><div class="stats">${stats.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div><nav></nav>${tip ? `<div class="tip"><i class="ink"></i><h4>${tip.title}<span class="keys">${glyphs(tip.keys)}</span></h4><p>${tip.text}</p></div>` : ''}`), q = gsap.utils.selector(s);
     const els = this.menu(s.querySelector('nav')!, list), now = this.seen(); if (stats.length <= 6) { this.deaf = now + 900; this.deafEnd = now + 3000; }
     this.tl = gsap.timeline({ delay: 0.3 })
       .fromTo(q('h2 .l u'), { yPercent: won ? 260 : -260, rotation: (i: number) => (i % 2 ? 40 : -30), scale: 1.6 }, { yPercent: 0, rotation: 0, scale: 1, duration: 0.42, stagger: 0.05, ease: won ? 'back.out(1.8)' : 'bounce.out' })
       .fromTo(q('.stats > div'), { x: -500, rotation: -20 }, { x: 0, rotation: 0, duration: 0.32, stagger: 0.08, ease: 'back.out(1.5)' }, '<0.25')
       .fromTo(els, { x: -640, rotation: -8 }, { x: 0, rotation: 0, duration: 0.34, stagger: 0.07, ease: 'back.out(1.3)' }, '<0.2');
+    if (tip) this.tl.fromTo(q('.tip'), { x: 900, rotation: 7 }, { x: 0, rotation: -1.5, duration: 0.36, ease: 'back.out(1.4)' }, '<0.15');
     return { note: (i: number, html: string) => { const n = els[i]?.querySelector('small'); if (n) { n.innerHTML = html; gsap.fromTo(n, { scale: 1.2 }, { scale: 1, duration: 0.25, ease: 'back.out(3)' }); } } };
   }
   // ---------------------------------------------------------------- the keys at the end of an ultimate
@@ -638,11 +646,11 @@ export class Hud {
     const o = this.over = el('over moves', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters(def.name, 0.7)}</h2>
       <div class="cols"><section class="s1"><h4>STRINGS</h4><ul>${def.strings.map((s) => one(s.keys, s.name, s.note)).join('')}</ul></section>
       <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${one('jk', n['8K']!, 'On the ground.')}${one('k', n.jK!, 'In the air.')}</ul>
-      <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul></section>
+      <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul>${heap()}</section>
       <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('D')}${key('D')} double tap to dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
     const b = o.querySelector<HTMLElement>('.back')!;
     b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
-    this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0);
+    this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0); spill(o);
     gsap.timeline()
       .fromTo(q('.veil'), { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0)
       .fromTo(q('.band'), { scaleX: 0, rotation: 8 }, { scaleX: 1, rotation: 0, duration: 0.34, ease: 'expo.out' }, 0)

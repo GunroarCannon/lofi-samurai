@@ -49,13 +49,14 @@ const RESULT = `!!document.querySelector('.result h2')`, FIGHT = `!document.quer
 async function mash(b, over) {
   const any = (n) => Math.floor(Math.random() * n), side = b.name === 'host' ? ['KeyD', 'KeyA'] : ['KeyA', 'KeyD'];
   const finger = async (x, y, x2 = x, y2 = y) => { await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await sleep(30); if (x2 !== x || y2 !== y) await b.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x2, y: y2, id: 1 }] }); await sleep(x2 !== x ? 320 : 40); await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
-  while (!over.now) {
+  // whoever sees the result stops at once: on a slow computer the other side is seconds behind, and going on would press REMATCH
+  while (!over.now && !(await b.run(RESULT))) {
     if (b.touch) {
       const pads = await b.run(`[...document.querySelectorAll('.touch .act')].map(e=>{const r=e.getBoundingClientRect();return [e.className,r.x+r.width/2,r.y+r.height/2]})`) ?? [];
       if (any(3) === 0) await finger(260, 200, 140, 200); else { const p = pads[any(pads.length)] ?? ['?', b.w - 90, b.h - 70]; await finger(p[1], p[2]); }
     } else {
       const go = any(6); if (go < 3) await b.key('keyDown', side[0]); else if (go === 3) await b.key('keyDown', side[1]); else if (go === 4) await b.press('KeyW');
-      for (let i = 0; i < 2 + any(3); i++) { await b.press(any(4) ? 'KeyJ' : 'KeyK'); await sleep(60 + any(90)); }
+      for (let i = 0; i < 2 + any(3); i++) { if (over.now) break; await b.press(any(4) ? 'KeyJ' : 'KeyK'); await sleep(60 + any(90)); }
       await b.key('keyUp', side[0]); await b.key('keyUp', side[1]);
     }
     await sleep(30 + any(60));
@@ -84,12 +85,15 @@ let ok = false;
 const guard = setTimeout(async () => { say('gave up after 11 minutes'); for (const b of open) await b.kill(); process.exit(1); }, 660000);
 try {
   const host = await browser('host', '/', false);
-  await host.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500);
+  // everybody starts on a black page and lets the sound in with a press
+  const begin = async (b) => { await b.until('the black page', `!!document.querySelector('.begin .go')`, 60); await sleep(600); await b.press('Space'); };
+  await begin(host); await host.until('the title', `!!document.querySelector('.title .logo')`, 60); await sleep(3500);
   for (let i = 0; i < 8 && !(await host.run(`[...document.querySelectorAll('nav .item')].length>2`)); i++) { await host.press('Space'); await sleep(1500); }
   await host.choose('FIGHT'); await host.choose('TWO PLAYERS'); await host.choose('MAKE A ROOM');
   await host.until('a room code', `/^[A-Z]{4}$/.test((document.querySelector('.rite h2')?.textContent??'').replace(/\\s/g,''))`);
   const code = (await host.head()).replace(/\s/g, ''); await sleep(2500); say('room', code);
   const guest = await browser('guest', `/?room=${code}`, phone), pair = [host, guest];
+  await begin(guest);
   await Promise.all(pair.map((b) => b.until('the fighter page', `!!document.querySelector('.pickp .tile')`, 60))); say('both on the fighter page:', await guest.run(ROAD));
   await sleep(2500); await host.press('KeyD'); await sleep(600);
   await Promise.all(pair.map((b) => b.shot(`pick-${b.name}`)));

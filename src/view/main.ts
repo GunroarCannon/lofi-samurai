@@ -34,6 +34,8 @@ import { PRINT, burst } from './print';
 import { Act, ENDING, LEAVING, MARKET, OPENING, PROLOGUE, SINKING, Scene } from './scenes';
 import { Effects, SlashTrail, StageWord } from './fx';
 import { Hud, Item, TOUCH, TRAITS, spell } from './hud';
+import { inkLogo } from './logo';
+import { tipFor } from '../tips';
 import { Post } from './post';
 import { Select } from './select';
 import { Stage } from './stage';
@@ -47,7 +49,7 @@ const CAST = ['lofi', 'fud', 'blub', 'sudeng', 'walrus', 'blast', 'bear', 'tryha
 /** The same body in another temper. They turn up in the story; nobody can choose them. */
 const FORMS: Record<string, string> = { fud: 'fomo', blub: 'deep', sudeng: 'lava', walrus: 'backup', tryhard: 'harder' };
 const STEP = 1 / 60;
-type Mode = 'where' | 'play' | 'wall' | 'rite' | 'loading' | 'title' | 'menu' | 'pick' | 'talk' | 'vs' | 'fight' | 'result' | 'end' | 'lab';
+type Mode = 'ready' | 'where' | 'play' | 'wall' | 'rite' | 'loading' | 'title' | 'menu' | 'pick' | 'talk' | 'vs' | 'fight' | 'result' | 'end' | 'lab';
 /** One fight and what it is for. */
 interface Bout { kind: 'versus' | 'story' | 'lesson' | 'demo' | 'arcade' | 'local' | 'online'; seed?: number; you: string; foe: string; level: number; bars?: number; ghost?: boolean; chapter?: number; /** Both are alight from the first moment. */ ablaze?: boolean; /** Full aura, agreed on over the network. */ glow?: boolean; /** Where, when it is not at the rival's own place. */ place?: string; then?: () => void }
 
@@ -158,7 +160,8 @@ const bodies = new Map<string, Promise<[GLTF, ConstructorParameters<typeof Fight
 /** The model and motions a fighter wears; second forms wear someone else's. */
 function bodyOf(id: string) {
   const file = LOOKS[id]!.body ?? id; let p = bodies.get(file);
-  if (!p) { p = Promise.all([loader.loadAsync(`${BASE}fighters/${file}.glb`).then(TOUCH ? lighter : (g) => g), fetch(`${BASE}fighters/${file}.json`).then((q) => q.json())]); bodies.set(file, p); }
+  // the file may come in at any time; taking it apart is what holds up the picture
+  if (!p) { p = Promise.all([fetch(`${BASE}fighters/${file}.glb`).then((r) => { if (!r.ok) throw new Error(file); return r.arrayBuffer(); }).then(async (b) => { await calm(); return loader.parseAsync(b, `${BASE}fighters/`); }).then(TOUCH ? lighter : (g) => g), fetch(`${BASE}fighters/${file}.json`).then((q) => q.json())]); bodies.set(file, p); }
   return p;
 }
 /** A phone has little memory for pictures and a small screen: half the size is a quarter of the memory. */
@@ -188,8 +191,8 @@ async function fetchFighter(id: string) {
   });
   portrait(id);
 }
-/** Heavy work waits until no fight is on. */
-async function calm() { while (mode === 'fight') await new Promise((r) => setTimeout(r, 400)); await new Promise((r) => setTimeout(r)); }
+/** Heavy work waits until no fight is on, and until the logo has been painted. */
+async function calm() { while (mode === 'fight' || (mode === 'title' && !!opening && !opening.done())) await new Promise((r) => setTimeout(r, 400)); await new Promise((r) => setTimeout(r)); }
 /** Run this once these fighters are in, with the loading ring up if they are late. */
 function withThem(ids: string[], then: () => void) {
   if (ids.every((i) => here.has(i))) { then(); return; }
@@ -218,7 +221,7 @@ async function load() {
   post.warm();
 }
 /** A phone only takes the second forms when they are really met. */
-async function loadTheRest() { for (const id of ['dummy', 'blub', 'sudeng', 'walrus', 'blast', 'bear', 'tryhard', ...(TOUCH ? [] : Object.values(FORMS))]) { try { await ensure(id); } catch (e) { console.error(id, e); } } }
+async function loadTheRest() { for (const id of ['dummy', 'blub', 'sudeng', 'walrus', 'blast', 'bear', 'tryhard', ...(TOUCH ? [] : Object.values(FORMS))]) { try { await calm(); await ensure(id); } catch (e) { console.error(id, e); } } }
 
 /** A close picture of one fighter, taken off screen: the whole head, its middle at [across, down] of the picture, looking `turn` radians to the right. */
 function still(i: number, w: number, h: number, room: number, at: [number, number], turn = 0.6, page: string | null = null) {
@@ -261,7 +264,7 @@ function blank() { acting?.quiet(); acting = null; staging.clear(); picture.clea
 // ---------------------------------------------------------------- screens
 /** Everyone on this page is a black shape. */
 let black = false;
-let opening: { done: () => boolean; skip: () => void } | null = null;
+let opening: { done: () => boolean; skip: () => void; dark: () => boolean } | null = null;
 /** How a poster is framed: the face on the crossing of the right and upper third lines. */
 function thirds(dist: number, fov: number, face: number) { const hh = dist * Math.tan((fov * Math.PI) / 360), wide = camera.aspect > 1.15; return { x: wide ? (hh * camera.aspect) / 3 : 0, look: face - hh / 3 }; }
 let frameDist = 1.9;
@@ -277,6 +280,9 @@ function hero(char: string, dist: number) {
 /** The title pushes him further right: the name needs the room. */
 let aside = 0;
 
+/** Loaded, and black: the first press lets the sound in, and only then does anything begin. */
+let onReady: () => void = () => {};
+function toReady(then: () => void) { inkLogo(); sound.warm('menu'); blank(); mode = 'ready'; hud.ready(); onReady = then; }
 function toTitle(quick = false) {
   blank(); mode = 'title'; hero('lofi', 2.15); black = true; if (camera.aspect > 1.15) { aside = 0.3; game.f[0].x += 300; }
   sound.music('menu');
@@ -338,6 +344,9 @@ const steady = director.calm; settle();
 const stats = readStats(keep.get('stats')); let unsaved = 0;
 /** The same, of this fight alone: a ghost is made as good as its player was. */
 let tally = readStats(null);
+/** Fights lost in this visit; each one is answered with something to try. */
+let beaten = 0;
+const advice = (g: Game) => { const h = g.f[you]!.habits; return tipFor(h.blocked ?? 0, h.parry ?? 0, beaten++); };
 const jot = () => { unsaved = 0; keep.set('stats', JSON.stringify({ ...stats, time: Math.round(stats.time) })); };
 addEventListener('pagehide', jot);
 function toMe() {
@@ -461,7 +470,7 @@ function runResult(g: Game, won: boolean) {
   const list: Item[] = [{ label: 'AGAIN', run: () => { sound.pick(); go('brush', () => startArcade(r.you)); } }, { label: 'FIGHTERS', run: () => { sound.pick(); against = 'arcade'; go('shatter', () => toSelect()); } }, { label: 'MAIN MENU', run: () => { sound.pick(); go('shatter', () => toMenu(), [0.7, 0.4]); } }];
   if (r.score > 0) list.splice(1, 0, { label: 'SIGN THE WALL', note: 'Your three letters, where every player can see them.', run: () => { sound.pick(); go('cut', () => toSign('run', r.score, null)); } });
   if (r.at >= r.order.length && unwritten()) list.splice(-1, 0, { label: 'KEEP THE CLEAR', note: 'In a wallet of your own, if you want one.', run: () => { sound.pick(); go('cut', toPurse); } });
-  hud.result(record, [['score', String(r.score)], ['beaten', String(r.at)], [record ? 'was the best' : 'best', String(best)]], list, record ? 'BEST' : 'LOSE');
+  hud.result(record, [['score', String(r.score)], ['beaten', String(r.at)], [record ? 'was the best' : 'best', String(best)]], list, record ? 'BEST' : 'LOSE', record ? undefined : advice(g));
 }
 
 // ---------------------------------------------------------------- two players
@@ -705,7 +714,7 @@ function toResult() {
     { label: 'MAIN MENU', run: () => { sound.pick(); go('shatter', () => toMenu(), [0.7, 0.4]); } },
     { label: 'SEND YOUR GHOST', note: 'Whoever opens the link has to fight you.', run: () => { sound.pick(); go('cut', () => rite(f.char === g.f[0].char ? f.char : String(g.f[0].char))); } },
   ];
-  hud.result(won, [['rounds', `${g.wins[0]}-${g.wins[1]}`], ['best combo', String(combo)], ['seconds', String(time)]], list, b.kind === 'local' ? (left ? 'PLAYER 1' : 'PLAYER 2') : won ? 'WIN' : 'LOSE');
+  hud.result(won, [['rounds', `${g.wins[0]}-${g.wins[1]}`], ['best combo', String(combo)], ['seconds', String(time)]], list, b.kind === 'local' ? (left ? 'PLAYER 1' : 'PLAYER 2') : won ? 'WIN' : 'LOSE', b.kind === 'local' || won ? undefined : advice(g));
 }
 
 /** The ghost leaves the body: darkness, his shape torn off him again and again, and a pillar of light that takes it away. */
@@ -1131,7 +1140,8 @@ function presses(dt: number) {
   screenAge += dt; controls.read();
   const any = advance; advance = false;
   if (!any || wipe.busy || hud.overlayOpen) return;
-  if (mode === 'title' && opening) { if (opening.done()) go('dive', () => toMenu(), hud.logoAt()); else opening.skip(); }
+  if (mode === 'ready') { sound.pick(); onReady(); }
+  else if (mode === 'title' && opening) { if (opening.done()) go('dive', () => toMenu(), hud.logoAt()); else opening.skip(); }
   else if (mode === 'talk' && reading) { if (screenAge > 0.5) reading(); }
   else if (mode === 'talk' && acting) acting.skip();
   else if (mode === 'talk' && talking) { if (talking.now?.done()) nextLine(); else talking.now?.skip(); }
@@ -1193,6 +1203,7 @@ function render(dt: number) {
     acc += dt; while (acc >= STEP && playing) { acc -= STEP; playing.tick(controls.read()); }
     playing?.draw(dt);
   } else { presses(dt); acting?.update(dt); picture.update(dt); }
+  if (mode === 'ready' || (mode === 'title' && opening?.dark())) return;
   draw(dt, dt * speed); hum(); sound.breathe(dt);
   // over your own head, while there is a fight to follow
   const mark = mode === 'fight' && bout.kind !== 'demo' && bout.kind !== 'local' && game.phase === 'fight' && !director.busy && game.freeze === 0 && !game.qte && !wipe.busy;
@@ -1316,7 +1327,7 @@ director.both = () => ((mode === 'fight' && !leaving()) || mode === 'lab' ? game
 load().then(async () => {
   if (LAB) { const { startLab } = await import('./lab'); startLab(lab); }
   else if (DEMO) { bout = { kind: 'demo', you: params.get('a') ?? 'lofi', foe: params.get('b') ?? 'fud', level: 6 }; toFight(); }
-  else { const c = asCode(params.get('room')); if (c) toRoom(false, c); else toTitle(); }
+  else { const c = asCode(params.get('room')); toReady(() => { if (c) toRoom(false, c); else toTitle(); }); }
   void loadTheRest();
   requestAnimationFrame((t) => { last = t; frame(t); });
 }).catch((e) => { console.error(e); hud.error('Loading failed. Reload the page.'); });
@@ -1325,6 +1336,6 @@ if (import.meta.env.DEV) {
   // stepping by hand for checks: stop, then advance n frames and draw one picture
   Object.assign(window, { __lofi: Object.assign(lab, {
     stop() { stopped = true; }, start() { if (stopped) { stopped = false; last = performance.now(); requestAnimationFrame(frame); } },
-    advance(n = 1) { const q = lab.quick; lab.quick = true; for (let i = 1; i < n; i++) render(STEP); lab.quick = q; render(STEP); }, pauseGame: pause, still,
+    advance(n = 1) { const q = lab.quick; lab.quick = true; for (let i = 1; i < n; i++) render(STEP); lab.quick = q; render(STEP); }, pauseGame: pause, still, act, scenes: { LEAVING, SINKING },
   }) });
 }

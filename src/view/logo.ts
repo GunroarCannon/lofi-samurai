@@ -1,7 +1,7 @@
 // The logo, after the owner's sketch, painted by hand: every letter is strokes of a loaded brush, none of it is a font.
 // LOFI is written small in the dark, one great S is painted round it and stamped down, AMURAI is cut in beside its blade.
 import gsap from 'gsap';
-import { P, canvas, dice, paint } from './brush';
+import { P, at, canvas, dice, paint } from './brush';
 
 const INK = '#040a18', SNOW = '#f4fcff', ICE = '#a9e2ff';
 /** Pressure through keys [when, how hard]. */
@@ -43,21 +43,42 @@ const AMURAI: [string, number, number, number, number][] = [['A', 930, 250, 0.98
 
 export const logoHtml = () => '<div class="logo" role="img" aria-label="Lofi Samurai"><div class="word"><canvas class="drops"></canvas><canvas class="s"></canvas><canvas class="lofi"></canvas><div class="amurai"></div></div></div>';
 
-/** Paints the logo and says when to do it. */
+/** What is painted once and shown many times. The animation only uncovers it: a brush of seventy hairs is too slow to paint sixty times a second. */
+const done = new Map<string, HTMLCanvasElement>();
+function once(name: string, w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) { let c = done.get(name); if (!c) { const [k, x] = canvas(w, h); draw(x); done.set(name, c = k); } return c; }
+const MARKS = LOFI.flatMap(([ch, x, y], i) => LETTERS[ch]!.marks.map((m, k) => ({ x, y, m, seed: 60 + i * 7 + k })));
+const small = (color: string) => once(`lofi${color}`, 1040, 420, (x) => { for (const k of MARKS) { x.save(); x.translate(k.x, k.y); paint(x, k.m.pts, { width: k.m.w, color, seed: k.seed, press: k.m.press, dry: 0.2 }); x.restore(); } });
+// the brush swells past the line it follows: the sheet has a wide margin so nothing is cut off
+const great = () => once('s', 1160, 1240, (x) => { x.translate(60, 110); paint(x, S.map(([a, b]) => [a + 18, b + 24] as P), { width: 318, color: INK, seed: 5, press: S_PRESS, dry: 0.3 }); paint(x, S, { width: 300, color: SNOW, seed: 5, press: S_PRESS, dry: 0.34 }); });
+const cast = (i: number) => { const ch = AMURAI[i]![0], l = LETTERS[ch]!; return once(`${ch}${i}`, l.w + 80, l.h + 80, (x) => x.drawImage(letter(ch, 100 + i * 11, SNOW, 30), 0, 0)); };
+/** Paints all of it, before anybody looks. */
+export function inkLogo() { small(ICE); small(INK); great(); AMURAI.forEach((_, i) => cast(i)); }
+/** Lays down where the brush has been: `lanes` strokes side by side that end at different places, so the wet end is torn and not cut. */
+function uncover(x: CanvasRenderingContext2D, pts: P[], width: number, t: number, lanes: number) {
+  const n = 40, line = Array.from({ length: n + 1 }, (_, i) => at(pts, i / n)); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#000'; x.lineWidth = lanes > 1 ? (width / lanes) * 1.7 : width;
+  for (let l = 0; l < lanes; l++) {
+    const side = lanes > 1 ? (l / (lanes - 1) - 0.5) * width : 0, end = Math.max(0, t >= 1 ? 1 : t - ((l * 5) % 7) * 0.011) * n; x.beginPath();
+    for (let i = 0; i <= Math.ceil(end); i++) {
+      const k = Math.min(i, end), f = Math.min(n - 1, Math.floor(k)), a = line[f]!, b = line[f + 1]!, u = k - f, len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const px = a[0] + (b[0] - a[0]) * u - ((b[1] - a[1]) / len) * side, py = a[1] + (b[1] - a[1]) * u + ((b[0] - a[0]) / len) * side; if (i) x.lineTo(px, py); else x.moveTo(px, py);
+    }
+    x.stroke();
+  }
+}
+
+/** Shows the logo and says when to do it. */
 export class Logo {
   private s: CanvasRenderingContext2D; private lofi: CanvasRenderingContext2D;
-  private marks: { x: number; y: number; m: Mark; seed: number }[] = [];
 
   constructor(private root: HTMLElement) {
     const get = (c: string, w: number, h: number) => { const k = root.querySelector<HTMLCanvasElement>(`canvas.${c}`)!; k.width = w; k.height = h; return k.getContext('2d')!; };
     this.s = get('s', 1160, 1240); this.lofi = get('lofi', 1040, 420);
-    LOFI.forEach(([ch, x, y], i) => LETTERS[ch]!.marks.forEach((m, k) => this.marks.push({ x, y, m, seed: 60 + i * 7 + k })));
     // drops thrown off by the stamp: many tiny, a few fat, none round
     const d = get('drops', 1160, 1240), r = dice(9); d.fillStyle = SNOW; d.translate(60, 110);
     for (let i = 0; i < 90; i++) { const a = r() * 6.283, far = 330 + r() ** 0.6 * 250, q = 2 + r() ** 5 * 34; d.save(); d.translate(480 + Math.cos(a) * far * 1.02, 500 + Math.sin(a) * far * 0.95); d.rotate(a); d.beginPath(); d.ellipse(0, 0, q * (1.2 + r() * 2), q * 0.7, 0, 0, 6.3); d.fill(); d.restore(); }
     const box = root.querySelector('.amurai')!;
-    AMURAI.forEach(([ch, x, y, size, turn], i) => {
-      const c = letter(ch, 100 + i * 11, SNOW, 30), e = document.createElement('div'); e.className = 'ch';
+    AMURAI.forEach(([, x, y, size, turn], i) => {
+      const from = cast(i), [c, k] = canvas(from.width, from.height), e = document.createElement('div'); k.drawImage(from, 0, 0); e.className = 'ch';
       e.style.cssText = `left:${((x - 40) / 2560) * 100}%;top:${((y - 40) / 1060) * 100}%;width:${((c.width * size) / 2560) * 100}%;rotate:${turn}deg`;
       e.append(c); box.append(e);
     });
@@ -65,16 +86,14 @@ export class Logo {
 
   /** LOFI, stroke by stroke: t runs over all of it. */
   private write(t: number, color = ICE) {
-    const x = this.lofi, at = t * this.marks.length;
-    x.clearRect(0, 0, 1040, 420);
-    this.marks.forEach((k, i) => { const up = Math.max(0, Math.min(1, at - i)); if (up <= 0) return; x.save(); x.translate(k.x, k.y); paint(x, k.m.pts, { width: k.m.w, color, seed: k.seed, press: k.m.press, dry: 0.2, upTo: up }); x.restore(); });
+    const x = this.lofi, on = t * MARKS.length; x.clearRect(0, 0, 1040, 420); if (t <= 0) return;
+    if (t < 1) { MARKS.forEach((k, i) => { const up = Math.min(1, on - i); if (up <= 0) return; x.save(); x.translate(k.x, k.y); uncover(x, k.m.pts, k.m.w * 1.5, up, 1); x.restore(); }); x.globalCompositeOperation = 'source-in'; }
+    x.drawImage(small(color), 0, 0); x.globalCompositeOperation = 'source-over';
   }
   private brush(t: number) {
-    // the brush swells past the line it follows: the sheet has a wide margin so nothing is cut off
-    const x = this.s;
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 1160, 1240); x.translate(60, 110);
-    paint(x, S.map(([a, b]) => [a + 18, b + 24] as P), { width: 318, color: INK, seed: 5, press: S_PRESS, dry: 0.3, upTo: t });
-    paint(x, S, { width: 300, color: SNOW, seed: 5, press: S_PRESS, dry: 0.34, upTo: t });
+    const x = this.s; x.clearRect(0, 0, 1160, 1240); if (t <= 0) return;
+    if (t < 1) { x.save(); x.translate(66, 118); uncover(x, S, 330, t, 7); x.restore(); x.globalCompositeOperation = 'source-in'; }
+    x.drawImage(great(), 0, 0); x.globalCompositeOperation = 'source-over';
   }
 
   /** All of it at once, for the corner of a page. */

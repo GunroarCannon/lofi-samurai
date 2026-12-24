@@ -39,7 +39,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: +width, height: +heigh
 if (phone) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: 'coarse' }, { name: 'hover', value: 'none' }] }); await send('Emulation.setSafeAreaInsetsOverride', { insets: +width > +height ? { left: 47, right: 47, bottom: 21, top: 0 } : { top: 47, bottom: 34, left: 0, right: 0 } }); }
 await send('Page.navigate', { url: `${process.env.LOFI_URL ?? 'http://localhost:5193'}${path}` });
 const t0 = Date.now();
-while (Date.now() - t0 < 30000 && !(await run('window.__lofi ? window.__lofi.mode !== "loading" : !!document.querySelector(".title .logo")'))) await new Promise((r) => setTimeout(r, 200));
+while (Date.now() - t0 < 30000 && !(await run('window.__lofi ? window.__lofi.mode !== "loading" : !!document.querySelector(".begin .go, .title .logo")'))) await new Promise((r) => setTimeout(r, 200));
 console.log(`ready after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 for (const s of steps) {
   // wait for something to become true instead of guessing how long it takes
