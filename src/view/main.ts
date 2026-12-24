@@ -15,7 +15,7 @@ import { Lockstep, print as fingerprint } from '../net/lockstep';
 import { FAUCET, PurseError, brief, connect, disconnect, isAddress, kept, plainName, prepare, wallets } from '../net/purse';
 import { Memory, ghostLevel, learn, loadLocal, loadWalrus, saveLocal, saveWalrus } from '../net/memory';
 import { Line, STORY } from '../story';
-import { Sound, type Cry } from './audio';
+import { Sound, type Cry, type TuneName } from './audio';
 import { Backdrop } from './backdrop';
 import { P, canvas as sheet } from './brush';
 import { BLOW_SHOTS, Director, Follow, KO_SHOTS, PARRY_SHOT, WIN_SHOTS, DANCE_SHOTS } from './camera';
@@ -279,7 +279,7 @@ let aside = 0;
 
 function toTitle(quick = false) {
   blank(); mode = 'title'; hero('lofi', 2.15); black = true; if (camera.aspect > 1.15) { aside = 0.3; game.f[0].x += 300; }
-  sound.music('title');
+  sound.music('menu');
   opening = hud.title({
     pen: () => sound.play('swing', { vol: 0.35, rate: 1.7 }), brush: () => { sound.swing(true); sound.play('dash', { vol: 0.7, rate: 0.6 }); },
     stamp: () => { sound.slam(1, 0.6); sound.play('boom', { vol: 1, rate: 0.6 }); sound.quake(); director.shake(1); const x = game.f[0].x / 1000; if (!quick) { const f = follow(); director.play([{ eye: [0.05, 1.2, 0.62], eye2: [-x, f.y, f.z], look: [0.02, 1.2, 0], look2: [-x, f.lookY, 0], fov: 46, fov2: 36, roll: -0.3, roll2: 0, secs: 0.85, ease: 'out' }], x, 1); } },
@@ -298,7 +298,7 @@ const bulk = (c: string) => BULK[c] ?? 2.25;
 /** The first page: five things, no more. `at` is the line to stand on; 'YOU' is the logo. */
 function toMenu(at = '') {
   leave(); blank(); mode = 'menu'; opening = null; hero('lofi', 2.25); black = true;
-  sound.music('title');
+  sound.music('menu');
   const ch = chapterNow(), g = ghost, lead = () => (champ ? `${champ.n} leads with ${champ.s}` : 'The wall everyone signs');
   const list: Item[] = [
     { label: 'STORY', note: ch >= STORY.length ? 'Finished. Play it again.' : `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', openStory); } },
@@ -317,7 +317,7 @@ const posing = (from: number) => (i: number) => { const [m, f] = MENU_POSE[(i + 
 let up = () => toMenu();
 /** Every way to fight somebody. */
 function toFights(at = '') {
-  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title'); up = () => toMenu('FIGHT');
+  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('menu'); up = () => toMenu('FIGHT');
   const list: Item[] = [
     { label: 'ARCADE', note: keep.get('best.run') ? `One life. Best ${keep.get('best.run')}` : 'One life. How far can you go?', run: () => { sound.pick(); against = 'arcade'; go('cut', () => toSelect()); } },
     { label: 'VERSUS', note: 'One fight, against anyone', run: () => { sound.pick(); against = 'cpu'; go('cut', () => toSelect()); } },
@@ -342,7 +342,7 @@ const jot = () => { unsaved = 0; keep.set('stats', JSON.stringify({ ...stats, ti
 addEventListener('pagehide', jot);
 function toMe() {
   jot();
-  blank(); mode = 'result'; hero('lofi', 2.2); black = true; game.wins = [1, 0]; pose(0, 'REPLY', 5); sound.music('title');
+  blank(); mode = 'result'; hero('lofi', 2.2); black = true; game.wins = [1, 0]; pose(0, 'REPLY', 5); sound.music('menu');
   const ch = Math.min(chapterNow(), STORY.length), m = memory, most = Object.entries(m.moves).filter(([id]) => ROSTER[m.char]?.names[id]).sort((a, b) => b[1] - a[1])[0];
   const turn = (i: number, key: string, label: string, list: string[]) => ({ label: `${label}: ${list.includes(keep.get(key) ?? '') ? keep.get(key) : list[0]}`, run: () => { const next = list[(list.indexOf(keep.get(key) ?? list[0]!) + 1) % list.length]!; keep.set(key, next); settle(); hud.relabel(i, `${label}: ${next}`); sound.pick(); if (key === 'shake') director.shake(0.7); } });
   hud.result(true, [
@@ -355,6 +355,7 @@ function toMe() {
     { label: purse() ? `WALLET ${brief(purse()!.a)}` : 'WALLET', note: purse() ? 'What is written down in your name' : 'Only if you want one', run: () => { sound.pick(); go('cut', toPurse); } },
     { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu('YOU')); } },
   ], 'YOU');
+  hud.thanks(`${BASE}audio/CREDITS.txt`);
 }
 
 /** Easy, normal, hard: only how well the rival thinks. Blows cost the same on every one. Remembered. */
@@ -383,7 +384,7 @@ function startLesson(next: () => void) { bout = { kind: 'lesson', you: 'lofi', f
 let picking: { side: 0 | 1; at: [number, number]; page: Select; /** Chosen; the rest is up to somebody else. */ done?: boolean } | null = null;
 let lastPick: [number, number] = [0, 1];
 function toSelect(side: 0 | 1 = 0) {
-  blank(); mode = 'pick'; stage.go('shrine'); hud.poster(true); setPaper(true, SKY); backdrop.show(true); sound.music('title');
+  blank(); mode = 'pick'; stage.go('shrine'); hud.poster(true); setPaper(true, SKY); backdrop.show(true); sound.music('select');
   picking = { side, at: [...lastPick], page: null! };
   picking.page = new Select(hud, CAST, { focus: (i) => pickMove(i), choose: () => pickThis() }, against === 'local' ? { ask: ['PLAYER 1, CHOOSE', 'PLAYER 2, CHOOSE'], stamp: ['P1', 'P2'] } : { ask: ['CHOOSE A FIGHTER', 'CHOOSE A RIVAL'], stamp: ['YOU', 'RIVAL'] },
     // over the network the one who made the room decides
@@ -424,7 +425,7 @@ function pickKey(code: string) {
 const PLACE_NAME: Record<string, string> = { shrine: 'SHRINE', river: 'RIVER', road: 'OLD ROAD', ring: 'THE RING', gate: 'BURNING GATE', market: 'NIGHT MARKET', bamboo: 'BAMBOO', lake: 'FROZEN LAKE', cave: 'ICE CAVE' };
 const anywhere = () => { const all = Object.keys(PLACES).filter((p) => p !== lastPlace); return all[Math.floor(Math.random() * all.length)]!; };
 function askPlace(next: (place: string) => void) {
-  blank(); mode = 'where'; setPaper(false); hud.poster(false); showOnly([]); sound.music('title');
+  blank(); mode = 'where'; setPaper(false); hud.poster(false); showOnly([]); sound.music('select');
   // ANYWHERE cuts from place to place until it is taken or left. Under three cuts a second: faster full-screen flashes can hurt people.
   let turn = 0, bag: string[] = [];
   const roam = (mine: number) => {
@@ -449,7 +450,7 @@ function runResult(g: Game, won: boolean) {
   const r = run!, max = ROSTER[r.you]!.hp; r.time += clock;
   if (won) { r.score += Math.round((500 + (500 * g.f[0].hp) / max + Math.floor(g.timer / 60) * 5 + bestCombo * 20) * (1 + r.at * 0.2)); r.hp = Math.min(max, g.f[0].hp + Math.round(max * 0.35)); r.at++; if (r.at % r.order.length === 0) { const t = Math.max(1, Math.round(r.time)); keep.set('clear', String(unwritten() ? Math.min(unwritten(), t) : t)); r.time = 0; } nextRun(); return; }
   const best = bestOf('run'), record = r.score > best; if (record) keep.set('best.run', String(r.score));
-  blank(); mode = 'result'; hero(r.you, 2.2); backdrop.show(true, !record); game.wins = record ? [1, 0] : [0, 1]; pose(0, 'REPLY', record && LOOKS[r.you]!.dances ? undefined : 5); sound.music('title');
+  blank(); mode = 'result'; hero(r.you, 2.2); backdrop.show(true, !record); game.wins = record ? [1, 0] : [0, 1]; pose(0, 'REPLY', record && LOOKS[r.you]!.dances ? undefined : 5); sound.music(record ? 'menu' : 'lost');
   const list: Item[] = [{ label: 'AGAIN', run: () => { sound.pick(); go('brush', () => startArcade(r.you)); } }, { label: 'FIGHTERS', run: () => { sound.pick(); against = 'arcade'; go('shatter', () => toSelect()); } }, { label: 'MAIN MENU', run: () => { sound.pick(); go('shatter', () => toMenu(), [0.7, 0.4]); } }];
   if (r.score > 0) list.splice(1, 0, { label: 'SIGN THE WALL', note: 'Your three letters, where every player can see them.', run: () => { sound.pick(); go('cut', () => toSign('run', r.score, null)); } });
   if (r.at >= r.order.length && unwritten()) list.splice(-1, 0, { label: 'KEEP THE CLEAR', note: 'In a wallet of your own, if you want one.', run: () => { sound.pick(); go('cut', toPurse); } });
@@ -466,10 +467,10 @@ let room: Room | null = null;
 function leave() { room?.link.close(); room = null; you = 0; against = 'cpu'; }
 /** A change of screen that does not come from a press waits for the one that is running. */
 function soon(kind: WipeKind, to: () => void) { if (wipe.busy) later(0.15, () => soon(kind, to)); else go(kind, to); }
-function page(head: string, sub: string, list: Item[], even = false, busy: string[] = []) { blank(); mode = 'rite'; hud.poster(false); setPaper(false); stage.go('shrine'); showOnly([]); sound.music('title'); hud.rite(head, sub, list, even, busy); }
+function page(head: string, sub: string, list: Item[], even = false, busy: string[] = []) { blank(); mode = 'rite'; hud.poster(false); setPaper(false); stage.go('shrine'); showOnly([]); sound.music('menu'); hud.rite(head, sub, list, even, busy); }
 const home: Item = { label: 'MAIN MENU', run: () => { sound.pick(); go('brush', () => toMenu('FIGHT')); } };
 function toFriends() {
-  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title'); up = () => toFights('TWO PLAYERS');
+  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('menu'); up = () => toFights('TWO PLAYERS');
   hud.sheet('TWO PLAYERS', [
     { label: 'HERE', note: 'One keyboard, or two gamepads', run: () => { sound.pick(); against = 'local'; go('cut', () => page('TWO HANDS EACH', KEYS_FOR_TWO, [{ label: 'CHOOSE FIGHTERS', run: () => { sound.pick(); go('cut', () => toSelect()); } }, home])); } },
     { label: 'MAKE A ROOM', note: 'Send the link to a friend', run: () => { sound.pick(); go('cut', () => toRoom(true, newCode())); } },
@@ -521,10 +522,12 @@ function onlineFrame() {
 
 /** The colour each of them is printed on. */
 const INKS: Record<string, string> = { lofi: '#1a78c2', tryhard: '#c22a12', harder: '#e2700a', fud: '#d9901a', fomo: '#1c9a4c', blub: '#1457b8', deep: '#5a259c', sudeng: '#2a8fb0', lava: '#b8330e', walrus: '#0f8f7a', blast: '#d42a7c', bear: '#b5601a', backup: '#5d6b85' };
+/** The music of a fight: they take turns, only the story asks for its own. The lesson leaves the menu's on. */
+function tuneOf(b: Bout): TuneName { const c = b.kind === 'story' ? STORY[b.chapter!] : undefined; return b.kind === 'lesson' ? 'menu' : c?.foe === 'tryhard' ? 'rival' : c?.foe === 'harder' ? 'final' : c?.mood === 'goofy' ? 'romp' : 'fight'; }
 function toVs(b: Bout) { withThem([b.you, b.foe], () => versus(b)); }
 function versus(b: Bout) {
   blank(); mode = 'vs'; bout = b; game = createGame(b.you, b.foe);
-  hud.poster(false); setPaper(false); sound.music('fight');
+  hud.poster(false); setPaper(false); sound.music(tuneOf(b), true);
   // the story has its own places; a plain fight can be anywhere, never the same place twice running
   if (b.kind === 'versus' && !b.place) b.place = anywhere();
   stage.go(lastPlace = b.place ?? HOME[b.foe] ?? 'shrine');
@@ -553,18 +556,18 @@ function openStory() {
   hud.sheet('STORY', over ? [start, { label: 'BACK', note: 'To the menu', run: () => { sound.swing(true); go('cut', () => toMenu()); } }] : [{ label: 'CONTINUE', note: `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', () => from(ch)); } }, start], (i) => { pose(0, ...([['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); });
 }
 function startChapter(n: number, drawn = n === 0) {
-  if (drawn) { withThem(['lofi', 'tryhard'], () => draw_(PROLOGUE, PAPER, () => go('brush', () => startChapter(n, false)))); return; }
+  if (drawn) { withThem(['lofi', 'tryhard'], () => draw_(PROLOGUE, PAPER, () => go('brush', () => startChapter(n, false)), 'doom')); return; }
   const c = STORY[n]!, foe = c.foe;
-  if (!foe) { talk('fud', [], MARKET, () => go('cut', () => { const on = () => { told(n + 1); nextChapter(n); }; if (c.play) toPlay(c.play, () => go('shatter', on)); else on(); }), c.place, [0]); return; }
+  if (!foe) { talk('fud', [], MARKET, () => go('cut', () => { const on = () => { told(n + 1); nextChapter(n); }; if (c.play) toPlay(c.play, () => go('shatter', on)); else on(); }), c.place, [0], c.mood); return; }
   const b: Bout = { kind: 'story', you: 'lofi', foe, level: Math.max(0, c.level - lost * 0.4), bars: c.bars, chapter: n, place: c.place, ablaze: c.ablaze };
-  withThem(['lofi', foe], () => talk(c.meets ?? foe, c.before, OPENING[c.open ?? foe] ?? null, () => go(c.ablaze ? 'shatter' : 'cut', () => { if (c.ablaze) { bout = b; toFight(); } else toVs(b); }), c.place));
+  withThem(['lofi', foe], () => talk(c.meets ?? foe, c.before, OPENING[c.open ?? foe] ?? null, () => go(c.ablaze ? 'shatter' : 'cut', () => { if (c.ablaze) { bout = b; toFight(); } else toVs(b); }), c.place, [0, 1], c.mood));
 }
 function nextChapter(n: number) { if (n + 1 < STORY.length) startChapter(n + 1); else toEnd(); }
 /** What the two pictures are drawn on. */
 const PAPER = '#d9dcd8';
 /** A scene in black shapes on plain paper. */
-function draw_(acts: Act[], paper: string, then: () => void) {
-  blank(); mode = 'talk'; stage.go('shrine'); game = createGame('lofi', 'tryhard'); showOnly([0, 1]); hud.poster(false); setPaper(true, paper); black = true; sound.music('title');
+function draw_(acts: Act[], paper: string, then: () => void, tune: TuneName = 'story') {
+  blank(); mode = 'talk'; stage.go('shrine'); game = createGame('lofi', 'tryhard'); showOnly([0, 1]); hud.poster(false); setPaper(true, paper); black = true; sound.music(tune);
   director.snap({ x: 0, y: 0.9, z: 7, lookY: 1, rate: 1 }); director.whereIs = (i) => game.f[i].x / 1000;
   acting = new Scene(lab, acts, () => { acting = null; then(); });
 }
@@ -605,11 +608,11 @@ function power(i: 0 | 1, into: string | null, c: string) {
 let talking: { lines: Line[]; at: number; now: { done: () => boolean; skip: () => void } | null; then: () => void } | null = null;
 /** Somebody is on their way: nothing is said until they get there. */
 let acting: Scene | null = null;
-function talk(foe: string, lines: Line[], acts: Act[] | null, then: () => void, place = HOME[foe] ?? 'shrine', who = [0, 1]) { withThem(['lofi', foe], () => talkNow(foe, lines, acts, then, place, who)); }
-function talkNow(foe: string, lines: Line[], acts: Act[] | null, then: () => void, place: string, who: number[]) {
+function talk(foe: string, lines: Line[], acts: Act[] | null, then: () => void, place = HOME[foe] ?? 'shrine', who = [0, 1], tune: TuneName = 'story') { withThem(['lofi', foe], () => talkNow(foe, lines, acts, then, place, who, tune)); }
+function talkNow(foe: string, lines: Line[], acts: Act[] | null, then: () => void, place: string, who: number[], tune: TuneName) {
   blank(); mode = 'talk'; stage.go(place); game = createGame('lofi', foe); showOnly(who); hud.poster(false); setPaper(false);
   game.f[0].x = -850; game.f[1].x = 850;
-  sound.music('title');
+  sound.music(tune);
   talking = { lines, at: -1, now: null, then };
   director.snap({ x: 0, y: 0.5, z: 7, lookY: 1.2, rate: 1 }); director.whereIs = (i) => game.f[i].x / 1000;
   if (acts) act(acts, nextLine); else nextLine();
@@ -661,7 +664,7 @@ function toFight() {
   director.snap(followFight());
   hud.setup(game, b.kind === 'demo' ? -1 : you, b.kind === 'local' ? ['PLAYER 1', 'PLAYER 2'] : b.kind === 'online' ? (you ? ['RIVAL', 'YOU'] : ['YOU', 'RIVAL']) : [undefined, b.ghost ? 'GHOST' : undefined]);
   hud.showFight(true); hud.enter();
-  sound.music('fight');
+  sound.music(tuneOf(b));
   if (b.kind === 'lesson') { game.phase = 'fight'; game.open = true; game.f[0].x = -900; game.f[1].x = 900; lesson = new Lesson(); hud.lesson(lesson.step, 0, STEPS.length); }
 }
 
@@ -674,17 +677,17 @@ function toResult() {
   if (b.kind === 'story' && won) {
     lost = 0; const n = b.chapter!, c = STORY[n]!; told(n + 1);
     // the last word, he walks on, what is said about it afterwards, a small game, and what comes of that
-    const on = () => nextChapter(n), sink = () => talk('fud', [], SINKING, () => go('dive', on), 'lake', [0]);
+    const on = () => nextChapter(n), sink = () => talk('fud', [], SINKING, () => go('dive', on), 'lake', [0], 'goofy');
     const small = () => { if (c.play) toPlay(c.play, () => go('shatter', c.falls ? sink : on)); else on(); };
     const done = () => { if (c.card) go('cut', () => card(c.card!, () => go('cut', small))); else go('shatter', small); };
-    talk(b.foe, c.after, null, () => { if (n + 1 < STORY.length) act(LEAVING, done); else done(); }, c.place);
+    talk(b.foe, c.after, null, () => { if (n + 1 < STORY.length) act(LEAVING, done); else done(); }, c.place, [0, 1], c.mood === 'goofy' ? 'goofy' : 'story');
     return;
   }
   if (b.kind === 'story') { lost++; b.level = Math.max(0, b.level - 0.4); }
   const f = g.f[left ? 0 : 1]!, time = Math.round(clock), combo = bestCombo;
   blank(); mode = 'result'; hero(f.char, 2.2); backdrop.show(true, !won && b.kind !== 'local');
   game.wins = won || b.kind === 'local' ? [1, 0] : [0, 1]; pose(0, 'REPLY', game.wins[0] && LOOKS[f.char]!.dances ? undefined : 5);
-  sound.music('title');
+  sound.music(won || b.kind === 'local' ? 'menu' : b.kind === 'story' ? 'fallen' : 'lost');
   const list: Item[] = two ? [
     { label: 'REMATCH', run: () => { sound.pick(); if (b.kind === 'local') { go('brush', toFight); return; } const r = room; if (!r || r.again[you]) return; r.again[you] = true; r.link.send({ t: 'again', n: r.n }); hud.wait('WAITING FOR THEM'); rematch(); } },
     { label: 'FIGHTERS', run: () => { sound.pick(); if (room) { room.mine = room.theirs = null; room.lock = null; room.link.send({ t: 'change' }); } go('shatter', () => toSelect()); } },
@@ -716,8 +719,9 @@ function rite(char: string) {
   Promise.all([ghostLink ? Promise.resolve(ghostLink) : saveWalrus(memory).then((id) => `${location.origin}${location.pathname}?ghost=${id}`), least]).then(([link]) => {
     if (mode !== 'rite') return;
     over = true; ghostLink = link; fx.beam(0, 3.4, 1.8, look.trail); fx.storm(new THREE.Vector3(0, h * 0.6, 0), 14, 4, look.trail, 1); fx.cracks(0, 12); stage.flash = 1; post.blow(new THREE.Vector2(0.67, 0.5), 1); post.cut(new THREE.Vector2(0.67, 0.5), 1.4, 1); director.shake(1); sound.ko(); sound.thunder(0.8);
+    later(2.4, () => sound.music('menu'));
     later(0.5, () => hud.rite('GHOST SENT', `<a href="${link}">${link.replace(/^https?:\/\//, '')}</a>`, [{ label: 'COPY THE LINK', note: 'Whoever opens it has to fight you.', run: () => { void navigator.clipboard?.writeText(link).then(() => { sound.slam(); director.shake(0.5); hud.rite('COPIED', 'Send it to someone.', [back]); }).catch(() => {}); } }, back]));
-  }).catch(() => { if (mode !== 'rite') return; over = true; fx.lift(); sound.quake(); hud.rite('NO ANSWER', 'The network did not reply. Nothing was sent.', [{ label: 'TRY AGAIN', run: () => rite(char) }, back]); });
+  }).catch(() => { if (mode !== 'rite') return; over = true; fx.lift(); sound.quake(); sound.music('menu'); hud.rite('NO ANSWER', 'The network did not reply. Nothing was sent.', [{ label: 'TRY AGAIN', run: () => rite(char) }, back]); });
 }
 // ---------------------------------------------------------------- a wallet, for whoever wants one
 /** Which wallet and which account, chosen by the player and remembered here. */
@@ -777,7 +781,7 @@ let playing: MiniGame | null = null, played: { id: BoardId; next: (() => void) |
 /** `next` is where the story goes on; without it the game was opened from the menu. */
 function toPlay(id: GameId, next: (() => void) | null = null) {
   withThem(id === 'draw' ? ['lofi', ...RIVALS.map(([c]) => c)] : ['lofi', 'fud'], () => {
-    blank(); mode = 'play'; played = { id, next }; keep.set(`met.${id}`, '1'); hud.poster(false); setPaper(false); stage.go(id === 'cut' ? 'market' : id === 'ice' ? 'lake' : 'gate');
+    blank(); mode = 'play'; sound.music('goofy'); played = { id, next }; keep.set(`met.${id}`, '1'); hud.poster(false); setPaper(false); stage.go(id === 'cut' ? 'market' : id === 'ice' ? 'lake' : 'gate');
     game = createGame('lofi', 'fud'); showOnly([0]);
     // the rules first, on a page of their own, and the game when they are read
     const how = GAMES[id], back: Item = { label: next ? 'SKIP' : 'BACK', run: () => { sound.pick(); if (next) next(); else go('brush', () => toGames()); } };
@@ -786,7 +790,7 @@ function toPlay(id: GameId, next: (() => void) | null = null) {
 }
 function played_(id: GameId, score: number) {
   const next = played?.next ?? null, best = bestOf(id), record = score > best; if (record) keep.set(`best.${id}`, String(score));
-  blank(); mode = 'wall'; hero('lofi', 2.2); black = true; pose(0, record ? 'REPLY' : '5J', record ? 5 : 7); sound.music('title');
+  blank(); mode = 'wall'; hero('lofi', 2.2); black = true; pose(0, record ? 'REPLY' : '5J', record ? 5 : 7); sound.music('goofy');
   const list: Item[] = [{ label: 'AGAIN', run: () => { sound.pick(); go('cut', () => toPlay(id, next)); } }];
   if (next) list.unshift({ label: 'GO ON', run: () => { sound.pick(); next(); } });
   if (score > 0) list.push({ label: 'SIGN THE WALL', note: 'Your three letters, where every player can see them.', run: () => { sound.pick(); go('cut', () => toSign(id, score, next)); } });
@@ -808,13 +812,13 @@ function toSign(id: BoardId, score: number, next: (() => void) | null) {
 }
 /** Everyone's best, read from the network. The one just signed is shown at once: the network can take a moment to list it. */
 function toWall(mine?: { g: BoardId; n: string; s: number }, next: (() => void) | null = null, first = false) {
-  blank(); mode = 'wall'; setPaper(true, SKY); backdrop.show(true); hud.poster(true); showOnly([]); sound.music('title');
+  blank(); mode = 'wall'; setPaper(true, SKY); backdrop.show(true); hud.poster(true); showOnly([]); sound.music('menu');
   const say = hud.board([{ label: next ? 'GO ON' : 'BACK', run: () => { sound.pick(); if (next) next(); else go('brush', () => (first ? toMenu('SCORES') : toGames())); } }]), me = keep.get('initials');
   loadScores().then((all) => { if (mode !== 'wall') return; const r = rank(mine ? [...all, mine] : all); champ = r.run[0] ?? champ; sound.swing(true); say(WALL.map((g) => ({ name: wallName(g), rows: r[g].map((s): [string, number, boolean] => [s.n, s.s, s.n === me]) }))); })
     .catch(() => say('The network did not reply.'));
 }
 function toGames(at = 0) {
-  blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('title'); up = () => toFights('GAMES');
+  blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('menu'); up = () => toFights('GAMES');
   const list: Item[] = ALL_GAMES.filter(met).map((g) => ({ label: GAMES[g].name, note: bestOf(g) ? `Best ${bestOf(g)}` : 'Not played yet', run: () => { sound.pick(); go('cut', () => toPlay(g)); } }));
   list.push({ label: 'THE WALL', note: 'Everyone who signed', run: () => { sound.pick(); go('cut', () => toWall()); } });
   list.push({ label: 'BACK', run: () => { sound.pick(); go('brush', up); } });
