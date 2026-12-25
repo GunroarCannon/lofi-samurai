@@ -12,6 +12,9 @@ const NOISE = /* glsl */ `
     return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
   float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.28 + noise(p * 4.3 + 3.0) * 0.22; }`;
 
+/** A colour as the second of two wears it: the same turn the body's own colours make. */
+export const twinTone = (c: string) => `#${c.slice(5, 7)}${c.slice(1, 3)}${c.slice(3, 5)}`;
+
 export const outBack = (t: number, s = 1.9) => { const k = Math.min(1, Math.max(0, t)) - 1; return 1 + (s + 1) * k ** 3 + s * k ** 2; };
 const outExpo = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * Math.max(0, t)));
 const inCubic = (t: number) => Math.min(1, Math.max(0, t)) ** 3;
@@ -219,6 +222,7 @@ export class Ghosts {
   }
   /** They only fade while their fighter is on the page: one who leaves takes them along. */
   clear() { for (const g of this.pool) { g.age = g.life; for (const m of g.meshes) m.mesh.visible = false; } }
+  tint(color: string) { for (const g of this.pool) (g.mat.uniforms.uColor!.value as THREE.Color).set(color); }
   /** Show them all once while loading, so their shader is ready. */
   warm(on: boolean) { for (const g of this.pool) for (const m of g.meshes) m.mesh.visible = on; }
   update(dt: number) {
@@ -268,9 +272,9 @@ export class Column {
   age = 9; delay = 0; life = 1; private w = 1; private h = 1;
   constructor() {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uFire: { value: 1 }, uSeed: { value: 0 } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uFire: { value: 1 }, uSeed: { value: 0 }, uTwin: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vUv; uniform float uT, uA, uFire, uSeed; ${NOISE}
+      fragmentShader: `varying vec2 vUv; uniform float uT, uA, uFire, uSeed, uTwin; ${NOISE}
         void main() {
           // the card is larger than the water on every side, so nothing ever reaches its edge
           float y = vUv.y * 1.2, up = uT * mix(3.4, 2.3, uFire), across = (vUv.x - 0.5) * 1.6;
@@ -283,7 +287,7 @@ export class Column {
           vec3 c = uFire > 0.5
             ? mix(mix(vec3(0.42, 0.02, 0.01), vec3(1.0, 0.2, 0.02), smoothstep(0.07, 0.1, d)), mix(vec3(1.0, 0.56, 0.08), vec3(1.0, 0.95, 0.62), smoothstep(0.46, 0.5, d)), smoothstep(0.25, 0.29, d))
             : mix(mix(vec3(0.9, 0.98, 1.0), vec3(0.03, 0.22, 0.5), smoothstep(0.05, 0.09, d)), mix(vec3(0.1, 0.5, 0.82), vec3(0.72, 0.93, 1.0), smoothstep(0.6, 0.64, d + n * 0.25)), smoothstep(0.2, 0.25, d));
-          gl_FragColor = vec4(c, 1.0);
+          gl_FragColor = vec4(uTwin > 0.5 ? c.brg : c, 1.0);
           #include <colorspace_fragment>
         }`,
     }));
@@ -292,7 +296,7 @@ export class Column {
   /** Stand here and burn for good (part of a place, not of a move). */
   steady(x: number, y: number, z: number, w: number, h: number) { this.mesh.position.set(x, y, z); this.mesh.scale.set(w * 1.6, h * 1.2, 1); this.mesh.visible = true; const u = this.mesh.material.uniforms; u.uFire!.value = 1; u.uA!.value = 1; u.uSeed!.value = x * 3.7 + z; }
   tick(dt: number) { this.mesh.material.uniforms.uT!.value += dt * 0.6; }
-  rise(fire: boolean, x: number, z: number, w: number, h: number, life: number, delay: number) { this.mesh.position.set(x, -0.04, z); this.w = w; this.h = h; this.life = life; this.delay = delay; this.age = 0; const u = this.mesh.material.uniforms; u.uFire!.value = fire ? 1 : 0; u.uSeed!.value = Math.random() * 40; u.uT!.value = Math.random() * 5; }
+  rise(fire: boolean, x: number, z: number, w: number, h: number, life: number, delay: number, twin = false) { this.mesh.material.uniforms.uTwin!.value = twin ? 1 : 0; this.mesh.position.set(x, -0.04, z); this.w = w; this.h = h; this.life = life; this.delay = delay; this.age = 0; const u = this.mesh.material.uniforms; u.uFire!.value = fire ? 1 : 0; u.uSeed!.value = Math.random() * 40; u.uT!.value = Math.random() * 5; }
   update(dt: number, cam: THREE.Camera) {
     if (this.age >= this.life) return;
     if (this.delay > 0) { this.delay -= dt; return; }
@@ -375,7 +379,7 @@ export class StageWord {
 
 // ----------------------------------------------------------------
 const PARTICLES = 520, CRYSTALS = 48;
-interface Crystal { age: number; delay: number; hold: number; x: number; z: number; h: number; w: number; tilt: number; turn: number; broke: boolean }
+interface Crystal { age: number; delay: number; hold: number; x: number; z: number; h: number; w: number; tilt: number; turn: number; broke: boolean; twin: boolean }
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Effects {
@@ -388,7 +392,9 @@ export class Effects {
   private pPos = new Float32Array(PARTICLES * 3); private pVel = new Float32Array(PARTICLES * 3); private pLife = new Float32Array(PARTICLES);
   private pCol = new Float32Array(PARTICLES * 3); private pSize = new Float32Array(PARTICLES); private pGrav = new Float32Array(PARTICLES); private pTurn = new Float32Array(PARTICLES);
   private next = 0; private points: THREE.Points;
-  private ice: THREE.InstancedMesh | null = null; private crystals: Crystal[] = [];
+  /** Whoever acts now is the second of two of the same: everything they set off is in the other colours. */
+  twin = false; hue(c: string) { return this.twin ? twinTone(c) : c; }
+  private dyes: THREE.InstancedBufferAttribute | null = null; private ice: THREE.InstancedMesh | null = null; private crystals: Crystal[] = [];
   private spirits = new Map<string, Spirit[]>();
   private crack: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; private crackAge = 9;
   private flare: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; private flareLife = 0;
@@ -458,21 +464,21 @@ export class Effects {
       for (let i = 0; i < pos.length; i += 3) { pos[i] = (pos[i]! - cx) / h; pos[i + 1] = (pos[i + 1]! - box.min.y) / h; pos[i + 2] = (pos[i + 2]! - cz) / h; }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(mesh.geometry.index);
+      g.setAttribute('dyed', this.dyes = new THREE.InstancedBufferAttribute(new Float32Array(CRYSTALS), 1));
       this.ice = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
-        uniforms: { uRed: { value: 0 } },
-        vertexShader: 'varying vec3 vN, vV, vP; void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vec4 mv = modelViewMatrix * w; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; vP = position; gl_Position = projectionMatrix * mv; }',
-        fragmentShader: `varying vec3 vN, vV, vP; uniform float uRed; ${NOISE}
+        vertexShader: 'attribute float dyed; varying float vD; varying vec3 vN, vV, vP; void main() { vD = dyed; vec4 w = instanceMatrix * vec4(position, 1.0); vec4 mv = modelViewMatrix * w; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; vP = position; gl_Position = projectionMatrix * mv; }',
+        fragmentShader: `varying vec3 vN, vV, vP; varying float vD; ${NOISE}
           void main() {
             vec3 n = normalize(vN), v = normalize(vV); float f = 1.0 - abs(dot(n, v)), l = dot(n, normalize(vec3(-0.5, 0.8, 0.45)));
             vec3 c = mix(vec3(0.02, 0.12, 0.34), vec3(0.16, 0.52, 0.86), smoothstep(-0.25, 0.05, l)); c = mix(c, vec3(0.62, 0.9, 1.0), smoothstep(0.42, 0.5, l + noise(vP.xy * 9.0) * 0.12));
             c = mix(c, vec3(1.0), max(smoothstep(0.62, 0.72, f), smoothstep(0.86, 0.95, vP.y)));
-            gl_FragColor = vec4(mix(c, vec3(c.b, c.r * 0.55, c.r * 0.6), uRed), 1.0);
+            gl_FragColor = vec4(mix(c, c.brg, step(0.5, vD)), 1.0);
             #include <colorspace_fragment>
           }`,
       }), CRYSTALS);
       this.ice.frustumCulled = false;
       const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-      for (let i = 0; i < CRYSTALS; i++) { this.ice.setMatrixAt(i, zero); this.crystals.push({ age: 9, delay: 0, hold: 0, x: 0, z: 0, h: 0, w: 0, tilt: 0, turn: 0, broke: true }); }
+      for (let i = 0; i < CRYSTALS; i++) { this.ice.setMatrixAt(i, zero); this.crystals.push({ age: 9, delay: 0, hold: 0, x: 0, z: 0, h: 0, w: 0, tilt: 0, turn: 0, broke: true, twin: false }); }
       this.group.add(this.ice);
     } catch { /* fight without ice */ }
     for (const [name, color, count] of weapons.map((w) => [w, w === 'katana' ? '#5cc8ff' : w === 'cane' ? '#ffc860' : w === 'glove' ? '#7ff0dc' : '#4fd8ff', w === 'katana' || w === 'cane' ? 9 : 7] as const)) {
@@ -501,7 +507,9 @@ export class Effects {
     this.crack.visible = this.flare.visible = on;
   }
 
-  after(delay: number, run: () => void) { this.later.push({ at: this.time + delay, run }); }
+  after(delay: number, run: () => void) { this.later.push({ at: this.time + delay, run: this.keep(run) }); }
+  /** What comes later still belongs to whoever began it. */
+  private keep(run: () => void) { const mine = this.twin; return () => { const now = this.twin; this.twin = mine; run(); this.twin = now; }; }
 
   emit(at: THREE.Vector3, n: number, color: THREE.Color, speed: number, size: number, life: number, grav = 9, spread = 1, dx = 0, dy = 0) {
     for (let k = 0; k < n; k++) {
@@ -567,7 +575,7 @@ export class Effects {
       const c = this.crystals.reduce((a, b) => (b.age - b.delay - b.hold > a.age - a.delay - a.hold ? b : a), this.crystals[0]!);
       if (!c) return;
       const u = n > 1 ? k / (n - 1) : 0.5, swell = (k % 5 === 2 ? 0.4 : 1) * (0.45 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.2)) * (0.6 + Math.random() * 0.7));
-      c.age = 0; c.delay = k * gap; c.hold = hold + Math.random() * 0.12; c.broke = false;
+      c.age = 0; c.delay = k * gap; c.hold = hold + Math.random() * 0.12; c.broke = false; c.twin = this.twin; this.dyes?.setX(this.crystals.indexOf(c), c.twin ? 1 : 0); if (this.dyes) this.dyes.needsUpdate = true;
       c.x = x + dir * reach * (u + (Math.random() - 0.5) * 0.08); c.z = k % 5 === 2 ? 0.45 + Math.random() * 0.25 : -0.45 - Math.random() * 0.75; c.h = tall * swell; c.w = c.h * (0.5 + Math.random() * 0.35);
       c.tilt = -dir * (0.2 + Math.random() * 0.45); c.turn = Math.random() * 6;
     }
@@ -575,14 +583,14 @@ export class Effects {
 
   /** The same as spikes, in fire or in water. */
   columns(kind: 'fire' | 'water', x: number, dir: number, n: number, reach: number, tall: number, hold = 0.5, gap = 0.04) {
-    const fire = kind === 'fire', tint = new THREE.Color(fire ? '#ff8a2a' : '#a9e6ff');
+    const fire = kind === 'fire', tint = new THREE.Color(this.hue(fire ? '#ff8a2a' : '#a9e6ff'));
     for (let k = 0; k < n; k++) {
       const c = this.cols.reduce((a, b) => (b.age / b.life > a.age / a.life ? b : a)), u = n > 1 ? k / (n - 1) : 0.5, h = tall * (0.45 + 0.8 * Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.2)) * (0.55 + Math.random() * 0.6));
       const at = x + dir * reach * (u + (Math.random() - 0.5) * 0.1);
-      c.rise(fire, at, k % 5 === 2 ? 0.4 : -0.3 - Math.random() * 0.7, h * (fire ? 0.62 : 0.42) * (0.8 + Math.random() * 0.5), h, hold + 0.25 + Math.random() * 0.15, k * gap);
+      c.rise(fire, at, k % 5 === 2 ? 0.4 : -0.3 - Math.random() * 0.7, h * (fire ? 0.62 : 0.42) * (0.8 + Math.random() * 0.5), h, hold + 0.25 + Math.random() * 0.15, k * gap, this.twin);
       if (k % 2 === 0) this.after(k * gap, () => this.emit(new THREE.Vector3(at, 0.2, 0), 6, tint, fire ? 4 : 5, 0.14, 0.8, fire ? -2 : 11, 0.9, 0, 0.9));
     }
-    this.glow(new THREE.Vector3(x + dir * reach * 0.4, 0.5, 0), fire ? '#ff7a22' : '#7fd4ff', fire ? 34 : 12, 3);
+    this.glow(new THREE.Vector3(x + dir * reach * 0.4, 0.5, 0), this.hue(fire ? '#ff7a22' : '#7fd4ff'), fire ? 34 : 12, 3);
   }
 
   /** Send a giant see-through weapon across the stage. */
@@ -590,7 +598,8 @@ export class Effects {
     const l = this.spirits.get(weapon), s = l?.find((q) => !q.f) ?? l?.[0];
     if (!s) return;
     if (f.tint && s.mat) (s.mat.uniforms.uColor!.value as THREE.Color).set(f.tint);
-    s.f = f; s.age = -(f.delay ?? 0); s.landed = false; s.onLand = onLand; s.o.visible = false;
+    if (!s.mat) s.o.traverse((o) => { const t = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData.twin; if (t) t.value = this.twin ? 1 : 0; });
+    s.f = f; s.age = -(f.delay ?? 0); s.landed = false; s.onLand = onLand && this.keep(onLand); s.o.visible = false;
   }
   bolt(a: THREE.Vector3, b: THREE.Vector3, w = 0.16, life = 0.32, color = '#6fd0ff', dark = false) { this.arcs.strike(a, b, w, life, color, { dark }); }
   /** Light thrown on everything near: it jumps up and dies away. */
@@ -608,8 +617,6 @@ export class Effects {
     }
     this.emit(at, 24, new THREE.Color(color), 12, 0.13, 0.7, 1, 2);
   }
-  /** Recolour the ice for whoever calls it. */
-  iceTint(shadow: boolean) { if (this.ice) (this.ice.material as THREE.ShaderMaterial).uniforms.uRed!.value = shadow ? 1 : 0; }
 
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   update(dt: number, camera: THREE.Camera) {
@@ -647,7 +654,7 @@ export class Effects {
         if (c.age > c.delay + c.hold + 0.3) continue;
         any = true; c.age += dt;
         const t = c.age - c.delay, up = t <= 0 ? 0 : t < c.hold ? outBack(t / 0.13, 2.4) : Math.max(0, 1 - (t - c.hold) / 0.1);
-        if (t >= c.hold && !c.broke) { c.broke = true; broke++; this.emit(this.v.set(c.x, c.h * 0.45, c.z), 7, new THREE.Color('#9fe4ff'), 5, 0.3, 0.6, 12, 1); }
+        if (t >= c.hold && !c.broke) { c.broke = true; broke++; this.emit(this.v.set(c.x, c.h * 0.45, c.z), 7, new THREE.Color(c.twin ? twinTone('#9fe4ff') : '#9fe4ff'), 5, 0.3, 0.6, 12, 1); }
         this.q.setFromEuler(this.e.set(0, c.turn, c.tilt));
         this.m.compose(this.v.set(c.x, -0.05, c.z), this.q, this.s.set(c.w * (t < c.hold ? 1 : up), Math.max(0.0001, c.h * up), c.w * (t < c.hold ? 1 : up)));
         this.ice.setMatrixAt(i, this.m);

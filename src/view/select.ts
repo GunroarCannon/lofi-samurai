@@ -3,7 +3,8 @@
 import gsap from 'gsap';
 import { ROSTER } from '../sim/moves';
 import { LOOKS } from './fighter';
-import { Hud, TRAITS, letters } from './hud';
+import { twinTone } from './fx';
+import { Hud, TRAITS, TWIN, letters } from './hud';
 import { both, cap, currentDevice } from './pads';
 import { crackle } from './crackle';
 
@@ -20,7 +21,10 @@ function stats(id: string, all: string[]): [string, number][] {
 }
 
 export class Select {
-  private root: HTMLElement; private cards: HTMLElement[]; private tiles: HTMLElement[]; private at = -1;
+  private root: HTMLElement; private cards: HTMLElement[]; private tiles: HTMLElement[]; private at = -1; private picked = [-1, -1];
+  /** The second player on the same fighter as the first: the other colours. */
+  private twin(side: number) { return side === 1 && this.picked[0] === this.picked[1]; }
+  private tone(side: number, i: number) { const c = LOOKS[this.cast[i]!]!.trail; return this.twin(side) ? twinTone(c) : c; }
   constructor(private hud: Hud, private cast: readonly string[], private on: { focus: (i: number) => void; choose: () => void }, private words: { ask: [string, string]; stamp: [string, string] }, private glow: { on: boolean; flip: (on: boolean) => void } | null = null, /** The other one chooses at the same time, on another screen. */ private apart = false) {
     const card = (c: string) => `<div class="card ${c}"><div class="nm worn"></div><ul class="traits"></ul><div class="stats4"></div><div class="getting">LOADING</div><div class="chosen">${apart ? 'READY' : words.stamp[c === 'a' ? 0 : 1]}</div></div>`;
     const k = (t: string) => cap(t);
@@ -47,16 +51,16 @@ export class Select {
   private mark() { const e = this.root.querySelector('.glow'); if (!e) return; e.classList.toggle('on', this.glow!.on); e.querySelector('b')!.textContent = this.glow!.on ? 'ON' : 'OFF'; }
 
   /** Put in whatever portraits are ready; the rest follow as their fighters arrive. */
-  faces() { this.tiles.forEach((t, i) => { const img = t.querySelector('img')!, src = this.hud.faces[this.cast[i]!]; img.style.visibility = src ? '' : 'hidden'; if (src && img.src !== src) img.src = src; }); }
+  faces() { this.tiles.forEach((t, i) => { const img = t.querySelector('img')!, id = this.cast[i]!, src = (!this.apart && this.at === i && this.twin(1) && this.hud.faces[id + TWIN]) || this.hud.faces[id]; img.style.visibility = src ? '' : 'hidden'; if (src && img.src !== src) img.src = src; }); }
 
   show(side: 0 | 1, i: number) {
-    const id = this.cast[i]!, d = side ? 1 : -1, tone = LOOKS[id]!.trail;
-    this.fill(side, i);
+    this.picked[side] = i; const id = this.cast[i]!, d = side ? 1 : -1, tone = this.tone(side, i);
+    this.fill(side, i); if (this.apart && !side && this.picked[1]! >= 0) this.cards[1]!.style.setProperty('--tone', this.tone(1, this.picked[1]!));
     // over the network the right side is somebody else's: their mark moves along the tiles, the big one stays yours
     if (this.apart && side) this.tiles.forEach((t, k) => t.classList.toggle('theirs', k === i));
     else {
       if (!this.apart) this.says(this.words.ask[side]); this.at = i;
-      this.tiles.forEach((t, k) => { t.classList.toggle('on', k === i); t.style.setProperty('--tone', tone); });
+      this.tiles.forEach((t, k) => { t.classList.toggle('on', k === i); t.style.setProperty('--tone', tone); }); this.faces();
     }
     gsap.fromTo(this.tiles[i]!, { y: -26 }, { y: 0, duration: 0.34, ease: 'back.out(2.6)' });
     const q = gsap.utils.selector(this.cards[side]!), v = stats(id, [...this.cast]);
@@ -69,7 +73,7 @@ export class Select {
   says(text: string) { const turn = this.root.querySelector('.turn')!; if (turn.textContent !== text) { turn.textContent = text; gsap.fromTo(turn, { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: 'back.out(1.8)' }); } }
   private fill(side: 0 | 1, i: number) {
     const id = this.cast[i]!, card = this.cards[side]!, name = ROSTER[id]!.name;
-    card.classList.add('live'); card.style.setProperty('--tone', LOOKS[id]!.trail);
+    card.classList.add('live'); card.style.setProperty('--tone', this.tone(side, i));
     const nm = card.querySelector<HTMLElement>('.nm')!; nm.style.setProperty('--fit', String(Math.min(1, 5.6 / name.length))); nm.innerHTML = letters(name, 0.7);
     card.querySelector('.traits')!.innerHTML = TRAITS[id]!.map((t) => `<li>${t}</li>`).join('');
     card.querySelector('.stats4')!.innerHTML = stats(id, [...this.cast]).map(([t, v]) => `<div class="stat"><span>${t}</span><i style="transform:scaleX(${v})"></i></div>`).join('');
@@ -85,7 +89,7 @@ export class Select {
   }
   /** Taken: a stamp on the card and on the tile. */
   lock(side: 0 | 1, i: number) {
-    const card = this.cards[side]!; if (!card.classList.contains('live')) this.fill(side, i);
+    this.picked[side] = i; const card = this.cards[side]!; if (!card.classList.contains('live')) this.fill(side, i);
     card.classList.add('locked'); if (side === 0) this.tiles.forEach((t, k) => t.classList.toggle('mine', k === i));
     gsap.fromTo(card.querySelector('.chosen'), { scale: 4.5, opacity: 0, rotation: 30 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.18, ease: 'power4.in' });
   }

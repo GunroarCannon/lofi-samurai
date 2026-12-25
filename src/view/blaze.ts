@@ -55,7 +55,7 @@ const dress = (own: Own) => (SWAPS[own.body ?? ''] ?? []).map((s) => {
   const c = new THREE.Color(s.was), top = Math.max(c.r, c.g, c.b), near = s.near ?? 0.28;
   return `{ float w = (1.0 - smoothstep(${near.toFixed(3)}, ${(near * 1.5).toFixed(3)}, distance(hue, ${v3([c.r / top, c.g / top, c.b / top])})))${s.from ? ` * smoothstep(${(s.from * 0.7).toFixed(3)}, ${s.from.toFixed(3)}, top)` : ''}${s.to ? ` * (1.0 - smoothstep(${s.to.toFixed(3)}, ${(s.to * 1.3).toFixed(3)}, top))` : ''};
       vec3 to = mix(${vec(s.dark)}, ${vec(s.light)}, clamp(0.62 * smoothstep(-0.3, 0.3, side) + 0.38 * smoothstep(0.5, 1.15, top / ${top.toFixed(4)}), 0.0, 1.0));
-      ${own.form ? 'float l = pow(clamp(dot(to, vec3(0.3, 0.55, 0.15)), 0.0, 1.0), 0.7); to = mix(tone * 0.1, tone * 1.1 + 0.4 * smoothstep(0.55, 1.0, l), l);' : ''} worn = mix(worn, to, w); shine = mix(shine, ${(s.lit ?? 0).toFixed(2)}, w); }`;
+      ${own.form ? 'float l = pow(clamp(dot(to, vec3(0.3, 0.55, 0.15)), 0.0, 1.0), 0.7); to = mix(tone * 0.1, tone * 1.1 + 0.4 * smoothstep(0.55, 1.0, l), l);' : ''} if (uTwin > 0.5) to = to.brg; worn = mix(worn, to, w); shine = mix(shine, ${(s.lit ?? 0).toFixed(2)}, w); }`;
 }).join('\n    ');
 const stare = (own: Own) => { const e = EYES[own.body ?? '']; return e ? e.at.map((c, i) => `{ float d = length((vBind - ${v3(c)}) / ${v3(e.r[i]!)}), in_ = 1.0 - smoothstep(0.9, 1.0, d);${e.only ? ' in_ *= max(smoothstep(0.5, 0.62, top) * (1.0 - smoothstep(0.2, 0.3, 1.0 - min(src.r, min(src.g, src.b)) / top)), (1.0 - smoothstep(0.03, 0.08, top)) * (1.0 - smoothstep(0.62, 0.72, d)));' : ''}
       fire = mix(fire, mix(vec3(2.9) + tone, tone * 3.0 + 0.35, smoothstep(0.3, 0.95, d)), in_); }`).join('\n    ') : ''; };
@@ -63,7 +63,7 @@ const stare = (own: Own) => { const e = EYES[own.body ?? '']; return e ? e.at.ma
 const OWN_FACE = (own: Own) => /* glsl */ `
   float climb = smoothstep(0.0, 0.05, uBlaze * 1.3 - ${high('vBind.y', own)} - 0.05 * sin(vBind.x * 19.0 + uFireT * 11.0) - 0.12);
   if (climb > 0.0) {
-    vec3 tone = ${vec(own.tone)}; float side = dot(normalize(vNormal), normalize(vec3(0.35, 0.65, 0.55))) + 0.07 * sin(vBind.y * 30.0 + vBind.x * 13.0 - uFireT * 7.0), light = smoothstep(0.1, 0.14, side), deepest = smoothstep(-0.42, -0.38, side);
+    vec3 tone = ${vec(own.tone)}; if (uTwin > 0.5) tone = tone.brg; float side = dot(normalize(vNormal), normalize(vec3(0.35, 0.65, 0.55))) + 0.07 * sin(vBind.y * 30.0 + vBind.x * 13.0 - uFireT * 7.0), light = smoothstep(0.1, 0.14, side), deepest = smoothstep(-0.42, -0.38, side);
     vec3 src = fireSrc; float top = max(src.r, max(src.g, src.b)) + 0.0001, shine = 0.0; vec3 hue = src / top, worn = ${own.form ? 'diffuseColor.rgb' : 'fireSrc'};
     ${dress(own)}
     vec3 fire = mix(mix(worn * 0.42 + tone * 0.006, worn * 0.72 + tone * 0.014, deepest), worn * (1.06 + tone * 0.22) + tone * 0.02, light);
@@ -85,6 +85,7 @@ export const FIRE_FACE = (kind: Fuel, own?: Own) => (own ? OWN_FACE(own) : /* gl
     float fHi = max(fireSrc.r, max(fireSrc.g, fireSrc.b)), fSat = (fHi - min(fireSrc.r, min(fireSrc.g, fireSrc.b))) / max(fHi, 0.001);
     float side = dot(normalize(vNormal), normalize(vec3(0.35, 0.65, 0.55))) + 0.07 * sin(vBind.y * 30.0 + vBind.x * 13.0 - uFireT * 7.0), light = smoothstep(0.1, 0.14, side), deepest = smoothstep(-0.42, -0.38, side);
     ${SKIN[kind === 'ice' ? 'ice' : 'fire']}
+    if (uTwin > 0.5) { fire = fire.brg; line = line.brg; halo = halo.brg; }
     float front = step(0.03, vBind.z);
     // eyes: white hot, slanted down to the nose
     vec2 e = vec2(abs(vBind.x) - 0.06, vBind.y - 0.785); e = vec2(e.x * 0.94 + e.y * 0.34, e.y * 0.94 - e.x * 0.34);

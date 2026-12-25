@@ -35,6 +35,7 @@ export class Aura {
       fragmentShader: `varying vec2 vP; uniform float uT, uOn; uniform vec3 uTone; ${NOISE} void main() { float r = length(vP), a = atan(vP.y, vP.x), s = an(vec2(cos(a + uT * 1.7 + r * 3.0) * 2.4, sin(a + uT * 1.7 + r * 3.0) * 2.4 + r * 3.0)); float k = step(0.56, s) * step(0.42, r) * step(r, 0.98); if (k < 0.5) discard; gl_FragColor = vec4(mix(uTone, vec3(1.0, 0.86, 0.6), step(0.68, s)), 0.62 * uOn);\n#include <colorspace_fragment>\n}` }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.renderOrder = 1; this.ring.frustumCulled = false; this.group.add(flame, this.ring);
   }
+  tint(tone: string) { this.u.uTone.value.set(tone); this.u.uEdge.value.set(tone).lerp(new THREE.Color('#fff3cf'), 0.62); }
   /**
    * `lean`: metres a second along the screen. `hips`: where the middle of the body is, in the space this hangs in, and `tip`: how far
    * the body leans on the screen. The flame goes wherever the body goes, up, down and over; the ring stays on the ground.

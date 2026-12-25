@@ -19,9 +19,8 @@ export class Wave {
   private puffs: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private mist = Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, vx: 0, size: 0, age: 9, life: 1 }));
   private foot: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; private dummy = new THREE.Object3D();
   constructor(color: string) {
+    const [deep, body, thin] = Wave.tones(color);
     // his blue, but as water has it: dark and green where it is deep, almost glass where it is thin
-    const tone = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 }; tone.getHSL(hsl);
-    const deep = new THREE.Color().setHSL(hsl.h - 0.015, Math.max(0.8, hsl.s), 0.13), body = new THREE.Color().setHSL(hsl.h - 0.045, Math.max(0.78, hsl.s), 0.33), thin = new THREE.Color().setHSL(hsl.h - 0.08, Math.max(0.72, hsl.s), 0.6);
     const u = { uT: { value: 0 }, uLift: { value: 1 }, uLean: { value: 0 }, uInk: { value: 0 }, uDeep: { value: deep }, uBody: { value: body }, uThin: { value: thin } };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 120, 48), new THREE.ShaderMaterial({
       transparent: true, side: THREE.DoubleSide, depthWrite: true, uniforms: u,
@@ -101,6 +100,11 @@ export class Wave {
     for (const m of [this.spray, this.puffs]) { m.frustumCulled = false; m.renderOrder = 3; }
     this.mesh.add(this.foot, this.spray, this.puffs); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1;
   }
+  private static tones(color: string) {
+    const hsl = { h: 0, s: 0, l: 0 }; new THREE.Color(color).getHSL(hsl); const c = (h: number, s: number, l: number) => new THREE.Color().setHSL(hsl.h - h, Math.max(s, hsl.s), l);
+    return [c(0.015, 0.8, 0.13), c(0.045, 0.78, 0.33), c(0.08, 0.72, 0.6)] as const;
+  }
+  tint(color: string) { const u = this.mesh.material.uniforms, [a, b, c] = Wave.tones(color); u.uDeep!.value.copy(a); u.uBody!.value.copy(b); u.uThin!.value.copy(c); }
   /** `speed` along the way he faces (m/s), `high` how far off the ground he is (m). */
   update(dt: number, x: number, facing: number, speed: number, high: number, ink: number) {
     const k = 1 - Math.exp(-dt * 7), before = this.lift;

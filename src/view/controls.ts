@@ -39,6 +39,8 @@ export class Controls {
   onKey: ((code: string, key?: string) => boolean) | null = null;
   /** The keyboard has left the page, or is back. */
   onAway: ((away: boolean) => void) | null = null;
+  /** Two players, and a pad came or went: their buttons have other names now. */
+  onHands: (() => void) | null = null;
   /** A pad has been plugged in or woken up. */
   onPad: ((style: 'xbox' | 'ps') => void) | null = null;
   readonly touchLayer: HTMLDivElement;
@@ -52,12 +54,12 @@ export class Controls {
       // a key that was down before the page was looked at again counts from now on
       if (e.repeat) { const bit = this.two ? 0 : KEYS[e.code] ?? 0; if (bit) { e.preventDefault(); if (bit & (LEFT | RIGHT | UP | DOWN) && !this.menus()) this.held |= bit; } return; } using('keys'); this.touchLayer.classList.remove('on');
       if (this.onKey?.(e.code, e.key)) { e.preventDefault(); return; }
-      if (this.two) { const a = LEFT_HALF[e.code] ?? 0, b = RIGHT_HALF[e.code] ?? 0; this.held |= a; this.latched |= a; this.held2 |= b; this.latched2 |= b; if (a || b) e.preventDefault(); this.anyKey?.(); return; }
+      if (this.two) { const a = this.mixed ? KEYS[e.code] ?? LEFT_HALF[e.code] ?? 0 : LEFT_HALF[e.code] ?? 0, b = this.mixed ? 0 : RIGHT_HALF[e.code] ?? 0; this.held |= a; this.latched |= a; this.held2 |= b; this.latched2 |= b; if (a || b) e.preventDefault(); this.anyKey?.(); return; }
       const bit = KEYS[e.code];
       if (bit) { this.held |= bit; this.latched |= bit; e.preventDefault(); }
       this.anyKey?.();
     });
-    addEventListener('keyup', (e) => { if (this.two) { this.held &= ~(LEFT_HALF[e.code] ?? 0); this.held2 &= ~(RIGHT_HALF[e.code] ?? 0); return; } const bit = KEYS[e.code]; if (bit) this.held &= ~bit; });
+    addEventListener('keyup', (e) => { if (this.two) { this.held &= ~(this.mixed ? KEYS[e.code] ?? LEFT_HALF[e.code] ?? 0 : LEFT_HALF[e.code] ?? 0); this.held2 &= ~(RIGHT_HALF[e.code] ?? 0); return; } const bit = KEYS[e.code]; if (bit) this.held &= ~bit; });
     // the keyboard went somewhere else: nothing stays held, and the player is told, because from the outside it only looks broken
     addEventListener('blur', () => { this.held = this.held2 = 0; setTimeout(() => { if (!document.hasFocus()) this.onAway?.(true); }, 120); });
     addEventListener('focus', () => this.onAway?.(false));
@@ -70,11 +72,13 @@ export class Controls {
   /** Forget everything held: after a pause or a change of screen no old press may count. */
   reset() { this.held = this.latched = this.touchDir = this.touchButtons = this.held2 = this.latched2 = 0; }
 
+  /** One pad and two players: the pad is the second player's, and the first has the whole keyboard, the usual keys as well as F and G. */
+  private pad1 = ''; private get mixed() { return this.two && !!this.pad1; }
   /** The keys for light and heavy, as they are written on the keyboard. */
-  names(side: number): [string, string] { return this.two ? (side ? ['K', 'L'] : ['F', 'G']) : currentDevice() === 'keys' ? ['J', 'K'] : [label('J'), label('K')]; }
+  names(side: number): [string, string] { if (this.mixed) { const on = padStyle(this.pad1); return side ? [label('J', on), label('K', on)] : ['J', 'K']; } return this.two ? (side ? ['K', 'L'] : ['F', 'G']) : currentDevice() === 'keys' ? ['J', 'K'] : [label('J'), label('K')]; }
   /** Pads do not send events: look at them once a frame. One pad with two players belongs to the second. */
   poll() {
-    let said = false; this.pads = [0, 0]; const live = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
+    let said = false; this.pads = [0, 0]; const live = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected); const one = live.length === 1 ? live[0]!.id : ''; const other = !one !== !this.pad1; this.pad1 = one; if (this.two && other) { this.held = this.held2 = 0; this.onHands?.(); }
     live.forEach((p, k) => {
       const down = (i: number) => (p.buttons[i]?.pressed ? 1 : 0), [x = 0, y = 0] = p.axes; let m = 0, raw = 0;
       for (const [i, bit] of PAD) if (down(i)) m |= bit;

@@ -1,6 +1,7 @@
 // Blast Girl's toys, made here and not loaded: a chubby pink and white rocket with room for one, and a ray gun.
 // Both are one mesh with one painted sheet each, so a phone draws them in two calls (the thing and its ink line).
 import * as THREE from 'three';
+import { twinTone } from './fx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon } from './fighter';
 
@@ -88,8 +89,7 @@ function rocketShape() {
   hull = flatten(parts); return hull;
 }
 
-let hide: THREE.MeshToonMaterial | null = null;
-const paint = () => (hide ??= toon(new THREE.MeshStandardMaterial({ map: painted() }), new THREE.Color('#ffd9ea')));
+const paint = () => (toon(new THREE.MeshStandardMaterial({ map: painted() }), new THREE.Color('#ffd9ea')));
 
 function glass() {
   const g = new THREE.SphereGeometry(GLASS, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2); g.rotateZ(Math.PI / 2); g.scale(1.12, 1.16, 1); g.translate(-UPWARD, SEAT, 0);
@@ -103,7 +103,7 @@ function glass() {
   m.renderOrder = 6; m.frustumCulled = false; return m;
 }
 
-/** The rocket with nothing in it, nose along +Y, one metre long. Shapes and paint are shared by all of them. */
+/** The rocket with nothing in it, nose along +Y, one metre long. The shape is shared by all of them; the paint is not, because two of them can be in two colours. */
 export function rocketModel(line = 0.0075) { const o = lined(rocketShape(), paint(), line); o.add(glass()); return o; }
 
 /** Up out of the hull, and what a pilot has to do to be sitting there: how far along, how far up, and how small. */
@@ -118,6 +118,9 @@ export class Rocket {
     for (const [color, r, o] of [['#ff4fa8', 1.25, 0.55], ['#ffb03a', 0.95, 0.9], ['#fffbe8', 0.55, 1]] as const) { const m = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o, depthWrite: false, toneMapped: false })); m.userData.r = r; m.renderOrder = 5 + this.fire.length; m.frustumCulled = false; this.fire.push(m); this.body.add(m); }
     this.group.add(this.body); this.group.visible = false;
   }
+  /** In the second colours or the first, paint and flame. */
+  private dyed = false;
+  dye(twin: boolean) { if (twin === this.dyed) return; this.dyed = twin; this.body.traverse((o) => { const t = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData.twin; if (t) t.value = twin ? 1 : 0; }); (this.fire[0]!.material as THREE.MeshBasicMaterial).color.set(twin ? twinTone('#ff4fa8') : '#ff4fa8'); }
   /** `angle`: 0 is nose up, a quarter turn with `dir` is level flight, half a turn is straight down. */
   put(x: number, y: number, dir: number, angle: number, size: number, dt: number, burn = 1, z = 0.05) {
     this.on = this.group.visible = true; this.t += dt;

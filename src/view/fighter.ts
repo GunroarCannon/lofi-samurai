@@ -7,7 +7,7 @@ import type { Fighter as SimFighter } from '../sim/game';
 import { ROSTER } from '../sim/moves';
 import { TUMBLE, moveOf } from '../sim/game';
 import { PRINT, PRINT_INK, PRINT_MAP, PRINT_PARS } from './print';
-import { Ghosts } from './fx';
+import { Ghosts, twinTone } from './fx';
 import { Wave } from './wave';
 import { FIRE_FACE, FIRE_PARS, FIRE_VERT, FireUniforms, Fuel, Own, flameShell } from './blaze';
 import { Hair } from './hair';
@@ -84,6 +84,13 @@ Object.assign(LOOKS, {
   // not another man: the same one, alight
   harder: form('tryhard', { outline: '#2a0500', rim: '#ff9a30', trail: '#ffa02a', burning: true, paint: { turn: 0.16, sat: 1.3, value: 1.35, grey: [0.9, 0.42, 0.26] } }),
 } satisfies Record<string, Look>);
+
+/** Two of the same: the second one is in other colours. */
+export const isTwin = (f: readonly { char: string }[], i: number) => i === 1 && f[0]!.char === f[1]!.char;
+/** The colour of everything this side does. */
+export const toneOf = (f: readonly { char: string }[], i: number) => { const c = LOOKS[f[i]!.char]!.trail; return isTwin(f, i) ? twinTone(c) : c; };
+/** Whose skin (2), or skin and fur (3), stays as it is in the second colours. */
+const BORN: Record<string, number> = { blast: 2, fud: 3 };
 
 /** Where the strike lands inside a clip, as a fraction of its length, for moves not listed in STRIKES. */
 const IMPACT = 0.42;
@@ -233,7 +240,12 @@ export function toon(src: THREE.Material, rim: THREE.Color, paint: Look['paint']
     }
     // two of the same: the second one wears the other colours
     sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-      if (uTwin > 0.5) { vec3 o = diffuseColor.rgb; float hi = max(o.r, max(o.g, o.b)), sat = (hi - min(o.r, min(o.g, o.b))) / max(hi, 0.001), l = dot(o, vec3(0.333)); diffuseColor.rgb = mix(l * vec3(0.5, 0.56, 0.74), o.brg * 1.15, smoothstep(0.3, 0.6, sat)); }`);
+      if (uTwin > 0.5) { vec3 o = diffuseColor.rgb; float hi = max(o.r, max(o.g, o.b)), sat = (hi - min(o.r, min(o.g, o.b))) / max(hi, 0.001), l = dot(o, vec3(0.333)); vec3 t = mix(l * vec3(0.5, 0.56, 0.74), o.brg * 1.15, smoothstep(0.3, 0.6, sat));
+        // (people keep the skin they were born with, measured on their pictures: warm, bright, never a loud colour; and the whites of their eyes and teeth)
+        float born = uTwin > 1.5 ? smoothstep(1.03, 1.1, o.r / max(o.g, 0.001)) * smoothstep(0.86, 0.96, o.g / max(o.b, 0.001)) * smoothstep(0.34, 0.42, o.g / max(o.r, 0.001)) * smoothstep(0.36, 0.5, o.r) * (1.0 - smoothstep(0.86, 0.95, sat)) : 0.0;
+        ${fire ? 'if (uTwin > 1.5 && vBind.y > 0.5 && vBind.z > 0.06) born = max(born, 1.0 - smoothstep(0.24, 0.34, sat));' : ''}
+        // (brown fur is fur, however dark)
+        if (uTwin > 2.5) born = max(born, smoothstep(0.24, 0.3, o.g / max(o.r, 0.001)) * step(o.b * 1.5, o.g) * step(o.g, o.r));${fire ? ' if (uTwin > 2.5 && vBind.y > 0.62) born = 1.0;' : ''} diffuseColor.rgb = mix(t, o, born); }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uFlash, uInk, uPoster, uTwin; uniform vec3 uRim;' + PRINT_PARS)
       .replace('#include <map_fragment>', PRINT_MAP)
@@ -765,7 +777,7 @@ export class FighterView {
       for (const t of this.toes) t.rotateX(0.62 * k);
       this.root.updateMatrixWorld(true);
     }
-    if (!this.aura && (this.lit || this.look.aura || this.look.float)) { this.aura = new Aura(this.look.trail, this.height, this.girth()); this.root.add(this.aura.group); }
+    if (!this.aura && (this.lit || this.look.aura || this.look.float)) { this.aura = new Aura(this.tone, this.height, this.girth()); this.root.add(this.aura.group); }
     if (this.aura) this.burnRound(p, x, y, dt, frozen, !!(this.lit || this.look.aura || this.look.float));
     this.weapon.visible = !this.seat;
     if (this.seat) {
@@ -805,7 +817,16 @@ export class FighterView {
 
   /** Turn the fighter into a black silhouette (0 lit .. 1 ink). The weapon stays lit in a fight and goes black with `all`. */
   /** The other colours, when both sides are the same fighter. */
-  twin(on: boolean) { const n = on ? 1 : 0; for (const m of this.materials) m.userData.twin.value = n; }
+  private second = false;
+  get tone() { return this.second ? twinTone(this.look.trail) : this.look.trail; }
+  /** The second of two of the same: body, fire, after-images, water and flame in the other colours. */
+  twin(on: boolean) {
+    if (on === this.second) return; this.second = on;
+    const n = on ? BORN[this.look.body ?? this.char] ?? 1 : 0, tone = this.tone, rim = on ? twinTone(this.look.rim) : this.look.rim;
+    for (const m of [...this.materials, ...(this.look.gun ? this.steel : [])]) { m.userData.twin.value = n; if (this.materials.includes(m)) m.userData.rim.value.set(rim); }
+    for (const f of this.flames) { const c = ((f as THREE.Mesh).material as THREE.MeshBasicMaterial).color; if (on) c.setRGB(c.b, c.r, c.g); else c.setRGB(c.g, c.b, c.r); }
+    this.ghosts.tint(tone); this.wave?.tint(tone); this.aura?.tint(tone);
+  }
   ink(target: number, dt: number, all = false) {
     for (const m of this.steel) m.userData.ink.value = all ? 1 : 0;
     this.inkV = dt > 0 && target < this.inkV ? Math.max(target, this.inkV - dt * 8) : target;

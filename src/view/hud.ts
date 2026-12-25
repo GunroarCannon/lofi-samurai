@@ -9,6 +9,7 @@ import { RANKS, ROSTER } from '../sim/moves';
 import { rankOf } from '../sim/game';
 import { numeral, P, canvas, dice, enso, swipe } from './brush';
 import { Logo, logoHtml } from './logo';
+import { twinTone } from './fx';
 import { both, cap, currentDevice, padPicture, label } from './pads';
 import { TouchMode, rough } from './controls';
 import { crackle } from './crackle';
@@ -76,6 +77,8 @@ const MARKS = ['M6 62 C16 40 26 22 47 3 C43 24 33 47 18 66 C14 68 9 67 6 62 Z', 
 export interface Item { label: string; note?: string; /** Greyed out: cannot be chosen yet. */ locked?: boolean; /** Sparks jump round the word. */ spark?: boolean; run: () => void | Promise<void> }
 
 /** The steel of the life bar, from its edge down. His has been in the fire. */
+/** The picture of the second of two of the same is kept under the name with this behind it. */
+export const TWIN = '~2';
 const STEEL: Record<string, string[]> = { any: ['#f6fdff', '#9fdcff', '#4bb0f0', '#1c78c8'], tryhard: ['#fff1e6', '#ff9a86', '#ee2f22', '#a50d10'], harder: ['#fff6dc', '#ffb06a', '#f2451a', '#b01408'] };
 /** CHAPTER 2: the word on one stroke of the brush, and the number painted beside it by hand. */
 function chapterTag(t: string): string {
@@ -139,10 +142,11 @@ export class Hud {
   setup(g: Game, you: number, tags?: [string?, string?]) {
     this.sides.forEach((s, i) => {
       const char = g.f[i]!.char;
-      s.blade.querySelectorAll('stop').forEach((e, k) => e.setAttribute('stop-color', (STEEL[char] ?? STEEL.any!)[k]!));
+      const twin = i === 1 && g.f[0].char === char, bar = STEEL[char] ?? STEEL.any!;
+      s.blade.querySelectorAll('stop').forEach((e, k) => e.setAttribute('stop-color', twin ? twinTone(bar[k]!) : bar[k]!));
       s.name.innerHTML = letters(ROSTER[char]!.name, 0.6);
       s.who.textContent = tags?.[i] ?? (i === you ? 'YOU' : 'CPU');
-      const img = s.face.querySelector('img')!; if (this.faces[char]) img.src = this.faces[char]!;
+      const img = s.face.querySelector('img')!; const face = (twin && this.faces[char + TWIN]) || this.faces[char]; if (face) img.src = face;
       s.lagAt = 1; s.hp = s.meter = s.bars = -1; s.combo = 0; s.won = 0; s.heat = -1; s.hits.innerHTML = s.note.innerHTML = '';
       s.wins.forEach((w, k) => { w.classList.remove('on'); w.style.display = k < g.need ? '' : 'none'; });
     });

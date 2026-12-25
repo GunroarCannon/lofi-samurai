@@ -4,12 +4,19 @@ import * as THREE from 'three';
 
 const flat = (color: string, opacity = 1, back = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false, side: back ? THREE.BackSide : THREE.FrontSide });
 
+/** Everything in the colour of whoever fired it: the tint itself, a pale one and a dark one made from it. */
+const dyer = (group: THREE.Group, first: string) => { let now = first; return (tint: string) => {
+  if (tint === now) return; now = tint; const c = new THREE.Color(tint), own = (m: THREE.MeshBasicMaterial): string => (m.userData.role ??= `#${m.color.getHexString()}` === first ? 'tint' : m.color.r + m.color.g + m.color.b < 0.4 ? 'dark' : m.color.g < 0.8 ? 'pale' : 'white');
+  group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (!m) return; const role = own(m); if (role === 'tint') m.color.copy(c); else if (role === 'dark') m.color.copy(c).multiplyScalar(0.06); else if (role === 'pale') m.color.copy(c).lerp(new THREE.Color('#ffffff'), 0.5); });
+}; };
+
 /** One ball. Inside out: white core, tint, a thin dark line, and a tail that points where it came from. */
 export class Shot {
   readonly group = new THREE.Group(); on = false;
   private tail: THREE.Mesh; private wisp: THREE.Mesh; private shell: THREE.Mesh; private t = 0;
+  readonly dye: (tint: string) => void;
   constructor(tint: string) {
-    const ball = new THREE.IcosahedronGeometry(0.5, 3), cone = new THREE.ConeGeometry(0.42, 1, 18, 1, true); cone.translate(0, 0.5, 0); cone.rotateZ(Math.PI / 2);
+    this.dye = dyer(this.group, tint); const ball = new THREE.IcosahedronGeometry(0.5, 3), cone = new THREE.ConeGeometry(0.42, 1, 18, 1, true); cone.translate(0, 0.5, 0); cone.rotateZ(Math.PI / 2);
     const mk = (g: THREE.BufferGeometry, m: THREE.Material, s: number, order: number) => { const o = new THREE.Mesh(g, m); o.scale.setScalar(s); o.renderOrder = order; o.frustumCulled = false; this.group.add(o); return o; };
     this.wisp = mk(cone, flat(tint, 0.4), 1.15, 5); this.tail = mk(cone, flat('#ffd0ea', 0.75), 0.7, 6);
     mk(ball, flat('#3a0820', 1, true), 1.12, 5); this.shell = mk(ball, flat(tint), 1, 6); mk(ball, flat('#fff4fb'), 0.62, 7);
@@ -26,8 +33,9 @@ export class Shot {
 /** The beam of the big one. */
 export class Ray {
   readonly group = new THREE.Group(); private t = 0; private skins: THREE.Mesh[] = []; private rings: THREE.Mesh[] = [];
+  readonly dye: (tint: string) => void;
   constructor(tint: string) {
-    const tube = new THREE.CylinderGeometry(0.5, 0.5, 1, 22, 1, true); tube.rotateZ(Math.PI / 2); tube.translate(0.5, 0, 0);
+    this.dye = dyer(this.group, tint); const tube = new THREE.CylinderGeometry(0.5, 0.5, 1, 22, 1, true); tube.rotateZ(Math.PI / 2); tube.translate(0.5, 0, 0);
     for (const [color, r, back, o] of [['#3a0820', 1.1, true, 1], [tint, 1, false, 0.9], ['#ffa6d6', 0.7, false, 1], ['#ffffff', 0.42, false, 1]] as const) { const m = new THREE.Mesh(tube, flat(color, o, back)); m.userData.r = r; m.renderOrder = 6 + this.skins.length; m.frustumCulled = false; this.skins.push(m); this.group.add(m); }
     for (let i = 0; i < 3; i++) { const g = new THREE.TorusGeometry(0.62, 0.05, 8, 28); g.rotateY(Math.PI / 2); const m = new THREE.Mesh(g, flat(i % 2 ? '#ffffff' : tint, 0.9)); m.renderOrder = 10; m.frustumCulled = false; this.rings.push(m); this.group.add(m); }
     this.group.visible = false;

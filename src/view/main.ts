@@ -27,14 +27,14 @@ import { Exit } from './exit';
 import { Capsule, Pillow } from './setpieces';
 import { Picture } from './picture';
 import { Actor, DummyView } from './dummy';
-import { FighterView, LOOKS } from './fighter';
+import { FighterView, LOOKS, isTwin, toneOf } from './fighter';
 import { NINE } from './dance';
 import { MiniGame } from './minigames';
 import { HOME, PLACES } from './places';
 import { PRINT, burst } from './print';
 import { Act, ENDING, LEAVING, MARKET, OPENING, PROLOGUE, SINKING, Scene } from './scenes';
-import { Effects, SlashTrail, StageWord } from './fx';
-import { Hud, Item, TOUCH, TRAITS, spell } from './hud';
+import { Effects, SlashTrail, StageWord, twinTone } from './fx';
+import { Hud, Item, TOUCH, TRAITS, TWIN, spell } from './hud';
 import { inkLogo } from './logo';
 import { tipFor } from '../tips';
 import { Post } from './post';
@@ -227,7 +227,7 @@ async function loadTheRest() { for (const id of ['dummy', 'blub', 'sudeng', 'wal
 /** A close picture of one fighter, taken off screen: the whole head, its middle at [across, down] of the picture, looking `turn` radians to the right. */
 function still(i: number, w: number, h: number, room: number, at: [number, number], turn = 0.6, page: string | null = null) {
   const c0 = new THREE.Vector3(), cam = new THREE.PerspectiveCamera(30, camera.aspect, 0.05, 900), v = viewOf(i), p = game.f[i as 0 | 1]!, k = LOOKS[p.char]!.head, was = shown;
-  showOnly([i]); v.ink(0, 0);
+  showOnly([i]); v.ink(0, 0); if (v instanceof FighterView) v.twin(isTwin(game.f, i));
   for (let n = 0; n < 16; n++) v.sync(p, 0.05, false);
   v.turnFace(turn); v.skull(c0);
   cam.position.set(c0.x, c0.y - 0.04, c0.z + k * 2.65 * room); cam.lookAt(c0);
@@ -245,14 +245,19 @@ function still(i: number, w: number, h: number, room: number, at: [number, numbe
 /** The face beside the health bar. Whatever is on screen is put back before anyone can see it. */
 /** Fighters who came in while a fight was on: taking their picture then would put out everybody's aura and give back lost helmets. */
 const unseen = new Set<string>();
-function portrait(id: string, now = false) {
+function portrait(id: string, now = false, twin = false) {
   if (!now && mode === 'fight') { unseen.add(id); return; }
   const g = game, was = shown, paper = posterOn, tone = '#' + printColor.getHexString(), far = backdrop.mesh.visible, pic = picture.aside(true), ice = capsule.group.visible, soft = pillow.mesh.visible; capsule.group.visible = pillow.mesh.visible = false;
+  const place = stage.place; if (place !== 'shrine') stage.go('shrine'); // everybody in the same light
   backdrop.show(false); setPaper(true, LOOKS[id]!.element === 'fire' ? '#d8431c' : '#2f97dd');
-  game = createGame(id, id === 'fud' ? 'lofi' : 'fud'); game.f[0].x = 0;
-  hud.faces[id] = still(0, 320, 320, 1.15, [0.5, 0.5]).toDataURL('image/webp', 0.9);
+  game = createGame(id, twin ? id : id === 'fud' ? 'lofi' : 'fud'); game.f[0].x = game.f[1].x = 0; game.f[1].facing = 1;
+  hud.faces[twin ? id + TWIN : id] = still(twin ? 1 : 0, 320, 320, 1.15, [0.5, 0.5]).toDataURL('image/webp', 0.9);
+  if (place !== 'shrine') stage.go(place);
   game = g; if (paper) setPaper(true, tone); else setPaper(false); if (far) backdrop.show(true); showOnly(was); if (pic) picture.aside(false); capsule.group.visible = ice; pillow.mesh.visible = soft; picking?.page.faces();
 }
+
+/** Two of the same are about to stand there: the second one gets a picture in the other colours. */
+function twinFace(a: string, b: string) { if (a === b && a !== 'dummy' && !hud.faces[a + TWIN] && views.has(a + '1') && here.has(a)) portrait(a, true, true); }
 
 let shown: number[] = [];
 function showOnly(sides: number[]) {
@@ -413,7 +418,7 @@ function toSelect(side: 0 | 1 = 0) {
     against === 'online' && !room?.link.host ? null : { on: keep.get('glow') === '1', flip: (on) => { keep.set('glow', on ? '1' : '0'); sound.pick(); if (on) { sound.fire(0.7, 1.2); director.shake(0.4); } else sound.swing(true); } }, against === 'online');
   if (against === 'online' && room) { room.mine = null; room.link.send({ t: 'look', i: picking.at[0] }); }
   lineUp(); if (side) picking.page.lock(0, picking.at[0]);
-  picking.page.show(side, picking.at[side]);
+  showPick(side, picking.at[side]);
   if (against === 'online') { picking.page.show(1, picking.at[1]); standing(); }
 }
 /** What the line on top says about the two of you, and who is ready. */
@@ -439,7 +444,9 @@ function lineUp(turn: 0 | 1 = picking!.side) {
   show[1 - turn] = null; pose(turn, '5JJ');
 }
 const PICK_DIST = () => 4.75 * Math.min(narrow(), 1.6);
-function pickMove(i: number) { const s = picking; if (!s || s.done || s.at[s.side] === i) return; s.at[s.side] = i; lineUp(); s.page.show(s.side, i); if (against === 'online') room?.link.send({ t: 'look', i }); sound.swing(true); sound.tick(); director.shake(0.26); director.kick({ z: -0.2, roll: s.side ? -0.03 : 0.03 }); }
+/** The page, once this side has moved. */
+function showPick(side: 0 | 1, i: number) { const s = picking!; if (side && against !== 'online') twinFace(CAST[s.at[0]]!, CAST[i]!); s.page.show(side, i); }
+function pickMove(i: number) { const s = picking; if (!s || s.done || s.at[s.side] === i) return; s.at[s.side] = i; lineUp(); showPick(s.side, i); if (against === 'online') room?.link.send({ t: 'look', i }); sound.swing(true); sound.tick(); director.shake(0.26); director.kick({ z: -0.2, roll: s.side ? -0.03 : 0.03 }); }
 function pickThis() {
   const s = picking; if (!s || wipe.busy) return;
   // over the network: ready, and not ready after all, until both are
@@ -452,7 +459,7 @@ function pickThis() {
   lastPick = [...s.at]; keep.set('who', CAST[s.at[0]]!);
   sound.pick(); sound.slam(1, 0.8); director.shake(0.7); s.page.lock(s.side, s.at[s.side]); viewOf(s.side)?.hitFlash(1);
   if (against === 'arcade') { s.done = true; pose(0, 'REPLY', 5); const c = CAST[s.at[0]]!; later(0.45, () => go('cut', () => taught(() => startArcade(c)))); return; }
-  if (s.side === 0) { s.side = 1; lineUp(); pose(0, 'REPLY', 5); s.page.show(1, s.at[1]); return; }
+  if (s.side === 0) { s.side = 1; lineUp(); pose(0, 'REPLY', 5); showPick(1, s.at[1]); return; }
   if (s.at.some((k) => k < 0)) return;
   const [you, who] = s.at.map((k) => CAST[k]!) as [string, string]; pose(1, 'REPLY', 5); s.done = true;
   later(0.5, () => go('cut', () => askPlace((place) => { if (against === 'local') toVs({ kind: 'local', you, foe: who, level: 0, place }); else askHard(() => toVs({ kind: 'versus', you, foe: who, level: 1.4, place })); })));
@@ -527,7 +534,7 @@ const home: Item = { label: 'MAIN MENU', run: () => { if (bound()) { askLeave();
 function toFriends() {
   leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('menu'); up = () => toFights('TWO PLAYERS');
   hud.sheet('TWO PLAYERS', [
-    { label: 'HERE', note: 'One keyboard, or two gamepads', run: () => { sound.pick(); against = 'local'; go('cut', () => page('TWO HANDS EACH', KEYS_FOR_TWO, [{ label: 'CHOOSE FIGHTERS', run: () => { sound.pick(); go('cut', () => toSelect()); } }, home])); } },
+    { label: 'HERE', note: 'One keyboard, a gamepad, or two', run: () => { sound.pick(); against = 'local'; go('cut', () => page('TWO HANDS EACH', KEYS_FOR_TWO, [{ label: 'CHOOSE FIGHTERS', run: () => { sound.pick(); go('cut', () => toSelect()); } }, home])); } },
     { label: 'MAKE A ROOM', note: 'Send the link to a friend', run: () => { sound.pick(); go('cut', () => toRoom(true, newCode())); } },
     { label: 'JOIN A ROOM', note: 'With four letters', run: () => { sound.pick(); go('cut', () => { blank(); mode = 'wall'; setPaper(true, SKY); backdrop.show(true); hud.poster(true); showOnly([]); hud.initials({ head: 'ROOM', corner: '', text: 'The four letters on the other screen.', go: 'JOIN' }, '    ', (c) => { sound.pick(); go('cut', () => toRoom(false, c)); }, () => { sound.pick(); go('brush', () => toFriends()); }); }); } },
     { label: 'BACK', run: () => { sound.pick(); go('brush', up); } },
@@ -545,7 +552,7 @@ function toFriends() {
   });
   looking = () => { shut(); lobby.close(); };
 }
-const KEYS_FOR_TWO = 'Left: <b class="k">W</b><b class="k">A</b><b class="k">S</b><b class="k">D</b> <b class="k">F</b> light <b class="k">G</b> heavy<br>Right: <b class="k">←</b><b class="k">↑</b><b class="k">↓</b><b class="k">→</b> <b class="k">K</b> light <b class="k">L</b> heavy<br>Double tap to dash';
+const KEYS_FOR_TWO = 'Left: <b class="k">W</b><b class="k">A</b><b class="k">S</b><b class="k">D</b> <b class="k">F</b> light <b class="k">G</b> heavy<br>Right: <b class="k">←</b><b class="k">↑</b><b class="k">↓</b><b class="k">→</b> <b class="k">K</b> light <b class="k">L</b> heavy<br>One gamepad: that is the right player, and the left one has the whole keyboard<br>Double tap to dash';
 function toRoom(host: boolean, code: string, chance = false) {
   leave(); against = 'online';
   const link = new Link(host, code), r: Room = room = { link, code, lock: null, mine: null, theirs: null, look: 0, picks: false, chance, again: [false, false], n: 0 }, url = `${location.origin}${location.pathname}?room=${code}`;
@@ -728,7 +735,7 @@ function toFight() {
   // full aura: everyone, from the first bell. Who catches fire in the middle of the last fight still has his moment there
   const waits = canKindle() && b.kind === 'story';
   game.glow = glows(b); if (game.glow) { for (const p of game.f) { p.meter = 3000; p.style = 1000; } if (!waits) kindled = true; }
-  hud.poster(false); setPaper(false); showOnly([0, 1]);
+  twinFace(b.you, b.foe); hud.poster(false); setPaper(false); showOnly([0, 1]);
   for (const i of [0, 1]) { const v = viewOf(i); if (v instanceof FighterView && ((b.ablaze && v.look.fuel) || game.glow)) v.blaze = 1; }
   if (b.kind !== 'demo') game.qteFor = b.kind === 'local' || b.kind === 'online' ? 2 : you;
   if (b.kind === 'arcade' && run) { game.need = 1; game.f[0].hp = run.hp; }
@@ -924,6 +931,7 @@ function resume() { hud.resume(); paused = false; controls.reset(); sound.unduck
 function openMoves(char: string) { sound.page(); hud.moves(char, () => { sound.page(); if (paused) { paused = false; pause(); } else { hud.resume(); controls.reset(); } }); }
 function openPads() { sound.page(); hud.pads(() => { sound.page(); if (paused) { paused = false; pause(); } else { hud.resume(); controls.reset(); } }, { at: controls.mode, pick: (m) => { keep.set('touch', m); controls.mode = m; controls.reset(); sound.pick(); }, moves: () => { sound.page(); hud.moves(paused ? String(game.f[you]!.char) : 'lofi', openPads); } }); }
 controls.mode = hud.thumb = (['swipe', 'stick', 'dpad'] as const).find((m) => m === keep.get('touch')) ?? 'swipe';
+controls.onHands = () => { if (mode === 'fight') hud.prompts([controls.names(0), controls.names(1)]); };
 controls.onPad = (s) => hud.toast(`${s === 'ps' ? 'PLAYSTATION' : 'XBOX'} PAD READY`);
 
 controls.onAway = (away) => { hud.away(away); if (away && bout.kind !== 'demo' && bout.kind !== 'online') pause(); };
@@ -1046,7 +1054,7 @@ function onEvent(e: GameEvent) {
     }
     case 'fight': hud.call('fight'); sound.slam(1, 1); sound.clash(); post.lines(0.7); director.kick({ z: -0.8, fov: 8 }); director.shake(0.5); break;
     case 'wait': if (e.who === you && bout.kind !== 'demo') { hud.early(e.who); sound.play('tick', { vol: 0.35, rate: 0.6 }); } break;
-    case 'rank': hud.rank(e.who, Number(e.move), !!e.heavy); if (e.heavy) { viewOf(e.who).ghosts.stamp(0.6); fx.glow(viewOf(e.who).chest(at), LOOKS[actor!.char]!.trail, 16, 4); if (e.who === you) sound.rank(Number(e.move)); } break;
+    case 'rank': hud.rank(e.who, Number(e.move), !!e.heavy); if (e.heavy) { viewOf(e.who).ghosts.stamp(0.6); fx.glow(viewOf(e.who).chest(at), toneOf(game.f, e.who), 16, 4); if (e.who === you) sound.rank(Number(e.move)); } break;
     case 'start': {
       const def = ROSTER[actor!.char]!, m = def.moves[e.move!]!, name = def.strings.find((q) => q.move === e.move)?.name ?? def.names[e.move!];
       if (name && !m.cost) hud.say(e.who, name);
@@ -1058,7 +1066,7 @@ function onEvent(e: GameEvent) {
     case 'whiff': staging.release(e.who, e.move!); break;
     case 'hit': {
       const look = LOOKS[actor!.char]!, victim = 1 - e.who, m = ROSTER[actor!.char]!.moves[e.move!]!, heavy = !!e.heavy, ko = game.f[victim as 0 | 1]!.hp <= 0, special = !!m.fx;
-      fx.hit(at, look.trail, heavy && special, e.dir ?? 1, e.trail, look.blunt);
+      fx.hit(at, toneOf(game.f, e.who), heavy && special, e.dir ?? 1, e.trail, look.blunt);
       viewOf(victim).hitFlash(heavy ? 1 : 0.75); viewOf(victim).bend(heavy ? 0.72 : 0.88); viewOf(e.who).bend(1.07);
       sound.hit(heavy, pan, look.blunt); sound.play('thud', { vol: heavy ? 0.6 : 0.26, rate: heavy ? 0.85 : 1.2, pan }); if (stage.place === 'ring' && heavy && Math.random() < 0.4) sound.play('cheer', { vol: 0.3, delay: 0.1 }); hud.struck(victim, heavy);
       if (ko) cry(victim, 'ow', 1, 0.74, 0); else if (heavy || Math.random() < 0.3) cry(victim, 'ow', heavy ? 0.9 : 0.6, 1, 0.55);
@@ -1069,7 +1077,7 @@ function onEvent(e: GameEvent) {
         if (special && !ko) {
           // the drawn frame is for the end of a long string, and never twice in a row
           if (!m.cost && actor!.tier >= 2 && actor!.combo >= 5 && sinceShot > 6) { sinceShot = 0; silhouette(0.085, game.frame % 2 ? SNOW : SKY); }
-          post.lines(0.55); if (m.cost) fx.storm(at, 4, 1.2, look.trail, 0.28);
+          post.lines(0.55); if (m.cost) fx.storm(at, 4, 1.2, toneOf(game.f, e.who), 0.28);
           if (m.fx === 'cut' && !look.blunt) { post.cut(onScreen(at), (TRAIL_ANGLE[m.trail] ?? 0.2) + (Math.random() - 0.5) * 0.3, 0.9); sound.play('steel', { vol: 0.8, rate: 1.5 }); }
           else if (look.element === 'ice') { post.frost(0.6, 1.4); sound.ice(0.7, 1.2); } else if (look.element === 'fire') sound.fire(0.7); else if (look.element === 'water') sound.water(0.7);
         }
@@ -1089,22 +1097,22 @@ function onEvent(e: GameEvent) {
       hud.say(0, 'Clash', 'parry'); hud.say(1, 'Clash', 'parry');
       break;
     case 'parry': {
-      const look = LOOKS[actor!.char]!, other = 1 - e.who;
+      const other = 1 - e.who;
       trails.get(game.f[other as 0 | 1]!.char + other)!.wipe();
-      fx.parry(at, look.trail); viewOf(e.who).bend(1.12); viewOf(e.who).hitFlash(0.8); viewOf(e.who).ghosts.stamp(0.6);
+      fx.parry(at, toneOf(game.f, e.who)); viewOf(e.who).bend(1.12); viewOf(e.who).hitFlash(0.8); viewOf(e.who).ghosts.stamp(0.6);
       post.blow(onScreen(at), 1); post.dim(0.55, 1.8); stage.flash = 0.8; stage.flashColor.set('#ffffff'); director.shake(0.7);
       slow = 0.3; slowRate = 0.45; sound.parry(); hud.say(e.who, 'Parry', 'parry');
       break;
     }
     case 'counter':
-      fx.parry(at, LOOKS[actor!.char]!.trail); fx.hit(at, LOOKS[actor!.char]!.trail, true, actor!.facing, 'slam'); viewOf(1 - e.who).hitFlash(1); post.blow(onScreen(at), 1);
+      fx.parry(at, toneOf(game.f, e.who)); fx.hit(at, toneOf(game.f, e.who), true, actor!.facing, 'slam'); viewOf(1 - e.who).hitFlash(1); post.blow(onScreen(at), 1);
       director.play([BLOW_SHOTS[1]!(1)], at.x, actor!.facing); director.shake(0.8); sound.parry(); sound.hit(true); hud.struck(1 - e.who, true); hud.say(e.who, 'Counter', 'parry');
       break;
     case 'qte': staging.key(e.who, game.qte?.hits ?? 0, e.move!); if (e.move === 'start') sound.play('chime', { vol: 0.9, rate: 0.7 }); if (e.move === 'all') hud.say(e.who, 'Finished', 'parry'); break;
     case 'super': staging.superStart(e.who, e.move!); cry(e.who, 'big', 1, 1, 0); break;
     case 'ko':
       if (game.timer === 0) { hud.call('time'); sound.slam(1, 0.7); sound.play('boom', { vol: 1, rate: 0.6 }); break; }
-      hud.call('ko', LOOKS[actor!.char]!.trail); later(1.0, () => { slow = 1.1; slowRate = 0.26; }); silhouette(0.2, SNOW, true); sound.ko(); fx.lift();
+      hud.call('ko', toneOf(game.f, e.who)); later(1.0, () => { slow = 1.1; slowRate = 0.26; }); silhouette(0.2, SNOW, true); sound.ko(); fx.lift();
       post.blow(onScreen(at), 1); post.lines(1, 1.4); if (stage.place === 'ring') sound.play('cheer', { vol: 1, delay: 0.5 }); post.cut(onScreen(at), -0.5 + Math.random(), 1);
       director.play(KO_SHOTS(Math.max(0.8, at.y + 0.6)), at.x, actor!.facing); director.shake(1);
       later(0.27, () => { post.ink('night', 0.1, true); post.blow(v2.set(0.5, 0.5), 0.8); sound.slam(1, 0.6); });
@@ -1116,7 +1124,7 @@ function onEvent(e: GameEvent) {
     case 'jump': {
       // the second one kicks off the air itself; the high one leaves a mark on the ground
       const v = viewOf(e.who), up = e.y > 0;
-      if (up) { fx.ink('ring', at.setY(e.y / 1000 + 0.05), 1.5, 0.42, 0, 0.32, LOOKS[game.f[e.who as 0 | 1]!.char]!.trail); v.ghosts.stamp(0.35); v.ghosts.stamp(0.3); } else fx.dust(at.setY(0.05), e.heavy ? 26 : 9);
+      if (up) { fx.ink('ring', at.setY(e.y / 1000 + 0.05), 1.5, 0.42, 0, 0.32, toneOf(game.f, e.who)); v.ghosts.stamp(0.35); v.ghosts.stamp(0.3); } else fx.dust(at.setY(0.05), e.heavy ? 26 : 9);
       if (e.heavy) { v.ghosts.stamp(0.4); director.shake(0.22); sound.play('dash', { vol: 0.5, rate: 1.25, pan }); }
       v.bend(up ? 1.16 : e.heavy ? 1.42 : 1.22); sound.play('swing', { vol: up ? 0.4 : 0.25, rate: up ? 1.75 : 1.4, pan }); if (!up) tread(e.who, 0.9); break;
     }
@@ -1277,7 +1285,7 @@ function render(dt: number) {
   draw(dt, dt * speed); hum(); sound.breathe(dt);
   // over your own head, while there is a fight to follow
   const mark = mode === 'fight' && bout.kind !== 'demo' && bout.kind !== 'local' && game.phase === 'fight' && !director.busy && game.freeze === 0 && !game.qte && !wipe.busy;
-  if (mark) { const p = game.f[you]!, c = onScreen(viewOf(you).skull(at)); hud.you({ x: c.x * innerWidth, y: (1 - c.y) * innerHeight - innerHeight * 0.1 }, LOOKS[p.char]!.trail); } else hud.you(null);
+  if (mark) { const p = game.f[you]!, c = onScreen(viewOf(you).skull(at)); hud.you({ x: c.x * innerWidth, y: (1 - c.y) * innerHeight - innerHeight * 0.1 }, toneOf(game.f, you)); } else hud.you(null);
 }
 
 /** Some of them dance: when they have won, when they are looked at, over somebody on the floor, and when nothing happens. */
@@ -1309,7 +1317,7 @@ function draw(dt = 0, slowDt = 0) {
     const s = show[i];
     if (s && (flat || game.phase === 'intro' || kindling > 0)) {
       const before = s.frame; s.frame += dt * 60;
-      if (s.hold !== undefined && s.frame >= s.hold) { s.frame = s.hold; held = before >= s.hold; if (!held) { director.shake(0.28); fx.glow(v.bladeTip, LOOKS[p.char]!.trail, 14, 5); } }
+      if (s.hold !== undefined && s.frame >= s.hold) { s.frame = s.hold; held = before >= s.hold; if (!held) { director.shake(0.28); fx.glow(v.bladeTip, toneOf(game.f, i), 14, 5); } }
       const m = ROSTER[p.char]!.moves[s.move]!;
       if (s.frame >= moveLength(m)) show[i] = null;
       else if (s.frame > 0) q = { ...p, state: 'attack', move: s.move, frame: Math.floor(s.frame), extra: 0 };
@@ -1326,9 +1334,9 @@ function draw(dt = 0, slowDt = 0) {
     if (v.footfall() && !frozen && print <= 0) { if (acting) acting.foot(i); else if (mode === 'fight' || mode === 'lab') { tread(i, 0.5); fx.dust(v3.set(p.x / 1000, 0.05, 0.1).clone(), 2); } }
     if (game.hitstop > 0 && ['hit', 'airHit', 'ko'].includes(p.state)) v.root.position.x += (game.hitstop % 2 ? 1 : -1) * Math.min(0.06, 0.014 + game.hitstop * 0.0014);
     const printed = mode === 'result' && game.wins[0] < game.wins[1];
-    if (v instanceof FighterView) v.twin(i === 1 && game.f[0].char === p.char);
+    if (v instanceof FighterView) v.twin(isTwin(game.f, i)); trail.tint(toneOf(game.f, i));
     v.poster(printed ? 1 : 0); const shape = black || (!!picking && i === 1 && picking.side === 0 && against !== 'online'); v.ink(print > 0 || shape ? 1 : 0, dt, shape);
-    if ((LOOKS[p.char]!.burning || (v instanceof FighterView && v.blaze > 0.4 && v.look.fuel !== 'ice')) && !shape && !frozen && print <= 0) burn(v, slowDt, v instanceof FighterView && !v.look.fuel ? inTone(v.look.trail) : FLAME);
+    if ((LOOKS[p.char]!.burning || (v instanceof FighterView && v.blaze > 0.4 && v.look.fuel !== 'ice')) && !shape && !frozen && print <= 0) burn(v, slowDt, v instanceof FighterView && (!v.look.fuel || isTwin(game.f, i)) ? inTone(toneOf(game.f, i)) : FLAME);
     if (v instanceof FighterView && v.blaze > 0.6 && (v.look.fuel === 'ice' || game.glow) && !shape && !frozen && print <= 0) electric(v, i, slowDt);
     const m = moveOf(q), live = !!m && m.trail !== 'none' && !LOOKS[p.char]!.fists && q.frame >= m.startup - 4 && q.frame <= m.startup + m.active + 4;
     trail.reach = m?.fx ? 0.75 : 0.28; frozen ||= held;
@@ -1353,7 +1361,7 @@ let heat = 0; const FLAME = [new THREE.Color('#ff5a14'), new THREE.Color('#ffb03
 const live = [{ rest: 0, left: 0, ground: 0.8 }, { rest: 0.4, left: 0, ground: 1.6 }], OUT = ['Head', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'Spine2', 'Hips', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot'] as const;
 const j0 = new THREE.Vector3(), j1 = new THREE.Vector3(), any = (a: number, b: number) => a + Math.random() * (b - a);
 function electric(v: FighterView, i: number, dt: number) {
-  const s = live[i as 0 | 1]!, own = v.look.fuel === 'ice', tone = own ? '#2f9bff' : v.look.trail, big = v.height / 1.7, pan = panOf(v.root.position.x), c = v.chest(at).clone(), z = c.z + 0.36 * big;
+  const s = live[i as 0 | 1]!, own = v.look.fuel === 'ice', tone = own ? (isTwin(game.f, i) ? twinTone('#2f9bff') : '#2f9bff') : toneOf(game.f, i), big = v.height / 1.7, pan = panOf(v.root.position.x), c = v.chest(at).clone(), z = c.z + 0.36 * big;
   s.rest -= dt; s.ground -= dt;
   if (s.rest <= 0) {
     if (s.left <= 0) { s.left = own ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 2); if (Math.random() < 0.6) sound.zap(own ? 0.16 : 0.1, pan); }
