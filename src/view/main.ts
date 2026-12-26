@@ -443,7 +443,13 @@ function softness(b: Bout) {
 }
 function askHard(next: () => void, story = false, back = openStory) {
   up = back; blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
-  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: i === AURA && !auraOpen() ? LOCKED : h.note, spark: h.spark && auraOpen(), saint: 'saint' in h, locked: i === AURA && !auraOpen(), run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.16); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['5K', 18], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.2); }, hardness(story));
+  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: i === AURA && !auraOpen() ? LOCKED : h.note, spark: h.spark && auraOpen(), saint: 'saint' in h, locked: i === AURA && !auraOpen(), run: () => {
+    const on = () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.16); go('shatter', () => taught(next), [0.7, 0.4]); }, stay = () => { hud.resume(); controls.reset(); sound.page(); };
+    if (i !== SAINT || keep.get('saint.warned')) { on(); return; }
+    // once, and never again
+    keep.set('saint.warned', '1'); sound.slam(1, 0.6); director.shake(0.5);
+    hud.pause([{ label: 'PROCEED', run: () => { hud.resume(); controls.reset(); on(); } }, { label: 'NOT YET', run: stay }], 'WARNING', 'Sword Saint does not make mistakes, and it does not hold back. Proceed?');
+  } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['5K', 18], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.2); }, hardness(story));
 }
 
 /** The tutorial comes first, once. */

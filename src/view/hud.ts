@@ -517,7 +517,7 @@ export class Hud {
   fit() {
     const n = this.list; if (!n?.isConnected) return; n.style.removeProperty('--u'); n.classList.add('still');
     const probe = el('probe', n); probe.style.cssText = 'position:absolute;visibility:hidden;width:calc(var(--u) * 100)'; const u = probe.offsetWidth / 100; probe.remove();
-    const help = n.parentElement?.querySelector<HTMLElement>('.help'), room = innerHeight - n.offsetTop - (help ? help.offsetHeight + innerHeight * 0.045 : innerHeight * 0.02), wide = Math.max(1, ...[...n.querySelectorAll<HTMLElement>('.item > span')].map((e) => (e.offsetWidth + e.offsetLeft) * (e.closest('.main') ? 0.95 : 1)));
+    const help = n.parentElement?.querySelector<HTMLElement>('.help'), room = innerHeight - n.offsetTop - (help ? help.offsetHeight + innerHeight * 0.045 : innerHeight * (n.closest('.pause') ? 0.13 : 0.02)), wide = Math.max(1, ...[...n.querySelectorAll<HTMLElement>('.item > span')].map((e) => (e.offsetWidth + e.offsetLeft) * (e.closest('.main') ? 0.95 : 1)));
     const k = Math.min(1, room / Math.max(1, n.offsetHeight), (innerWidth * 0.97 - n.offsetLeft) / wide); if (k < 0.995 && u > 0) n.style.setProperty('--u', `${(u * Math.max(0.35, k)).toFixed(3)}px`);
     void n.offsetHeight; n.classList.remove('still');
   }

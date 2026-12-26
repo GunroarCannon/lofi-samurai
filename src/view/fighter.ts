@@ -811,6 +811,7 @@ export class FighterView {
       this.model.position.y = this.standY + this.groundFix + (this.look.hover && !lying ? this.look.hover + 0.035 * Math.sin(this.clock * 2.3) : 0);
       this.root.updateMatrixWorld(true);
     }
+    this.bothDown(p, dt, frozen);
     if (this.look.float) {
       const down = ['down', 'getup', 'ko', 'airHit', 'hit'].includes(p.state), want = down || this.grounded || p.y > 0 ? 0 : p.state === 'attack' || p.state === 'crouch' ? 0.4 : 1;
       if (this.grounded) this.aloft = 0; else if (!frozen) this.aloft += (want - this.aloft) * Math.min(1, dt * 7);
@@ -915,10 +916,23 @@ export class FighterView {
   }
   /** Ground that is not level: each leg bends until its foot is as far off the ground under it as it was off level ground, which was put `at` this height. */
   plant(under: (x: number) => number, at: number) {
+    for (const side of ['Left', 'Right']) { const foot = this.bones.get(`${side}Foot`); if (foot) this.reach(side, under(foot.getWorldPosition(new THREE.Vector3()).x) - at); }
+  }
+  /** Whoever stands, stands on both feet: hips wider or legs shorter than the clip was made for would leave the far one hanging. */
+  private stood = 0;
+  private bothDown(p: SimFighter, dt: number, frozen: boolean) {
+    const on = !this.look.float && !this.dancer?.air && !this.seat && p.y === 0 && ['idle', 'block', 'crouch', 'land'].includes(p.state);
+    if (!frozen) this.stood += ((on ? 1 : 0) - this.stood) * Math.min(1, dt * 14);
+    if (this.stood < 0.02 || this.feet.length < 2 || p.y > 0) return;
+    const toes = ['Left', 'Right'].map((s) => ({ s, b: this.bones.get(`${s}ToeBase`) ?? this.bones.get(`${s}Foot`)! })), floor = Math.min(...toes.map((t) => t.b.matrixWorld.elements[13]!));
+    for (const { s, b } of toes) { const hangs = b.matrixWorld.elements[13]! - floor; if (hangs > 0.004) this.reach(s, -hangs * this.stood * Math.max(0, Math.min(1, (0.24 - hangs) / 0.1))); }
+  }
+  /** Bends one leg so that its foot comes `dy` higher or lower. */
+  private reach(side: string, dy: number) {
     const aim = (b: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3) => { const q = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize()).multiply(b.getWorldQuaternion(new THREE.Quaternion())); b.quaternion.copy(b.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)); b.updateMatrixWorld(true); };
-    for (const side of ['Left', 'Right']) {
-      const up = this.bones.get(`${side}UpLeg`), leg = this.bones.get(`${side}Leg`), foot = this.bones.get(`${side}Foot`); if (!up || !leg || !foot) continue;
-      const H = up.getWorldPosition(new THREE.Vector3()), K = leg.getWorldPosition(new THREE.Vector3()), A = foot.getWorldPosition(new THREE.Vector3()), dy = under(A.x) - at; if (Math.abs(dy) < 1e-3) continue;
+    {
+      const up = this.bones.get(`${side}UpLeg`), leg = this.bones.get(`${side}Leg`), foot = this.bones.get(`${side}Foot`); if (!up || !leg || !foot || Math.abs(dy) < 1e-3) return;
+      const H = up.getWorldPosition(new THREE.Vector3()), K = leg.getWorldPosition(new THREE.Vector3()), A = foot.getWorldPosition(new THREE.Vector3());
       const a = K.distanceTo(H), b = A.distanceTo(K), way = A.clone().setY(A.y + dy).sub(H), d = Math.min((a + b) * 0.999, Math.max(Math.abs(a - b) * 1.01, way.length())), dir = way.normalize(), knee = K.clone().sub(H), out = knee.clone().addScaledVector(dir, -knee.dot(dir));
       if (out.lengthSq() < 1e-5) out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); out.normalize();
       const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))), to = H.clone().addScaledVector(dir, d), sole = foot.getWorldQuaternion(new THREE.Quaternion());
