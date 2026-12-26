@@ -38,6 +38,14 @@ const glyph = (): Record<string, string> => ({
 });
 const glyphs = (keys: string) => { const g = glyph(); return [...keys].map((k) => g[k] ?? '').join(''); };
 
+/** The lesson's keys. On a pad the first of each says in its corner what else does the same. */
+function taughtKeys(keys: string): string {
+  const g = glyph(), told = new Set<string>();
+  const also = (main: string, or: string) => `<span class="also">${main}<em>or ${or}</em></span>`;
+  const more: Record<string, [string, string]> = { j: [key('SPACE'), key('W')], x: [key('DASH'), key('A') + key('D') + '<s>twice</s>'], S: [g.S!, key('I') + key('LT')] };
+  return [...keys].map((k) => { const m = more[k]; if (!m || told.has(k)) return g[k] ?? ''; told.add(k); return k === 'S' ? both(g.S!, g.S!, also(...m)) : both(k === 'j' ? key(arrow(0)) : key(arrow(90)).repeat(2), k === 'j' ? key(arrow(0)) : key(arrow(90)).repeat(2), also(...m)); }).join('');
+}
+
 /** On its way (`side`: there are buttons under the words already): a brush that paints its circle again and again, what is being done, and three drops of ink. */
 const working = (t: string, side = false) => `<div class="busy ${side ? 'side' : ''}"><i class="go" style="background-image:url(${enso(260, '#a9e2ff', 27)})"></i><b>${t}</b><span class="dots"><u></u><u></u><u></u></span></div>`;
 /** Every key at once, thrown in a heap: the other way to play. Where each lies: [what, x, y (percent), size, lean, heavy]. */
@@ -364,7 +372,7 @@ export class Hud {
   remark(label: string, text: string) { const m = this.items, e = m?.els[m.list.findIndex((l) => l.label === label)]?.querySelector('small em'); if (e) e.textContent = text; }
   /** The first page: the list hangs on a slant, and the chosen word is thrown across the screen on a brush stroke. */
   main(list: Item[], onFocus: (i: number) => void, at = 0, mark?: Item) {
-    const s = this.open('sheet main', `<div class="mark">${logoHtml()}</div><nav></nav>`), q = gsap.utils.selector(s);
+    const s = this.open('sheet main', `<div class="mark"><i class="ink"></i>${logoHtml()}</div><nav></nav>`), q = gsap.utils.selector(s);
     const name = s.querySelector<HTMLElement>('.mark')!; new Logo(name).whole(); gsap.set(name, { rotation: -4 });
     this.strokes ??= [5, 17, 29].map((n) => `url(${swipe(1400, 250, n, '#040a18', 0.42, n === 17 ? -0.1 : 0.12)})`);
     let was = -1;
@@ -385,7 +393,7 @@ export class Hud {
       name.addEventListener('click', (e) => { e.stopPropagation(); this.focus(n); this.nav(0); });
       if (at < 0) this.focus(n);
     }
-    els.forEach((e, i) => { e.querySelector<HTMLElement>('.ink')!.style.backgroundImage = this.strokes![i % 3]!; });
+    [...els, name].forEach((e, i) => { e.querySelector<HTMLElement>('.ink')!.style.backgroundImage = this.strokes![i % 3]!; });
     this.tl = gsap.timeline({ delay: 0.2 })
       // the picture inside flies in, not the box: a hand on the logo moves the box, and would stop it half way, unseen
       .fromTo(q('.mark .logo'), { scale: 3.4, rotation: 28, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.3, ease: 'power4.in' })
@@ -485,7 +493,7 @@ export class Hud {
     const was = this.lessonEl; this.lessonEl = null;
     if (!step) { was?.remove(); return; }
     if (was) { gsap.killTweensOf(was); gsap.to(was, { x: -900, opacity: 0, duration: 0.2, ease: 'power3.in', onComplete: () => was.remove() }); }
-    const e = this.lessonEl = el('lesson', document.body, `<div class="n">${n + 1}<small>/${total}</small></div><h2 class="worn">${letters(step.title, 0.6)}</h2><div class="keys">${glyphs(step.keys)}</div><p>${both(step.hint, typeof step.touch === 'string' ? step.touch : step.touch[this.thumb], padWords(step.pad ?? step.hint))}</p>`), q = gsap.utils.selector(e);
+    const e = this.lessonEl = el('lesson', document.body, `<div class="n">${n + 1}<small>/${total}</small></div><h2 class="worn">${letters(step.title, 0.6)}</h2><div class="keys">${taughtKeys(step.keys)}</div><p>${both(step.hint, typeof step.touch === 'string' ? step.touch : step.touch[this.thumb], padWords(step.pad ?? step.hint))}</p>`), q = gsap.utils.selector(e);
     gsap.timeline()
       .fromTo(q('.n'), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: 0.3, ease: 'back.out(2)' }, 0)
       .fromTo(q('h2 .l u'), { x: -500, skewX: 40 }, { x: 0, skewX: 0, duration: 0.3, stagger: 0.018, ease: 'expo.out' }, 0.04)
@@ -688,7 +696,7 @@ export class Hud {
     const def = ROSTER[char]!, one = (keys: string, name: string, note = '') => `<li><span class="keys">${glyphs(keys)}</span><b>${name}</b><small>${note}</small></li>`, n = def.names;
     const o = this.over = el('over moves', document.body, `<div class="veil"></div><i class="band"></i><h2 class="worn">${letters(def.name, 0.7)}</h2>
       <div class="cols"><section class="s1"><h4>STRINGS</h4><ul>${def.strings.map((s) => one(s.keys, s.name, s.note)).join('')}</ul></section>
-      <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${one('jk', n['8K']!, 'On the ground.')}${one('k', n.jK!, 'In the air.')}</ul>
+      <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${n.POP ? one('jk', n.POP, 'Up close: a short throw. In the air too.') + one('jk', n['8K']!, 'From further off.') : one('jk', n['8K']!, 'On the ground. In the air it keeps them up.')}${one('k', n.jK!, 'In the air.')}</ul>
       <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul>${heap()}</section>
       <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('D')}${key('D')} double tap to dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`, `${key('J')} light<br>${key('K')} heavy<br>${cap('I')} or ${key('J')}${key('K')} together: super<br>${key('DASH')} dash<br>Swing just after they do: parry<br>${key('SPACE')} jump<br>${key('S')} or away: block`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
     const b = o.querySelector<HTMLElement>('.back')!;

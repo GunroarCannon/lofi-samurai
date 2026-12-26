@@ -128,7 +128,7 @@ function STRINGS(power: number, shorter: number): Record<string, Move> {
 function named(...n: string[]): Str[] {
   return [
     { keys: 'aaa', move: '5JJJ', name: n[0]!, note: 'Launches. Needs one mark of style.' },
-    { keys: 'aaaa', move: 'RUSH', name: n[1]!, note: 'Two marks. Keep tapping for more hits.' },
+    { keys: 'aaaa', move: 'RUSH', name: n[1]!, note: 'Two marks. Eight light hits, then he is out of breath.' },
     { keys: 'aa_a', move: 'LATE', name: n[2]!, note: 'Pause before the third tap. Floor bounce.' },
     { keys: 'aja', move: 'SWALLOW', name: n[3]!, note: 'Carries both into the air.' },
     { keys: 'ajaa', move: 'MOON', name: n[4]!, note: 'Air slam after the rise. One mark.' },
@@ -274,10 +274,10 @@ const WALRUS: FighterDef = { ...LOFI, id: 'walrus', name: 'WALRUS', height: 1900
   moves: remix(LOFI, { hurt: 1, start: 0, back: 0, reach: -100, go: 1.08, tall: 1 }) };
 
 /** BLAST GIRL: she keeps you out with blasts, and has fists and boots for whoever gets in. Light on her feet, easy to hurt. */
-const BLAST: FighterDef = { ...LOFI, id: 'blast', name: 'BLAST GIRL', height: 1620, half: 240, walk: 55, back: 50, dash: 216, jumpV: 128, jumpX: 54, hp: 990, tempo: 1.08, far: ['5K', '5K', '4K', '8K'],
+const BLAST: FighterDef = { ...LOFI, id: 'blast', name: 'BLAST GIRL', height: 1620, half: 240, walk: 55, back: 50, dash: 216, jumpV: 128, jumpX: 54, hp: 1040, tempo: 1.08, far: ['5K', '5K', '4K', '8K'],
   names: { '5K': 'Blaster', '6K': 'Rocket Ride', RIDE2: 'And Again', RIDE3: 'Loop The Loop', RIDE4: 'Barrel Roll', RIDE5: 'Final Approach', RIDE6: 'Crash Landing', '2K': 'Lift Off', '4K': 'Recoil', '8K': 'Pink Rain', jK: 'Boot Drop', L: 'Big Pink Laser', L6: 'Full Auto', L2: 'Overkill' },
   strings: named('Point Blank', 'Button Masher', 'Delayed Fuse', 'Blast Off', 'Touchdown', 'Landmine', 'Special Delivery', 'Rocket Ride', 'Return Fire', 'Double Tap', 'Hip Check', 'Big Bang', 'Slide Tackle', 'Second Stage', 'Re-entry') };
-BLAST.moves = { ...remix(LOFI, { hurt: 0.88, start: 0, back: 0, reach: -150, go: 1.1, tall: 0.95 }),
+BLAST.moves = { ...remix(LOFI, { hurt: 0.96, start: 0, back: -1, reach: -60, go: 1.1, tall: 0.95 }),
   // Blaster: an open palm, and something pink on its way
   '5K': { clip: 'K', startup: 15, active: 24, recovery: 22, damage: 74, hitstun: 26, blockstun: 15, hitstop: 10, push: 26, box: { x: 250, y: 750, w: 450, h: 420 }, level: 'mid', trail: 'none', travel: 150, launch: { vx: 40, vy: 44 }, knockdown: true, fx: 'shot' },
   // Recoil: the shot throws her back
@@ -351,6 +351,15 @@ HARDER.moves = { ...remix(LOFI, { hurt: 0.98, start: 0, back: -2, reach: 40, go:
 const DUMMY: FighterDef = { ...FUD, id: 'dummy', name: 'DUMMY', height: 1800, half: 260, walk: 40, hp: 1000 };
 
 export const ROSTER: Record<string, FighterDef> = { lofi: LOFI, fud: FUD, blub: BLUB, sudeng: SUDENG, walrus: WALRUS, tryhard: TRYHARD, blast: BLAST, bear: BEAR, fomo: FOMO, deep: DEEP, lava: LAVA, backup: BACKUP, harder: HARDER, dummy: DUMMY };
+/** Up and a heavy, up close: a short throw. Lower than up and a light, sooner over, and it hurts more. And the same again with both of them in the air. */
+const POPS: Record<string, string> = { lofi: 'Cold Snap', blub: 'Splash Out', sudeng: 'Heave', walrus: 'Short Hook', tryhard: 'Kindling', blast: 'Pop', bear: 'Small Rally', lava: 'Hiccup', backup: 'Quick Save', harder: 'Warm-up' };
+for (const f of Object.values(ROSTER)) {
+  const up = f.moves['8J']!, over = f.moves.j8J!;
+  if (f.moves[f.special.u]!.box.x >= 600) { f.moves.POP = { ...up, startup: up.startup + 1, recovery: up.recovery - 4, damage: Math.round(up.damage * 1.25), hitstun: 28, blockstun: 15, hitstop: 13, box: { x: -100, y: 250, w: up.box.w + 350, h: 1900 }, launch: { vx: 12, vy: 100 }, knockdown: true }; f.names = { ...f.names, POP: POPS[f.id] ?? 'Pop' }; }
+  // whoever jumps after somebody still has his thumb on up: the first cut has to reach them beside him too, not only over his head
+  f.moves.j8J = { ...over, box: { x: -200, y: -100, w: over.box.w + 100, h: over.box.h + 800 } };
+  f.moves.jPOP = { ...over, startup: over.startup + 1, damage: Math.round(over.damage * 1.25), hitstop: 12, box: { x: -250, y: -100, w: over.box.w + 300, h: over.box.h + 900 }, launch: { vx: 12, vy: 84 } };
+}
 /** Everybody jumps like it is a film. */
 for (const f of Object.values(ROSTER)) f.jumpV = Math.round(f.jumpV * 1.26);
 /** Frames of the longest wait between two taps of a string, and how long a wait counts as a breath (_). */

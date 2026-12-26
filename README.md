@@ -42,6 +42,10 @@ On a phone the left thumb can also be a joystick or a D-pad: CONTROLS in the mai
 
 **Full aura** (a difficulty in the story, a switch on the fighter page elsewhere): everyone burns, moves faster, hits harder, and style and super never run dry.
 
+**Sword Saint** (the difficulty after Hard): no mistakes, no mercy. It parries, it punishes, and it keeps you in the air. Full aura fights the same way.
+
+**Dojo** (under Training): pick two fighters. One stands still while you try everything, with full bars.
+
 ## Run it
 
 ```bash

@@ -31,6 +31,7 @@ import { Pyre } from './pyre';
 import { Actor, DummyView } from './dummy';
 import { FighterView, LOOKS, isTwin, toneOf } from './fighter';
 import { NINE } from './dance';
+import { both } from './pads';
 import { MiniGame } from './minigames';
 import { HOME, PLACES } from './places';
 import { PRINT, burst } from './print';
@@ -54,7 +55,7 @@ const FORMS: Record<string, string> = { fud: 'fomo', blub: 'deep', sudeng: 'lava
 const STEP = 1 / 60;
 type Mode = 'ready' | 'where' | 'play' | 'wall' | 'rite' | 'loading' | 'title' | 'menu' | 'pick' | 'talk' | 'vs' | 'fight' | 'result' | 'end' | 'lab';
 /** One fight and what it is for. */
-interface Bout { kind: 'versus' | 'story' | 'lesson' | 'demo' | 'arcade' | 'local' | 'online'; seed?: number; you: string; foe: string; level: number; bars?: number; ghost?: boolean; chapter?: number; /** Both are alight from the first moment. */ ablaze?: boolean; /** Full aura, agreed on over the network. */ glow?: boolean; /** Where, when it is not at the rival's own place. */ place?: string; then?: () => void }
+interface Bout { kind: 'versus' | 'story' | 'lesson' | 'dojo' | 'demo' | 'arcade' | 'local' | 'online'; seed?: number; you: string; foe: string; level: number; bars?: number; ghost?: boolean; chapter?: number; /** Both are alight from the first moment. */ ablaze?: boolean; /** Full aura, agreed on over the network. */ glow?: boolean; /** Where, when it is not at the rival's own place. */ place?: string; then?: () => void }
 
 const params = new URLSearchParams(location.search);
 /** ?demo: the CPU plays both sides, straight into the fight. /dev or ?dev: the lab. */
@@ -324,7 +325,7 @@ function toMenu(at = '') {
     { label: 'STORY', note: ch >= STORY.length ? 'Finished. Play it again.' : `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', openStory); } },
     { label: 'FIGHT', note: 'Alone, or with a friend', run: () => { sound.pick(); go('cut', () => toFights()); } },
     { label: 'SCORES', note: lead(), run: () => { sound.pick(); go('cut', () => toWall(undefined, null, true)); } },
-    { label: 'TRAINING', note: 'Learn the controls', run: () => { sound.pick(); go('cut', () => startLesson(() => toMenu('TRAINING'))); } },
+    { label: 'TRAINING', note: 'Learn the controls, or try moves', run: () => { sound.pick(); go('cut', () => toTraining()); } },
     { label: 'CONTROLS', note: 'Every button and every move', run: openPads },
   ];
   if (canKeep && !g && !isInstalled() && !keep.get('offline')) list.push({ label: 'INSTALL', note: 'Keep it here and play offline', run: () => { sound.pick(); go('cut', toInstall); } });
@@ -347,6 +348,16 @@ function toFights(at = '') {
   ];
   if (ALL_GAMES.some(met) || bestOf('run')) list.splice(3, 0, { label: 'GAMES', note: 'Nobody gets hit in these', run: () => { sound.pick(); go('cut', () => toGames()); } });
   hud.sheet('FIGHT', list, posing(1), Math.max(0, list.findIndex((l) => l.label === at)));
+}
+/** The lesson, and a room to try things in. */
+function toTraining(at = '') {
+  leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('menu'); up = () => toMenu('TRAINING');
+  const list: Item[] = [
+    { label: 'TUTORIAL', note: 'Every button, one at a time', run: () => { sound.pick(); go('cut', () => startLesson(() => toTraining('TUTORIAL'))); } },
+    { label: 'DOJO', note: 'Pick two. One stands still.', run: () => { sound.pick(); against = 'dojo'; go('cut', () => toSelect()); } },
+    { label: 'BACK', run: () => { sound.pick(); go('brush', up); } },
+  ];
+  hud.sheet('TRAINING', list, posing(2), Math.max(0, list.findIndex((l) => l.label === at)));
 }
 /** Who leads the arcade, once the network has said so. */
 let champ: { n: string; s: number } | null = null;
@@ -412,16 +423,18 @@ function keepIt(loud = false) {
 }
 onInstalled(() => keepIt(mode === 'rite' && hud.counting));
 
-/** Easy, normal, hard: only how well the rival thinks. Blows cost the same on every one. Remembered. */
-const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you.', level: 1.3, spark: false }, { label: 'FULL AURA', note: 'Everyone burns. Faster, harder, and they fight like it.', level: 2.6, spark: true }];
-const AURA = 3;
+/** Easy to sword saint: only how well the rival thinks (added to what he brings, out of ten). Blows cost the same on every one. Remembered. */
+const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you, and they juggle.', level: 3.1, spark: false }, { label: 'SWORD SAINT', note: 'No mistakes. No mercy.', level: 10, spark: false }, { label: 'FULL AURA', note: 'Everyone burns, and fights like a sword saint.', level: 10, spark: true }];
+const SAINT = 3, AURA = 4;
+// full aura used to be the fourth of them
+if (!keep.get('hard5')) { keep.set('hard5', '1'); if (keep.get('hard') === '3') keep.set('hard', String(AURA)); }
 /** Nobody starts with it: it opens when the story has been told to the end, once. */
 const auraOpen = () => lab.aura || Number(keep.get(TOLD) ?? 0) >= STORY.length, LOCKED = 'Finish the story first.';
 /** The difficulty that was chosen last, as far as it may be chosen here. */
 const hardness = (story: boolean) => Math.min(Number(keep.get('hard') ?? 1), story && auraOpen() ? AURA : AURA - 1), aglowNow = () => auraOpen() && keep.get('glow') === '1';
 /** Full aura belongs to the story; everywhere else it is a switch on the page where the fighters are chosen. */
 const hard = (story: boolean) => HARD[hardness(story)] ?? HARD[1]!;
-const glows = (b: Bout) => (b.kind === 'story' ? hardness(true) === AURA : b.kind === 'online' ? !!b.glow : ['versus', 'arcade', 'local'].includes(b.kind) && aglowNow());
+const glows = (b: Bout) => (b.kind === 'story' ? hardness(true) === AURA : b.kind === 'online' ? !!b.glow : ['versus', 'arcade', 'local', 'dojo'].includes(b.kind) && aglowNow());
 /** How much harder the blows land on the other one, in percent: a little on EASY, and a little in the first three fights of the story, less each time. */
 function softness(b: Bout) {
   if (b.kind !== 'story' && b.kind !== 'versus') return 100;
@@ -430,7 +443,7 @@ function softness(b: Bout) {
 }
 function askHard(next: () => void, story = false) {
   blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
-  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: i === AURA && !auraOpen() ? LOCKED : h.note, spark: h.spark && auraOpen(), locked: i === AURA && !auraOpen(), run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.2); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.25); }, hardness(story));
+  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: i === AURA && !auraOpen() ? LOCKED : h.note, spark: h.spark && auraOpen(), locked: i === AURA && !auraOpen(), run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.16); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['5K', 18], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.2); }, hardness(story));
 }
 
 /** The tutorial comes first, once. */
@@ -445,7 +458,7 @@ let lastPick: [number, number] = [0, 1];
 function toSelect(side: 0 | 1 = 0) {
   blank(); mode = 'pick'; stage.go('shrine'); hud.poster(true); setPaper(true, SKY); backdrop.show(true); sound.music('select');
   picking = { side, at: [lastPick[0], against === 'online' && room ? room.look : lastPick[1]], page: null! };
-  picking.page = new Select(hud, CAST, { focus: (i) => pickMove(i), choose: () => pickThis() }, against === 'online' ? { ask: ['', ''], stamp: ['YOU', 'THEM'] } : against === 'local' ? { ask: ['PLAYER 1, CHOOSE', 'PLAYER 2, CHOOSE'], stamp: ['P1', 'P2'] } : { ask: ['CHOOSE A FIGHTER', 'CHOOSE A RIVAL'], stamp: ['YOU', 'RIVAL'] },
+  picking.page = new Select(hud, CAST, { focus: (i) => pickMove(i), choose: () => pickThis() }, against === 'online' ? { ask: ['', ''], stamp: ['YOU', 'THEM'] } : against === 'local' ? { ask: ['PLAYER 1, CHOOSE', 'PLAYER 2, CHOOSE'], stamp: ['P1', 'P2'] } : against === 'dojo' ? { ask: ['CHOOSE A FIGHTER', 'WHO STANDS STILL?'], stamp: ['YOU', 'STILL'] } : { ask: ['CHOOSE A FIGHTER', 'CHOOSE A RIVAL'], stamp: ['YOU', 'RIVAL'] },
     // over the network the one who made the room decides
     against === 'online' && !room?.link.host ? null : { on: aglowNow(), locked: !auraOpen(), refuse: () => { sound.play('block', { vol: 0.6, rate: 0.7 }); director.shake(0.2); }, flip: (on) => { keep.set('glow', on ? '1' : '0'); sound.pick(); if (on) { sound.fire(0.7, 1.2); director.shake(0.4); } else sound.swing(true); } }, against === 'online');
   if (against === 'online' && room) { room.mine = null; room.link.send({ t: 'look', i: picking.at[0] }); }
@@ -494,6 +507,7 @@ function pickThis() {
   if (s.side === 0) { s.side = 1; lineUp(); pose(0, 'REPLY', 5); showPick(1, s.at[1]); return; }
   if (s.at.some((k) => k < 0)) return;
   const [you, who] = s.at.map((k) => CAST[k]!) as [string, string]; pose(1, 'REPLY', 5); s.done = true;
+  if (against === 'dojo') { later(0.5, () => go('cut', () => { bout = { kind: 'dojo', you, foe: who, level: 0 }; withThem([you, who], toFight); })); return; }
   later(0.5, () => go('cut', () => askPlace((place) => { if (against === 'local') toVs({ kind: 'local', you, foe: who, level: 0, place }); else askHard(() => toVs({ kind: 'versus', you, foe: who, level: 1.4, place })); })));
 }
 function pickKey(code: string) {
@@ -540,9 +554,9 @@ function runResult(g: Game, won: boolean) {
 
 // ---------------------------------------------------------------- two players
 /** Who the next fight is against. */
-let against: 'cpu' | 'arcade' | 'local' | 'online' = 'cpu';
+let against: 'cpu' | 'arcade' | 'local' | 'online' | 'dojo' = 'cpu';
 /** The two games must be the same game. */
-const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches, up and a cut may come a little apart, the host says how far ahead, both choose in sight of each other, a key at the end of an ultimate counts from the moment it is shown']));
+const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches, up and a cut may come a little apart, the host says how far ahead, both choose in sight of each other, a key at the end of an ultimate counts from the moment it is shown, eight light cuts and no more, a short throw, up held goes after them']));
 interface Room { link: Link; code: string; lock: Lockstep | null; mine: string | null; theirs: string | null; /** Where they are looking on the fighter page, and whether the two of you are on it. */ look: number; picks: boolean; /** With a stranger from the lobby: nobody else knows this room. */ chance: boolean; again: [boolean, boolean]; /** Which match this is: both count along. */ n: number }
 let room: Room | null = null;
 function leave() { room?.link.close(); room = null; next = null; you = 0; against = 'cpu'; }
@@ -636,7 +650,7 @@ function onlineFrame() {
 /** The colour each of them is printed on. */
 const INKS: Record<string, string> = { lofi: '#1a78c2', tryhard: '#c22a12', harder: '#e2700a', fud: '#d9901a', fomo: '#1c9a4c', blub: '#1457b8', deep: '#5a259c', sudeng: '#2a8fb0', lava: '#b8330e', walrus: '#0f8f7a', blast: '#d42a7c', bear: '#b5601a', backup: '#5d6b85' };
 /** The music of a fight: they take turns, only the story asks for its own. The lesson leaves the menu's on. */
-function tuneOf(b: Bout): TuneName { const c = b.kind === 'story' ? STORY[b.chapter!] : undefined; return b.kind === 'lesson' ? 'menu' : c?.foe === 'tryhard' ? 'rival' : c?.foe === 'harder' ? 'final' : c?.mood === 'goofy' ? 'romp' : 'fight'; }
+function tuneOf(b: Bout): TuneName { const c = b.kind === 'story' ? STORY[b.chapter!] : undefined; return b.kind === 'lesson' || b.kind === 'dojo' ? 'menu' : c?.foe === 'tryhard' ? 'rival' : c?.foe === 'harder' ? 'final' : c?.mood === 'goofy' ? 'romp' : 'fight'; }
 function toVs(b: Bout) { withThem([b.you, b.foe], () => versus(b)); }
 function versus(b: Bout) {
   blank(); mode = 'vs'; bout = b; game = createGame(b.you, b.foe);
@@ -757,7 +771,7 @@ function nextLine() {
 function toFight() {
   const b = bout; if (![b.you, b.foe].every((q) => here.has(q))) { withThem([b.you, b.foe], toFight); return; }
   blank(); mode = 'fight'; stage.go(b.place ?? HOME[b.foe === 'lofi' ? b.you : b.foe] ?? 'shrine');
-  game = createGame(b.you, b.foe, b.seed ?? (b.kind === 'demo' ? Number(params.get('seed') ?? 7) : (Date.now() & 0xffff) + 1), b.kind === 'lesson');
+  game = createGame(b.you, b.foe, b.seed ?? (b.kind === 'demo' ? Number(params.get('seed') ?? 7) : (Date.now() & 0xffff) + 1), b.kind === 'lesson' || b.kind === 'dojo');
   kindling = 0; kindled = answer = false; if (canKindle()) renderer.compile(scene, camera);
   if (b.bars) game.f[1].meter = b.bars * 1000;
   game.take = [100, softness(b)];
@@ -771,15 +785,19 @@ function toFight() {
   if (b.kind !== 'demo') game.qteFor = b.kind === 'local' || b.kind === 'online' ? 2 : you;
   if (b.kind === 'arcade' && run) { game.need = 1; game.f[0].hp = run.hp; }
   controls.two = b.kind === 'local'; hud.prompts(controls.two ? [controls.names(0), controls.names(1)] : null);
-  brains = [newBrain(6), newBrain(Math.max(0, Math.min(10, b.level + h.level + (game.glow && b.kind !== 'story' ? HARD[AURA]!.level : 0))), b.ghost || b.kind === 'demo' ? {} : memory.moves, b.ghost ? ghost?.moves : undefined)];
+  const saint = !b.ghost && ['versus', 'arcade', 'story'].includes(b.kind) && (h === HARD[SAINT] || game.glow);
+  brains = [newBrain(6), newBrain(saint ? 10 : Math.max(0, Math.min(10, b.level + h.level)), b.ghost || b.kind === 'demo' ? {} : memory.moves, b.ghost ? ghost?.moves : undefined)]; brains[1]!.master = saint;
   bestCombo = 0; clock = 0; acc = 0; tally = readStats(null);
   director.snap(followFight());
-  hud.setup(game, b.kind === 'demo' ? -1 : you, b.kind === 'local' ? ['PLAYER 1', 'PLAYER 2'] : b.kind === 'online' ? (you ? ['RIVAL', 'YOU'] : ['YOU', 'RIVAL']) : [undefined, b.ghost ? 'GHOST' : undefined]);
+  hud.setup(game, b.kind === 'demo' ? -1 : you, b.kind === 'local' ? ['PLAYER 1', 'PLAYER 2'] : b.kind === 'online' ? (you ? ['RIVAL', 'YOU'] : ['YOU', 'RIVAL']) : [undefined, b.ghost ? 'GHOST' : b.kind === 'dojo' ? 'STANDS STILL' : undefined]);
   hud.showFight(true); hud.enter();
   sound.music(tuneOf(b));
+  if (b.kind === 'dojo') { game.phase = 'fight'; game.f[0].x = -900; game.f[1].x = 900; atEase(); }
   if (b.kind === 'lesson') { game.phase = 'fight'; game.open = true; game.f[0].x = -900; game.f[1].x = 900; lesson = new Lesson(); hud.lesson(lesson.step, 0, STEPS.length); }
 }
 
+/** In the dojo everything is open: the bars are full, every string is there, and nobody goes down for good. */
+function atEase() { for (const p of game.f) { const max = ROSTER[p.char]!.hp; if (p.hp < max / 2) p.hp = max; if (p.state !== 'attack' && !game.qte) p.meter = 3000; p.style = 1000; p.calm = 0; } }
 function toResult() {
   const b = bout, g = game, two = b.kind === 'local' || b.kind === 'online', left = g.wins[0] > g.wins[1], won = b.kind === 'online' ? left === (you === 0) : left;
   if (b.kind === 'demo') { params.set('seed', String((Date.now() & 0xffff) + 1)); toFight(); return; }
@@ -900,7 +918,7 @@ function toPlay(id: GameId, next: (() => void) | null = null) {
     game = createGame('lofi', 'fud'); showOnly([0]);
     // the rules first, on a page of their own, and the game when they are read
     const how = GAMES[id], back: Item = { label: next ? 'SKIP' : 'BACK', run: () => { sound.pick(); if (next) next(); else go('brush', () => toGames()); } };
-    hud.rite(how.name, document.body.classList.contains('touchy') || matchMedia('(pointer: coarse)').matches ? how.touch : spell(how.how), [{ label: 'START', run: () => { sound.pick(); sound.slam(); go('cut', () => { blank(); mode = 'play'; document.body.classList.add('playing'); acc = 0; playing = new MiniGame(lab, id, (n) => go('shatter', () => played_(id, n))); director.snap(follow()); }); } }, back]);
+    hud.rite(how.name, both(spell(how.how), how.touch), [{ label: 'START', run: () => { sound.pick(); sound.slam(); go('cut', () => { blank(); mode = 'play'; document.body.classList.add('playing'); acc = 0; playing = new MiniGame(lab, id, (n) => go('shatter', () => played_(id, n))); director.snap(follow()); }); } }, back]);
   });
 }
 function played_(id: GameId, score: number) {
@@ -956,7 +974,8 @@ function pause() {
   paused = !live; sound.duck(Infinity, 260); sound.swing(true); sound.slam(0.8, 0.8);
   const quit = (to: () => void, kind: WipeKind = 'shatter') => { hud.resume(); paused = false; sound.unduck(); go(kind, to); };
   const list: Item[] = [{ label: 'RESUME', run: resume }, { label: 'MOVE LIST', run: () => openMoves(String(game.f[you]!.char)) }, { label: 'CONTROLS', run: openPads }];
-  if (bout.kind === 'lesson') list.push({ label: 'SKIP TRAINING', run: () => quit(() => bout.then?.()) });
+  if (bout.kind === 'dojo') list.push({ label: 'START OVER', run: () => quit(toFight, 'cut') }, { label: 'FIGHTERS', run: () => quit(() => { against = 'dojo'; toSelect(); }) });
+  else if (bout.kind === 'lesson') list.push({ label: 'SKIP TRAINING', run: () => quit(() => bout.then?.()) });
   else if (!live && bout.kind !== 'arcade') list.push({ label: 'RESTART', run: () => quit(toFight) });
   list.push({ label: live ? 'LEAVE' : 'MAIN MENU', run: () => quit(() => toMenu()) });
   hud.pause(list);
@@ -969,7 +988,8 @@ controls.onHands = () => { if (mode === 'fight') hud.prompts([controls.names(0),
 controls.onPad = (s) => hud.toast(`${s === 'ps' ? 'PLAYSTATION' : 'XBOX'} PAD READY`);
 
 controls.onAway = (away) => { hud.away(away); if (away && bout.kind !== 'demo' && bout.kind !== 'online') pause(); };
-controls.menus = () => hud.overlayOpen || (mode !== 'fight' && mode !== 'play' && mode !== 'lab');
+// a small game is only a game once it runs: its first page is a menu like any other
+controls.menus = () => hud.overlayOpen || (mode !== 'fight' && !playing && mode !== 'lab');
 controls.anyKey = () => { sound.unlock(); advance = true; };
 hud.onTick = () => sound.tick();
 controls.onKey = (code, key) => {
@@ -981,7 +1001,7 @@ controls.onKey = (code, key) => {
     if (over) { if (paused) resume(); else if (spar) spar(false); else { hud.resume(); controls.reset(); sound.page(); } }
     else if (mode === 'fight') pause();
     else if (bound()) askLeave();
-    else if (mode === 'menu') go('dive', () => toTitle(true)); else if (mode === 'pick') { if (picking?.side) go('cut', () => toSelect(0)); else if (picking) { const from = { cpu: 'VERSUS', arcade: 'ARCADE', local: 'TWO PLAYERS', online: 'TWO PLAYERS' }[against]; go('brush', () => toFights(from)); } else go('brush', up); } else if (mode === 'where') go('brush', () => toSelect());
+    else if (mode === 'menu') go('dive', () => toTitle(true)); else if (mode === 'pick') { if (picking?.side) go('cut', () => toSelect(0)); else if (picking) { const from = { cpu: 'VERSUS', arcade: 'ARCADE', local: 'TWO PLAYERS', online: 'TWO PLAYERS', dojo: '' }[against]; go('brush', () => (from ? toFights(from) : toTraining('DOJO'))); } else go('brush', up); } else if (mode === 'where') go('brush', () => toSelect());
     else if (mode === 'play' || mode === 'wall') { const next = played?.next; playing = (playing?.dispose(), null); if (next) go('shatter', next); else go('brush', () => toGames()); }
     else if (mode === 'talk' && talking) { const t = talking; talking = null; acting = null; t.then(); }
     else if (mode === 'talk' && acting) acting.skip();
@@ -1098,6 +1118,8 @@ function onEvent(e: GameEvent) {
       break;
     }
     case 'whiff': staging.release(e.who, e.move!); break;
+    // out of breath: he stands there and pants, and the other one turns over in the air and is gone
+    case 'spent': { const d = e.dir ?? 1, pant = (n: number) => { if (mode !== 'fight' || n > 2) return; const v = viewOf(e.who); fx.ink('puff', v.face(at).clone().add(v3.set(d * 0.42, -0.1, 0.45)), 1.5, 1, n * 2, 0.5, '#ffffff', { vx: d * 1.3 }); v.bend(0.94); later(0.24, () => pant(n + 1)); }; later(0.52, () => { cry(e.who, 'hm', 0.9, 0.86, 0); pant(1); }); sound.play('swing', { vol: 0.6, rate: 1.4, pan }); break; }
     case 'hit': {
       const look = LOOKS[actor!.char]!, victim = 1 - e.who, m = ROSTER[actor!.char]!.moves[e.move!]!, heavy = !!e.heavy, ko = game.f[victim as 0 | 1]!.hp <= 0, special = !!m.fx;
       fx.hit(at, toneOf(game.f, e.who), heavy && special, e.dir ?? 1, e.trail, look.blunt);
@@ -1198,7 +1220,8 @@ function tickSim() {
   if (bout.kind === 'online') { onlineFrame(); return; }
   if (bout.kind === 'local') { step(game, [controls.read(), controls.read2()]); afterStep(); return; }
   const mine = bout.kind === 'demo' ? cpuInput(game, 0, brains[0]!) : controls.read();
-  step(game, [mine, lesson ? lesson.foe(game) : cpuInput(game, 1, brains[1]!)]);
+  step(game, [mine, lesson ? lesson.foe(game) : bout.kind === 'dojo' ? 0 : cpuInput(game, 1, brains[1]!)]);
+  if (bout.kind === 'dojo') atEase();
   if (blitz && bout.kind === 'story') overpower();
   if (lesson) {
     const now = lesson.step, w = lesson.watch(game); hud.lessonFaces(game.f[0].facing, leaving());
@@ -1451,7 +1474,7 @@ load().then(async () => {
 
 if (import.meta.env.DEV) {
   // stepping by hand for checks: stop, then advance n frames and draw one picture
-  Object.assign(window, { __lofi: Object.assign(lab, {
+  Object.assign(window, { __lofi: Object.assign(lab, { thinks: () => ({ level: brains[1]!.level, master: !!brains[1]!.master, aura: !!game.glow }),
     stop() { stopped = true; }, start() { if (stopped) { stopped = false; last = performance.now(); requestAnimationFrame(frame); } },
     advance(n = 1) { const q = lab.quick; lab.quick = true; for (let i = 1; i < n; i++) render(STEP); lab.quick = q; render(STEP); }, pauseGame: pause, still,
   }) });

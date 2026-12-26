@@ -477,6 +477,8 @@ export class FighterView {
   }
 
   /** Squash flat (below 1) or stretch tall (above 1); it springs back by itself. */
+  /** How level her gun is held, 0 to 1. */
+  private level = 0;
   bend(v: number) { this.squash = v; this.squashV = 0; }
 
   private lowestFoot() {
@@ -799,11 +801,21 @@ export class FighterView {
         this.weapon.quaternion.slerp(this.weapon.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(ABOVE, way)), this.carried);
       }
     }
+    // a gun that goes off is level, whatever the arm is doing: what comes out of it flies straight
+    if (this.look.gun) {
+      const m = moveOf(p), fires = !!m && ['shot', 'laser', 'auto', 'missile', 'boom'].includes(m.fx ?? '') && p.frame > m.startup - 6 && p.frame <= m.startup + m.active + 4;
+      if (!frozen || fires) this.level += ((fires ? 1 : 0) - this.level) * Math.min(1, Math.max(dt, 1 / 60) * 26);
+      this.weapon.quaternion.copy(this.grip);
+      if (this.level > 0.01) {
+        const y = new THREE.Vector3(p.facing, 0, 0), z = new THREE.Vector3(0, 1, 0), way = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+        this.weapon.quaternion.slerp(this.weapon.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(way), this.level);
+      }
+    }
     this.weapon.updateMatrixWorld(true);
     // empty hands cut a shorter stroke than steel
     const long = this.look.weapon ? this.look.weapon.length : this.look.gun ? MUZZLE : 0.42;
     this.bladeBase.set(0, this.look.weapon ? 0.18 : -0.12, 0).applyMatrix4(this.weapon.matrixWorld);
-    this.bladeTip.set(0, long, 0).applyMatrix4(this.weapon.matrixWorld);
+    this.bladeTip.set(0, long, /* the barrel sits on top of the fist */ this.look.gun ? 0.1 : 0).applyMatrix4(this.weapon.matrixWorld);
 
     if (this.tails) {
       if (Math.abs(x - this.lastX) > 1) this.tails.settle();

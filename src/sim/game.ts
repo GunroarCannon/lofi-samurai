@@ -18,6 +18,8 @@ export interface Fighter {
   stun: number; push: number;
   crouching: boolean; blocking: boolean;
   combo: number; comboDamage: number; juggle: number;
+  /** Plain light cuts in a row in this combo: there is only breath for so many. */
+  lights: number;
   airAttack: boolean;
   /** The one air dash of this jump is spent. */
   airDashed: boolean;
@@ -25,6 +27,8 @@ export interface Fighter {
   airJumped: boolean; airCuts: number; wantJump: number;
   /** Frames since down was held (a jump straight out of a crouch goes far higher), whether this take-off is one of those, and whether it follows someone up. */
   duck: number; high: boolean; chase: boolean;
+  /** He had just left the ground when it turned into a throw: back down he goes while he winds up. */
+  sink: boolean;
   /** Frames left of the somersault of a second jump. */
   tumble: number;
   /** Recent taps as a string (see Str in moves.ts) and frames since the last one. */
@@ -63,7 +67,7 @@ export interface Fighter {
 }
 
 export interface GameEvent {
-  type: 'hit' | 'block' | 'clash' | 'counter' | 'super' | 'ko' | 'whiff' | 'land' | 'round' | 'fight' | 'jump' | 'dash' | 'parry' | 'wall' | 'bounce' | 'start' | 'wait' | 'rank' | 'qte';
+  type: 'hit' | 'block' | 'clash' | 'counter' | 'super' | 'ko' | 'whiff' | 'land' | 'round' | 'fight' | 'jump' | 'dash' | 'parry' | 'wall' | 'bounce' | 'start' | 'wait' | 'rank' | 'qte' | 'spent';
   who: number; x: number; y: number;
   heavy?: boolean; damage?: number; move?: string; trail?: string;
   /** The last blow of a move with several, and which way it travels. */
@@ -114,7 +118,7 @@ const swift = (g: Game, v: number) => (g.glow ? Math.trunc((v * GLOW_SPEED) / 10
 export const ROUND_TIME = 99;
 /** Rounds to win, unless a game says otherwise (`need`). */
 export const ROUNDS_TO_WIN = 2;
-const GRAVITY = 7, HIT_GRAVITY = 5, PREJUMP = 3, LAND = 3, BUFFER = 12, DASH_WINDOW = 17, /** Frames that up and a cut may lie apart and still throw. */ UP_LATE = 5;
+const GRAVITY = 7, HIT_GRAVITY = 5, PREJUMP = 3, LAND = 3, BUFFER = 12, DASH_WINDOW = 17, /** Frames that up and a cut may lie apart and still throw: a stick is slower than two keys. */ UP_LATE = 8, /** The other way round it is shorter: a cut, a jump and a cut is a string. */ CUT_LATE = 5, /** And the two attacks, and still be a super. */ BOTH_LATE = 6;
 const DASH_FRAMES = 15, BACKDASH_FRAMES = 17, AIRDASH_FRAMES = 11;
 /** Swing second and he runs into it: a blow that arrives in the first frames of an answer to it is parried. There is no button. */
 export const PARRY_WINDOW = 8;
@@ -124,13 +128,16 @@ const AIR_CUTS = 4, JUMP_WAIT = 10, DUCK_WAIT = 12;
 export const TUMBLE = 24;
 /** After a blocked blow: frames beyond the recoil before the attacker may swing again, and how hard he is thrown back. */
 const GUARD_WAIT = 24, GUARD_THROW = 110;
+/** Hammering light: this many in a row, and then the last one knocks them clear, and he stands there out of breath while they land on their feet. */
+export const LIGHT_MAX = 8;
+const WINDED = 46, LIGHTS = new Set(['5J', '5JJ', '5JJJ', '6J', '4J', '2J', 'RUSH']);
 const JUGGLE_MAX = 12, KNOCKDOWN = 42, GETUP = 26;
 
 function fighter(char: CharId, x: number, facing: 1 | -1): Fighter {
   return {
     char, x, y: 0, vx: 0, vy: 0, facing, hp: ROSTER[char]!.hp, meter: 0,
     state: 'idle', frame: 0, move: '', struck: 0, landed: false, stun: 0, push: 0,
-    crouching: false, blocking: false, combo: 0, comboDamage: 0, juggle: 0, airAttack: false, airDashed: false, airJumped: false, airCuts: 0, wantJump: 0, duck: 99, high: false, chase: false, tumble: 0, taps: '', tapsAge: 99, stale: [], drawn: '', style: 0, tier: 0, recent: [], calm: 0, safe: 0, stopped: false, cool: 0, extra: 0, bounce: false, walled: false,
+    crouching: false, blocking: false, combo: 0, comboDamage: 0, juggle: 0, lights: 0, airAttack: false, airDashed: false, airJumped: false, airCuts: 0, wantJump: 0, duck: 99, high: false, chase: false, sink: false, tumble: 0, taps: '', tapsAge: 99, stale: [], drawn: '', style: 0, tier: 0, recent: [], calm: 0, safe: 0, stopped: false, cool: 0, extra: 0, bounce: false, walled: false,
     lastDir: 'n', dirAge: 99, prev: 0, buffer: 0, bufferDir: 'n', bufferKind: 0, sinceA: 99, sinceK: 99, tapDir: 0, tapAge: 99, wantDash: 0, dashWay: 1, habits: {},
   };
 }
@@ -168,6 +175,8 @@ const freezeFor = (m: Move, last: boolean) => ((m.hits ?? 1) > 1 && !last ? (m.c
 const free = (p: Fighter) => p.state === 'idle' || p.state === 'walkF' || p.state === 'walkB' || p.state === 'crouch' || p.state === 'parry';
 const airborne = (p: Fighter) => p.state === 'air' || p.state === 'airHit' || (p.state === 'attack' && p.y > 0);
 
+/** Moves that send them up, and can be followed by simply holding up. */
+const THROWS = new Set(['8J', 'POP']);
 function set(p: Fighter, s: State) { p.state = s; p.frame = 0; }
 
 export function hurtbox(p: Fighter): Box | null {
@@ -213,6 +222,9 @@ const overlap = (a: number[], b: number[]) => a[0]! < b[2]! && b[0]! < a[2]! && 
 /** Which special an undirected press turns into: any that can reach from here, never the same one twice running. */
 function draw(g: Game, i: number, id: string): string {
   const p = g.f[i]!, def = ROSTER[p.char]!, s = def.special, far = Math.abs(g.f[1 - i]!.x - p.x);
+  // up and a heavy: near enough to touch, it is a short throw instead of whatever rains down further off; in the air it keeps them up there
+  if (id === s.u && p.y === 0 && def.moves.POP && far < 1300) return 'POP';
+  if (id === s.air && p.y > 0 && p.bufferDir === 'u' && def.moves.jPOP && g.f[1 - i]!.state === 'airHit' && p.airCuts < AIR_CUTS) { p.airCuts++; return 'jPOP'; }
   if (!g.wild || p.y > 0) return id;
   let pool: string[];
   if (id === s.n) pool = [s.n, s.f, ...(far < 1300 ? [s.d] : []), ...(far < 2300 ? [s.b] : []), ...(far > 900 ? [s.u] : [])];
@@ -279,7 +291,7 @@ function readInput(g: Game, i: number, input: number) {
   } else p.tapAge = Math.min(99, p.tapAge + 1); // held or let go, the clock from the first tap just runs
   const buttons = pressed & (ATK | SPC | SUP);
   p.sinceA = buttons & ATK ? 0 : Math.min(99, p.sinceA + 1); p.sinceK = buttons & SPC ? 0 : Math.min(99, p.sinceK + 1);
-  const both = (buttons & ATK && p.sinceK <= 4) || (buttons & SPC && p.sinceA <= 4);
+  const both = (buttons & ATK && p.sinceK <= BOTH_LATE) || (buttons & SPC && p.sinceA <= BOTH_LATE);
   if (buttons & (ATK | SPC) && !both) {
     if (p.tapsAge >= STRING_BREATH && p.tapsAge <= STRING_GAP && p.taps.endsWith('a')) tap('_');
     tap(buttons & ATK ? 'a' : 'k');
@@ -365,7 +377,7 @@ function act(g: Game, i: number, input: number) {
         const n = moveOf(p)!.startup + 3; o.vy = Math.max(-70, Math.min(110, Math.trunc((1500 - o.y) / n) + Math.trunc((HIT_GRAVITY * n) / 2))); o.vx = Math.trunc(o.vx / 4); } return; }
   }
   // tap strings run on from any plain cut, hit or miss; the third cut can still turn into the rush while it winds up
-  if (p.buffer > 0 && p.bufferKind & SUP && p.state === 'attack' && p.y === 0 && p.frame <= 6 && !moveOf(p)!.cost) {
+  if (p.buffer > 0 && p.bufferKind & SUP && p.state === 'attack' && p.y === 0 && p.frame <= BOTH_LATE + 2 && !moveOf(p)!.cost) {
     const id = chooseMove(p, SUP, p.bufferDir);
     if (id && p.meter >= def.moves[id]!.cost!) { startMove(g, i, id); p.taps = ''; return; }
   }
@@ -392,8 +404,8 @@ function act(g: Game, i: number, input: number) {
     if (p.buffer > 0 && p.cool === 0) { const id = chooseMove(p, p.bufferKind, p.bufferDir); if (id && (!def.moves[id]!.cost || p.meter >= def.moves[id]!.cost!)) { startMove(g, i, id); return; } }
   }
   // up and a cut are one thing even when the two come a little apart, in either order
-  if (p.state === 'air' && p.frame <= UP_LATE && p.buffer > 0 && p.bufferKind & ATK && !(p.bufferKind & SUP) && p.bufferDir === 'u' && !p.high && !p.chase && !p.airJumped && !p.airAttack && p.cool === 0) { p.y = p.vy = 0; startMove(g, i, def.ground.u); return; }
-  if (p.state === 'attack' && p.y === 0 && p.move === def.ground.n && p.frame <= UP_LATE && p.wantJump > 0) { p.wantJump = 0; startMove(g, i, def.ground.u); return; }
+  if (p.state === 'air' && p.frame <= UP_LATE && p.buffer > 0 && p.bufferKind & (ATK | SPC) && !(p.bufferKind & SUP) && p.bufferDir === 'u' && !p.high && !p.chase && !p.airJumped && !p.airAttack && p.cool === 0) { const id = p.bufferKind & ATK ? def.ground.u : def.special.u, y = p.y; p.y = p.vy = 0; startMove(g, i, id); p.y = y; p.sink = true; return; }
+  if (p.state === 'attack' && p.y === 0 && p.move === def.ground.n && p.frame <= CUT_LATE && p.wantJump > 0) { p.wantJump = 0; startMove(g, i, def.ground.u); return; }
   // cancels: a chain on connect, or a special / super out of any connected normal
   if (p.state === 'attack' && p.buffer > 0 && p.landed && !p.stopped) {
     const m = moveOf(p)!;
@@ -405,6 +417,8 @@ function act(g: Game, i: number, input: number) {
     if (isSpecial && wanted && !m.cost && p.frame > m.startup && def.moves[wanted]) { startMove(g, i, wanted); return; }
   }
   if (p.wantJump > 0 && leap(g, i, input)) return;
+  // up is still held when the throw has landed: he goes after them by himself
+  if (input & UP && p.state === 'attack' && p.y === 0 && p.landed && THROWS.has(p.move) && g.f[1 - i]!.state === 'airHit' && p.frame > moveOf(p)!.startup + 3 && leap(g, i, input)) return;
   if (free(p)) {
     if (p.buffer > 0 && p.cool === 0) {
       const id = chooseMove(p, p.bufferKind, p.bufferDir);
@@ -496,7 +510,8 @@ function physics(g: Game, i: number, input: number) {
       break;
   }
   // gravity and the floor
-  if (p.state !== 'airdash' && (p.y > 0 || p.vy > 0)) {
+  if (p.sink) { p.vy = 0; p.y = p.state === 'attack' && p.frame < moveOf(p)!.startup && p.y > 60 ? p.y >> 1 : 0; if (p.y === 0) p.sink = false; }
+  else if (p.state !== 'airdash' && (p.y > 0 || p.vy > 0)) {
     p.y += p.vy;
     p.vy -= p.state === 'airHit' ? HIT_GRAVITY : GRAVITY;
     if (p.y <= 0) {
@@ -508,6 +523,8 @@ function physics(g: Game, i: number, input: number) {
       else if (p.state === 'air' || p.state === 'attack') {
         if (p.state === 'attack') { p.cool = breather(moveOf(p)!); p.move = ''; }
         set(p, 'land'); g.events.push({ type: 'land', who: i, x: p.x, y: 0 });
+        // back on his feet after somebody ran out of breath on him
+        if (g.f[1 - i]!.lights >= LIGHT_MAX) endCombo(g, i);
       }
       p.airAttack = false; p.airJumped = false; p.airCuts = 0; p.tumble = 0;
     }
@@ -519,7 +536,7 @@ function physics(g: Game, i: number, input: number) {
 function endCombo(g: Game, i: number) {
   const other = g.f[1 - i]!;
   g.f[i]!.juggle = 0; g.f[i]!.walled = false; g.f[i]!.bounce = false;
-  other.combo = 0; other.comboDamage = 0;
+  other.combo = 0; other.comboDamage = 0; other.lights = 0;
 }
 
 function separate(g: Game) {
@@ -608,7 +625,8 @@ function resolveHits(g: Game) {
 function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY: number) {
   const a = g.f[i]!, d = g.f[1 - i]!;
   const x = (Math.max(box[0]!, hurt[0]!) + Math.min(box[2]!, hurt[2]!)) >> 1;
-  const last = blowAt(a, m) >= (m.hits ?? 1) - 1;
+  const light = LIGHTS.has(a.move), spent = light && a.lights + 1 >= LIGHT_MAX;
+  const last = spent || blowAt(a, m) >= (m.hits ?? 1) - 1;
   // the end of an ultimate is in his hands: the world waits for the right keys
   if (last && (m.cost ?? 0) >= 2000 && (g.qteFor === i || g.qteFor === 2) && !g.qte && a.combo > 0 && !blocks(d, m)) {
     const n = m.cost! >= 3000 ? 5 : 3; g.qte = { who: i, move: a.move, keys: Array.from({ length: n }, () => (rand(g, 2) ? ATK : SPC)), at: 0, t: -QTE_LEAD, hits: 0, over: false };
@@ -651,7 +669,7 @@ function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY
     d.habits.blocked = (d.habits.blocked ?? 0) + 1;
     return;
   }
-  a.combo++;
+  a.combo++; a.lights = light ? a.lights + 1 : 0;
   const dmg = scaled(Math.max(1, Math.trunc(((last && m.finish ? m.finish : m.damage) * freshness(a, m) * (g.glow ? GLOW_HIT : 100) * g.take[1 - i]!) / 1000000)), a.combo) + bonus;
   if (last && m.fx) a.stale = [...a.stale, a.move].slice(-4);
   a.comboDamage += dmg;
@@ -669,6 +687,13 @@ function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY
     set(d, 'ko'); d.vy = 92; d.vx = 52 * a.facing; d.y = Math.max(d.y, 1);
     g.events.push({ type: 'ko', who: i, x: d.x, y: d.y, heavy: true });
     g.hitstop = 60;
+    return;
+  }
+  if (spent) {
+    // they turn over in the air, land on their feet and are free; he is not
+    d.juggle = 0; d.walled = d.bounce = false; a.taps = ''; a.buffer = 0; a.extra = 0; a.stopped = false; set(a, 'recoil'); a.move = ''; a.stun = WINDED; a.cool = WINDED + 8; a.vx = 0; a.push = -30 * a.facing;
+    set(d, 'air'); d.move = ''; d.y = Math.max(d.y, 1); d.vy = 74; d.vx = 40 * a.facing; d.tumble = TUMBLE; d.airAttack = true; d.airJumped = d.airDashed = true; d.safe = 34; d.stun = 0; d.crouching = false; d.buffer = 0; d.cool = 0;
+    g.events.push({ type: 'spent', who: i, x: a.x, y: a.y, dir: a.facing });
     return;
   }
   const inAir = d.y > 0 || d.state === 'airHit';

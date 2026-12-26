@@ -53,7 +53,7 @@ export class Staging {
     v.seat = null; this.pressing[i] = '';
     const hot = m?.fx === 'missile' && p.frame > m.startup && p.frame <= m.startup + m.active;
     if (hot && p.struck === 0) {
-      const f = p.frame - m!.startup, at = V(x + (dir * (m!.box.x + m!.travel! * f + m!.box.w / 2)) / 1000, y + (m!.box.y + m!.box.h / 2) / 1000, 0.12);
+      const f = p.frame - m!.startup, at = this.leaves(i, f, V(x + (dir * (m!.box.x + m!.travel! * f + m!.box.w / 2)) / 1000, y + (m!.box.y + m!.box.h / 2) / 1000, 0.12));
       r.put(at.x, at.y, dir, Math.PI / 2, 1.35, stopped ? 0 : step); if (!stopped) { const tail = V(at.x - dir * 0.8, at.y, 0.1); fx.emit(tail, 4, new THREE.Color('#ffb03a'), 3, 0.17, 0.4, 1, 0.6, -dir * 0.8, 0); if (f % 3 === 0) fx.ink('puff', tail, 0.8, 0.6, f, 0.55, fx.hue('#ffeaf3')); fx.glow(at, tint, 13, 7); }
     } else if (r.on) {
       const at = r.group.position.clone().setZ(0.3), big = p.struck > 0 && hot, huge = r.group.scale.x > 4; if (huge) for (const k of [-1, 0, 1]) fx.ink('puff', V(at.x + k * 1.1, 1.2 + (k ? 0 : 1.6), 0.3), 4.4, 3.4, k * 2, 0.6, fx.hue('#ffe3f0'));
@@ -117,16 +117,21 @@ export class Staging {
     if (last && q.high < 0.35 && this.sinceQuake > 0.35) { const at = V(x + dir * 0.7, 0.6, 0.3); this.quake(x + dir * 0.7, dir, true, 1.6); fx.ink('splash', at, 4.2, 4.2, 0.5, 0.45, tint); fx.ink('splash', at, 2.4, 2.4, 2, 0.32, '#ffffff'); fx.emit(at, 60, new THREE.Color('#ffb03a'), 11, 0.24, 0.8, 6, 1); fx.glow(at, tint, 60, 4); sound.thunder(0.6); }
   }
 
+  /** The end of her barrel, as it is drawn. Anybody else shoots from an open hand. */
+  private muzzle(i: number) { const v = this.l.viewOf(i), { x, y, dir } = this.side(i); return v.look.gun ? v.bladeTip.clone() : V(x + dir * 0.95, y + 1.02, 0.12); }
+  private from = [V(0, 0), V(0, 0)];
+  /** On its way from the barrel to where the sim has it: there within a few frames. */
+  private leaves(i: number, a: number, at: THREE.Vector3) { if (a <= 1) this.from[i]!.copy(this.muzzle(i)); return at.lerp(this.from[i]!, Math.max(0, 1 - (a - 1) / 8)); }
   /** Where a shot is right now, and what is left of it when it is not. */
   private fly(i: number, step: number) {
     const g = this.l.game, { fx } = this.l, { p, dir, x, y, tint } = this.side(i), m = moveOf(p), s = this.shots[i]!, a = m ? p.frame - m.startup : 0, stopped = g.hitstop > 0 || g.freeze > 0; s.dye(tint); this.rays[i]!.dye(tint); this.rockets[i]!.dye(fx.twin);
     if (m?.travel && m.fx !== 'missile' && a >= 1 && a <= m.active && p.struck === 0) {
-      const at = V(x + (dir * (m.box.x + m.travel * a + m.box.w / 2)) / 1000, y + (m.box.y + m.box.h / 2) / 1000, 0.12);
-      s.put(at.x, at.y, dir, m.box.h / 1000, stopped ? 0 : step);
+      const at = this.leaves(i, a, V(x + (dir * (m.box.x + m.travel * a + m.box.w / 2)) / 1000, y + (m.box.y + m.box.h / 2) / 1000, 0.12)), out = Math.min(1, a / 8);
+      s.put(at.x, at.y, dir, (m.box.h / 1000) * (0.55 + 0.45 * out), stopped ? 0 : step, at.z, out);
       if (!stopped && a % 3 === 0) { fx.ink('ring', at, 0.5, 1.1 * (m.box.h / 420), 0, 0.26, tint); fx.emit(at, 4, new THREE.Color(tint), 2.4, 0.15, 0.4, 1, 0.8, -dir * 0.6, 0); fx.glow(at, tint, 11, 7); }
     } else if (s.on) { const at = s.group.position; if (p.struck === 0) { fx.ink('splash', at, 0.8, 0.8, 1, 0.22, tint); fx.emit(at, 10, new THREE.Color(tint), 3, 0.14, 0.4, 2, 1); } s.clear(); }
     const r = this.rays[i]!, beam = m?.fx === 'laser' && !this.drop[i] && a >= 1 && a <= m.active + 5;
-    if (beam) r.put(x + dir * 0.95, 1.02, dir, 0.95, a / (m!.active + 5), stopped ? 0 : step); else r.clear();
+    if (beam) { const q = this.muzzle(i); r.put(q.x, q.y, dir, 0.95, a / (m!.active + 5), stopped ? 0 : step, q.z); } else r.clear();
   }
 
   private side(i: number) {
@@ -213,7 +218,7 @@ export class Staging {
         sound.play('boom', { vol: 0.55 * big, rate: 2.1 / big, pan: this.pan(x) }); sound.fire(0.35, 1.7); director.shake(0.22 * big); director.kick({ x: -dir * 0.18 * big, fov: 3 * big }); if (big > 1) post.lines(0.5, 2); break;
       }
       case 'boom': {
-        const h = V(x + dir * 0.95, 1.0, 0.25); fx.ink('splash', h, 3, 3, 0.6, 0.34, tint); fx.ink('splash', h, 1.6, 1.6, 2.2, 0.24, '#ffffff'); fx.ink('ring', h, 0.6, 3.6, 0, 0.42, tint); fx.ink('puff', V(x + dir * 1.5, 0.9, 0.2), dir * 2.4, 1.6, 0, 0.5, fx.hue('#ffd3ea'), { vx: dir * 3 });
+        const h = this.muzzle(i); fx.ink('splash', h, 3, 3, 0.6, 0.34, tint); fx.ink('splash', h, 1.6, 1.6, 2.2, 0.24, '#ffffff'); fx.ink('ring', h, 0.6, 3.6, 0, 0.42, tint); fx.ink('puff', V(x + dir * 1.5, 0.9, 0.2), dir * 2.4, 1.6, 0, 0.5, fx.hue('#ffd3ea'), { vx: dir * 3 });
         fx.emit(h, 34, new THREE.Color(tint), 10, 0.2, 0.6, 5, 1, dir * 0.8, 0.2); fx.glow(h, tint, 44, 5); director.shake(0.5); director.kick({ x: dir * 0.3, z: 0.5, fov: 6 }); sound.play('boom', { vol: 0.9, rate: 1.4, pan: this.pan(x) }); break;
       }
       case 'rain': fx.ink('ring', V(x, 1.75, 0.2), 0.4, 2.2, 0, 0.34, tint); fx.emit(V(x, 1.8, 0.1), 30, new THREE.Color(tint), 11, 0.2, 0.6, -2, 0.35, 0, 1.2); fx.glow(V(x, 1.9), tint, 34, 4); sound.play('boom', { vol: 0.6, rate: 1.9 }); director.play([{ eye: [0.7, 0.3, 4.6], eye2: [0.8, 0.28, 5.2], look: [0.8, 1.3, 0], look2: [1.1, 1.7, 0], fov: 46, fov2: 54, roll: -0.05, secs: 0.75, glide: true, pair: true }], x, dir); break;
@@ -247,9 +252,9 @@ export class Staging {
     if (m.fx === 'dive' && f > 0 && p.y < 260) this.quake(x, dir, ice, 0.8);
     // Full Auto: a stream of it, both hands, brass everywhere, and she slides back on her heels
     if (m.fx === 'auto' && f > 0 && f <= m.active) {
-      const n = f % 2, high = 1.02 + (n ? 0.13 : -0.05) + rnd(-0.03, 0.03), muzzle = V(x + dir * 0.82, high, n ? 0.05 : 0.3), lean = rnd(-0.07, 0.07), pink = new THREE.Color(tint);
-      fx.ink('slash', V(x + dir * 1.5, high + lean * 0.8, muzzle.z), 2.1, 0.5, lean * dir, 0.13, f % 3 ? tint : '#ffffff', { vx: dir * 34 });
-      fx.ink('splash', muzzle, rnd(0.7, 1.25), rnd(0.6, 1), f * 1.9, 0.09, n ? '#ffffff' : '#ffd447'); fx.emit(V(x + dir * 0.45, high + 0.05, 0.3), 2, new THREE.Color('#ffd447'), 4, 0.15, 0.6, 15, 0.4, -dir * 0.7, 1.3); fx.emit(muzzle, 3, pink, 9, 0.15, 0.25, 0, 0.35, dir * 1.2, 0);
+      const n = f % 2, muzzle = this.muzzle(i), high = muzzle.y, lean = rnd(-0.07, 0.07), pink = new THREE.Color(tint);
+      fx.ink('slash', V(muzzle.x + dir * 0.95, high + lean * 0.8, muzzle.z), 1.9, 0.5, lean * dir, 0.13, f % 3 ? tint : '#ffffff', { vx: dir * 34 });
+      fx.ink('splash', muzzle, rnd(0.7, 1.25), rnd(0.6, 1), f * 1.9, 0.09, n ? '#ffffff' : '#ffd447'); fx.emit(V(muzzle.x - dir * 0.42, high + 0.06, muzzle.z + 0.08), 2, new THREE.Color('#ffd447'), 4, 0.15, 0.6, 15, 0.4, -dir * 0.7, 1.3); fx.emit(muzzle, 3, pink, 9, 0.15, 0.25, 0, 0.35, dir * 1.2, 0);
       if (n) { fx.glow(muzzle, tint, 26, 14); this.l.viewOf(i).bend(0.955); director.kick({ x: -dir * 0.035, roll: rnd(-0.012, 0.012) }); } if (f % 3 === 0) sound.play('boom', { vol: 0.42, rate: rnd(2.3, 2.8), pan: this.pan(x) }); if (f % 6 === 0) { sound.play('tick', { vol: 0.25, rate: 2.2 }); fx.dust(V(x - dir * 0.3, 0), 4, -dir); }
     }
     if (blow < 0) return;

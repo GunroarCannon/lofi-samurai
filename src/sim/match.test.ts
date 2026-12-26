@@ -36,3 +36,15 @@ describe('a whole match', () => {
     console.log(runs.map((r, i) => `seed ${i + 1}: ${r.g.wins.join('-')} in ${(r.n / 60).toFixed(0)}s, ${r.g.round} rounds`).join('\n'));
   });
 });
+
+describe('the sword saint', () => {
+  it('beats a middling rival far more often than not, and juggles on the way', () => {
+    let won = 0, n = 0, longest = 0;
+    for (const [me, foe] of [['lofi', 'fud'], ['tryhard', 'lofi'], ['bear', 'blub'], ['sudeng', 'walrus']] as const) for (let s = 1; s <= 3; s++) {
+      const g = createGame(foe, me, s * 31), a = newBrain(5), b = Object.assign(newBrain(10), { master: true });
+      for (let i = 0; i < 60 * 60 * 8 && g.phase !== 'over'; i++) { step(g, [cpuInput(g, 0, a), cpuInput(g, 1, b)]); if (g.f[0].y > 0) longest = Math.max(longest, g.f[1].combo); }
+      n++; if (g.wins[1] > g.wins[0]) won++;
+    }
+    expect(won / n).toBeGreaterThan(0.6); expect(longest).toBeGreaterThan(5);
+  });
+});

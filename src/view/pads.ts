@@ -7,7 +7,7 @@ export const padStyle = (id: string): 'xbox' | 'ps' => (/054c|sony|playstation|d
 
 /** What each key of the keyboard is on a pad: [Xbox, PlayStation, which button of the four (its colour)]. */
 const ON_PAD: Record<string, [string, string, string?]> = {
-  J: ['X', '□', 'x'], K: ['Y', '△', 'y'], SPACE: ['A', '✕', 'a'], ENTER: ['A', '✕', 'a'], ESC: ['B', '○', 'b'], DASH: ['B', '○', 'b'], SHIFT: ['B', '○', 'b'], I: ['RT', 'R2'],
+  J: ['X', '□', 'x'], K: ['Y', '△', 'y'], SPACE: ['A', '✕', 'a'], ENTER: ['A', '✕', 'a'], ESC: ['B', '○', 'b'], DASH: ['B', '○', 'b'], SHIFT: ['B', '○', 'b'], I: ['RT', 'R2'], LT: ['LT', 'L2'],
   W: ['↑', '↑'], S: ['↓', '↓'], A: ['←', '←'], D: ['→', '→'],
 };
 /** And on glass: two buttons, and a thumb that moves. */

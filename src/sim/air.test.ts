@@ -4,7 +4,7 @@ import { cpuInput, newBrain } from './cpu';
 import { createGame, step } from './game';
 
 /** Per minute of fighting, for the second fighter: jumps, launches, and hits landed on a body in the air. */
-export function air(level: number, seeds = 10) {
+export function air(level: number, seeds = 30) {
   let jumps = 0, juggles = 0, frames = 0, best = 0;
   for (let s = 1; s <= seeds; s++) {
     const g = createGame('lofi', 'tryhard', s * 91), a = newBrain(3), b = newBrain(level);

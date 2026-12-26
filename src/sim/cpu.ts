@@ -12,6 +12,10 @@ export interface CpuBrain {
   queue: number[];
   /** Moves of the player to counter first (a memory profile); count by move id. */
   counters: { [move: string]: number };
+  /** Sees everything, wastes nothing: no idle moments, and every opening is taken all the way. */
+  master?: boolean;
+  /** Rolled once for every combo: does it know where this one goes? */
+  flow?: boolean; /** Frames until its fingers can press the next thing of a route. */ rest?: number;
   /** Fight the way someone else does: how often they use each move. A ghost has this. */
   style?: { [move: string]: number };
 }
@@ -39,6 +43,7 @@ export function presses(char: CharId, move: string, facing: 1 | -1, keys?: strin
   if (move === 'L') return [SUP, 0];
   if (move === 'L6') return [SUP | fwd, 0];
   if (move === 'L2') return [SUP | DOWN, 0];
+  if (move === 'POP') return [UP | SPC, UP, 0];
   if (move === 'jK') return [UP, UP, 0, 0, 0, 0, 0, 0, 0, 0, 0, SPC, 0];
   const d = dir[move[0]!];
   if (d !== undefined) return [d | (move.endsWith('K') ? SPC : ATK), d, 0];
@@ -65,6 +70,79 @@ function chooseAttack(g: Game, me: number, b: CpuBrain): string {
   return (['5K', '2K', '4K', '8K', '6K', 'jK'] as const)[rand(g, 6)]!;
 }
 
+/** How sure it is of its juggles, in percent: beginners never plan one, from about 3 it starts to happen, and at the top it always does. */
+const FLOW = (level: number) => Math.max(0, Math.min(100, Math.round((level - 2) * 15)));
+
+/**
+ * A combo that goes somewhere: two cuts, up and a heavy to throw them, after them, cut and cut, up again, cut and cut, and down with them.
+ * Says what to press now, or null when this is not such a moment. Nothing here that a player could not press.
+ */
+function route(g: Game, me: number, b: CpuBrain): number | null {
+  const p = g.f[me]!, o = g.f[1 - me]!, m = moveOf(p), up = o.state === 'airHit';
+  if (p.combo === 0) { b.flow = undefined; b.rest = 0; return null; }
+  if (b.style || p.stopped || m?.cost) return null;
+  b.flow ??= rand(g, 100) < (b.master ? 100 : FLOW(b.level));
+  if (!b.flow || (o.state !== 'hit' && !up)) return null;
+  // the blow is still being felt: hands off, whatever had been planned is over
+  b.queue = []; b.hold = 0;
+  if (g.hitstop > 0) { b.rest = 0; return 0; }
+  if (b.rest) { b.rest--; return 0; }
+  const dist = Math.abs(o.x - p.x), tap = (bits: number, wait = 4) => { b.rest = wait; return bits; };
+  if (p.state === 'prejump') return 0;
+  if (p.y > 0) {
+    if (!up) return null;
+    const cut = p.state === 'air' ? !p.airAttack && p.cool === 0 : !!m && p.landed && p.frame > m.startup;
+    if (!cut && p.state === 'attack') return 0;
+    // too far below them to reach: up once more, as soon as he stops rising
+    if (o.y - p.y > 1000) return !p.airJumped && p.vy < 40 ? tap(UP) : 0;
+    if (dist > 1500 || p.y - o.y > 1000) return null;
+    if (!cut || p.airCuts >= 3) return !p.airJumped && o.juggle < 9 && o.y > p.y - 150 ? tap(UP) : cut ? tap(SPC) : null;
+    return tap(p.airCuts === 1 && o.vy < 0 ? UP | SPC : ATK);
+  }
+  if (!m) return null;
+  if (!p.landed || p.frame <= m.startup) return 0;
+  // frost to spend, and they cannot get out of it
+  if (b.master && !up && p.meter >= 2000 && p.move !== '5J' && rand(g, 3) === 0) return tap(SUP | (p.meter >= 3000 ? DOWN : 0));
+  if (up) return THROWN.has(p.move) ? (p.frame > m.startup + 1 ? tap(UP) : 0) : m.fx ? null : tap(SPC);
+  if (p.move === '5J') return tap(ATK);
+  return dist < 1300 && ['5JJ', '6J', '2J', '4J'].includes(p.move) ? tap(UP | SPC) : null;
+}
+/** After these they hang in front of you, and you go after them. */
+const THROWN = new Set(['8J', 'POP', 'SLIDE', 'ROOT', 'SWALLOW']);
+
+/** How the best one stands in front of you: just out of reach, nothing thrown away, and every mistake paid for. Between combos only. */
+function duel(g: Game, me: number, b: CpuBrain): number {
+  const p = g.f[me]!, o = g.f[1 - me]!, def = ROSTER[p.char]!, fwd = toward(p.facing), back = toward((-p.facing) as 1 | -1), dist = Math.abs(o.x - p.x), om = moveOf(o);
+  const five = def.moves['5J']!, reach = five.box.x + five.box.w + ROSTER[o.char]!.half - 60, go = (...q: number[]) => { b.queue = q.slice(1); b.hold = 0; return q[0]!; }, keep = (plan: number, n: number) => { b.plan = plan; b.hold = n; return plan; };
+  if (p.state === 'attack' || p.y > 0) return p.y > 0 && p.state === 'air' && !p.airAttack && o.y < 300 && p.vy < 0 && p.y < 900 && dist < 1100 ? go(ATK, 0) : 0;
+  // on the floor, or just up: be there, and be ready
+  if (o.state === 'down' || o.state === 'getup' || o.state === 'airHit' || o.safe > 0) return dist > reach + 350 ? fwd : dist < reach - 100 ? back : o.safe > 0 ? back : 0;
+  const open = o.state === 'recoil' || o.state === 'hit' || (om && !om.counter && o.frame > om.startup + om.active) || o.cool > 6;
+  if (open && p.cool === 0) {
+    if (dist < reach) return go(ATK, 0, 0);
+    if (dist < 2700) return p.meter >= 1000 && dist > 1700 && rand(g, 4) === 0 ? go(SUP | fwd, 0) : go(fwd | DSH, fwd, 0, 0, 0, ATK, 0);
+  }
+  if (o.y > 300 && o.vy < 0 && dist < 1400 && p.cool === 0) return go(UP | ATK, UP, 0);
+  if (b.hold > 0) { b.hold--; return b.plan; }
+  if (p.cool > 0) return keep(back, Math.min(8, p.cool));
+  if (p.meter >= 2000 && dist < 1900 && rand(g, 60) === 0) return go(SUP | (p.meter >= 3000 ? DOWN : 0), 0);
+  const r = rand(g, 100);
+  if (dist > reach + 450) {
+    if (def.far && dist < 3900 && r < 40) { const q = presses(p.char, def.far[rand(g, def.far.length)]!, p.facing); b.queue = q.slice(1); b.hold = 0; return q[0]!; }
+    if (r < 60) return keep(fwd, 6 + rand(g, 8));
+    // in with a dash, and straight onto the guard
+    if (r < 85) return go(fwd | DSH, 0, 0, 0, 0, 0, 0, back, back, back, back, back, back);
+    return keep(back, 5 + rand(g, 6));
+  }
+  if (r < 38 && dist < reach) return go(ATK, 0, 0);
+  if (r < 50) return go(fwd | ATK, fwd, 0);
+  if (r < 58) return go(DOWN | ATK, DOWN, 0);
+  if (r < 64) return go(UP | SPC, UP, 0);
+  // give ground, so that they swing at nothing
+  if (r < 78) return go(back | DSH, back, back, back, back, back, back, back);
+  return keep(back, 6 + rand(g, 10));
+}
+
 /** A jump with something in mind: a cut on the way down, or a second jump first. */
 function hop(g: Game, dir: number): number[] {
   const wait = (n: number) => Array<number>(n).fill(dir), out = [UP | dir, UP | dir, ...wait(12 + rand(g, 6))];
@@ -78,13 +156,14 @@ export function cpuInput(g: Game, me: number, b: CpuBrain): number {
   const dist = Math.abs(o.x - p.x);
   // it can read a blade in the air whatever it was planning, and swing into it a moment later: one chance per swing
   const seen = moveOf(o);
-  if (seen && !seen.counter && dist < 2600 + (seen.travel ?? 0) * 10 && o.frame === seen.startup - 4 && p.y === 0 && p.cool === 0 && !seen.cost && p.state !== 'attack' && rand(g, 100) < Math.max(0, b.level - 3) * 3 + ((b.counters[o.move] ?? 0) > 5 ? b.level : 0)) { b.queue = [0, 0]; b.hold = 0; return ATK; }
+  if (seen && !seen.counter && dist < 2600 + (seen.travel ?? 0) * 10 && o.frame === seen.startup - 4 && p.y === 0 && p.cool === 0 && !seen.cost && p.state !== 'attack' && rand(g, 100) < (b.master ? 34 : Math.max(0, b.level - 3) * 3) + ((b.counters[o.move] ?? 0) > 5 ? b.level : 0)) { b.queue = [0, 0]; b.hold = 0; return ATK; }
   // or get its guard up, whatever it was doing: again one chance per swing
-  if (seen && !seen.counter && dist < 2400 + (seen.advance ?? 0) * 8 + (seen.travel ?? 0) * 10 && o.frame === 3 && p.y === 0 && p.state !== 'attack' && rand(g, 100) < Math.min(88, 10 + b.level * 9 + ((b.counters[o.move] ?? 0) > 5 ? 10 : 0))) {
+  if (seen && !seen.counter && dist < 2400 + (seen.advance ?? 0) * 8 + (seen.travel ?? 0) * 10 && o.frame === 3 && p.y === 0 && p.state !== 'attack' && rand(g, 100) < Math.min(b.master ? 94 : 88, 10 + b.level * 9 + ((b.counters[o.move] ?? 0) > 5 ? 10 : 0))) {
     const away = toward((-p.facing) as 1 | -1);
     b.queue = []; b.plan = seen.level === 'low' ? DOWN | away : away; b.hold = seen.startup + seen.active + 6;
     return b.plan;
   }
+  { const r = route(g, me, b); if (r !== null) return r; }
   // somebody it just threw up in the air: go after them, and keep cutting while both are up there
   if (g.hitstop === 0 && o.state === 'airHit' && p.state === 'attack' && p.y === 0 && p.landed && !p.stopped && o.vy > 60 && p.frame === moveOf(p)!.startup + 2 && rand(g, 100) < 78 + b.level * 3) { b.queue = [0]; b.hold = 0; return UP; }
   if (g.hitstop === 0 && p.y > 0 && o.y > 0 && o.state === 'airHit' && (p.state === 'air' || (p.state === 'attack' && p.landed)) && dist < 1500 && rand(g, 100) < 46 + b.level * 4) {
@@ -100,6 +179,7 @@ export function cpuInput(g: Game, me: number, b: CpuBrain): number {
   if (p.taps.endsWith('p') && p.tapsAge < 20 && g.hitstop === 0) { b.queue = [0]; return ATK; }
   // still under fire: keep the guard up until the blade has gone by
   if (om && !om.counter && p.y === 0 && (p.state === 'block' || p.blocking) && o.frame <= om.startup + om.active && dist < 3000 + (om.travel ?? 0) * 10) return om.level === 'low' ? DOWN | back : back;
+  if (b.master) return duel(g, me, b);
   // they swung and are not back yet: that is the moment to hit them
   const open = o.state === 'recoil' || (om && !om.counter && o.frame > om.startup + om.active) || o.cool > 8;
   if (open && p.cool === 0 && b.hold < 100 && p.y === 0 && p.state !== 'attack' && p.state !== 'hit' && dist < 2600 && rand(g, 100) < 1 + ((skill * skill) >> 1)) {

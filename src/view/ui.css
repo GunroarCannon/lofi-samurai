@@ -313,3 +313,8 @@ html[data-device='touch'] .initials nav { right: auto; left: 65vw; bottom: calc(
 .holdline b { font: calc(var(--u) * 11)/1 var(--cut); color: var(--snow); background: var(--ink); padding: .3em .7em .36em; rotate: -2deg; clip-path: polygon(1.5% 8%, 99.5% 0, 98% 94%, 0 100%); white-space: nowrap; scale: .8; transition: scale .2s cubic-bezier(.3, 1.8, .5, 1); } .holdline.on b { scale: 1; }
 .holdline u { display: inline-block; text-decoration: none; animation: jiggle .5s ease-in-out infinite; animation-play-state: paused; } .holdline.on u { animation-play-state: running; } @keyframes jiggle { 0%, 100% { transform: translateY(0) rotate(-5deg); } 25% { transform: translateY(-.1em) rotate(3deg) scale(1.05); } 50% { transform: translateY(.03em) rotate(6deg); } 75% { transform: translateY(-.05em) rotate(-3deg) scale(.97); } }
 @media (max-aspect-ratio: 1/1) { .holdline b { font-size: 9vw; } }
+/* the logo is a line of the menu like the others: the same brush goes behind it when it is chosen */
+.main .mark .ink { inset: -14% auto -20% calc(var(--u) * -14); width: calc(var(--u) * 92); transform: scaleX(0); }
+.main .mark.on { z-index: 3; }
+/* on a pad: the other button that does the same, small, in the corner */
+.lesson .also { position: relative; display: inline-flex; gap: calc(var(--u) * .7); margin-top: calc(var(--u) * 3.4); } .lesson .also em { position: absolute; right: calc(var(--u) * -1.6); bottom: 78%; display: flex; align-items: center; gap: .3em; font: 400 calc(var(--u) * 2.7)/1 var(--cut); font-style: normal; color: var(--ice); white-space: nowrap; rotate: 3deg; } .lesson .also em .k { font-size: calc(var(--u) * 3); margin: 0; } .lesson .also em s { text-decoration: none; }

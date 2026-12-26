@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cpuInput, newBrain, presses } from './cpu';
 import { Game, STAGE_HALF, createGame, step } from './game';
-import { ATK, DOWN, DSH, LEFT, RIGHT, SPC, SUP } from './input';
+import { ATK, DOWN, DSH, LEFT, RIGHT, SPC, SUP, UP } from './input';
 import { ROSTER } from './moves';
 
 function ready(char = 'lofi', gap = 900): Game {
@@ -62,10 +62,20 @@ describe('surprises', () => {
 });
 
 describe('heavy, both together, and every direction', () => {
-  for (const char of ['lofi', 'fud', 'tryhard', 'blub', 'sudeng', 'walrus', 'blast', 'bear']) for (const id of ['5K', '6K', '4K', '2K', '8K', 'jK']) it(`${char} ${id}`, () => { expect(movesOf(ready(char), presses(char, id, 1))).toContain(id); });
+  for (const char of ['lofi', 'fud', 'tryhard', 'blub', 'sudeng', 'walrus', 'blast', 'bear']) for (const id of ['5K', '6K', '4K', '2K', '8K', 'jK']) it(`${char} ${id}`, () => { expect(movesOf(ready(char, id === '8K' ? 2000 : 900), presses(char, id, 1))).toContain(id); });
+  for (const char of ['lofi', 'tryhard', 'blub', 'sudeng', 'walrus', 'blast', 'bear']) it(`${char}: up and a heavy, up close, is a short throw, lower than up and a light`, () => {
+    const high = (bit: number) => { const g = ready(char, 800); let top = 0; for (let i = 0; i < 90; i++) { step(g, [i < 6 ? UP | (i < 4 ? bit : 0) : 0, 0]); top = Math.max(top, g.f[1].y); } return top; };
+    const small = high(SPC), big = high(ATK); expect(small).toBeGreaterThan(500); expect(small).toBeLessThan(big);
+  });
   const together = (dir: number, gap: number, meter: number) => { const g = ready(); g.f[0].meter = meter; return movesOf(g, gap ? [ATK | dir, ...Array<number>(gap - 1).fill(dir), SPC | dir, 0] : [ATK | SPC | dir, 0], 30); };
   it('both attacks at once give the super for that direction', () => {
     expect(together(0, 0, 3000)).toContain('L'); expect(together(RIGHT, 0, 3000)).toContain('L6'); expect(together(DOWN, 0, 3000)).toContain('L2');
+  });
+  it('up may come first, as it does on a stick: the throw comes out all the same, by a light or a heavy, and he is back on the floor for it', () => {
+    for (const [bit, id] of [[ATK, '8J'], [SPC, 'POP']] as const) for (const late of [0, 3, 6, 9]) { const g = ready('lofi', 800), seen = movesOf(g, Array.from({ length: 24 }, (_, i) => (i < late + 5 ? UP : 0) | (i >= late && i < late + 3 ? bit : 0)), 0); expect(seen, `${id} ${late} late`).toEqual([id]); expect(g.f[1].state).toBe('airHit'); }
+  });
+  it('up held after a throw goes after them, and tapping light keeps them up there', () => {
+    for (const char of ['lofi', 'fud', 'sudeng', 'blast']) { const g = ready(char, 800); let best = 0; for (let i = 0; i < 200; i++) { step(g, [(i < 60 ? UP : 0) | (i < 4 ? ATK : i > 34 && i % 9 < 3 ? ATK : 0), 0]); best = Math.max(best, g.f[0].combo); } expect(best, char).toBeGreaterThan(4); }
   });
   it('two thumbs a few frames apart still count, and too little frost never eats the press', () => {
     expect(together(0, 3, 3000)).toContain('L'); expect(together(DOWN, 0, 1000)).toContain('L6'); expect(together(0, 0, 0).length).toBeGreaterThan(0);
@@ -148,6 +158,13 @@ describe('parry', () => {
 });
 
 describe('no spamming', () => {
+  it('hammering light lands eight and no more: they land on their feet, and he is still out of breath', () => {
+    for (const char of ['lofi', 'fud', 'blub', 'sudeng', 'walrus', 'tryhard', 'blast', 'bear']) for (const every of [4, 6, 9]) for (const lean of [0, RIGHT]) {
+      const g = ready(char); let best = 0, punish = 0; g.f[1].hp = 100000;
+      for (let i = 0; i < 700; i++) { g.f[0].style = 1000; step(g, [(i % every ? 0 : ATK) | lean, 0]); best = Math.max(best, g.f[0].combo); if (g.f[0].state === 'recoil' && g.f[1].y === 0 && ['land', 'idle'].includes(g.f[1].state)) punish++; }
+      expect(best, `${char} every ${every}`).toBe(8); expect(punish, `${char} every ${every}`).toBeGreaterThan(10);
+    }
+  });
   const swings = (g: Game, inputs: number[]) => { let n = 0; for (const m of inputs) { step(g, [m, 0]); n += g.events.filter((e) => e.type === 'start' && e.who === 0).length; } return n; };
   it('hammering in thin air gives few swings, each with a gap after it', () => {
     expect(swings(ready('lofi', 4000), taps(60, 5))).toBeLessThan(12);
@@ -165,7 +182,7 @@ describe('no spamming', () => {
     const g = ready(), hurt = (id: string) => { g.f[0].x = -450; g.f[1].x = 450; g.f[1].hp = 1000; g.f[1].safe = 0; movesOf(g, presses('lofi', id, 1), 260); return 1000 - g.f[1].hp; };
     const one = hurt('5K'), two = hurt('5K'), three = hurt('5K');
     expect(two).toBeLessThan(one); expect(three).toBeLessThan(two);
-    for (const id of ['2K', '6K', '8K', '2K']) hurt(id);
+    for (const id of ['2K', '6K', '4K', '2K']) hurt(id);
     expect(hurt('5K')).toBeGreaterThan(two);
   });
   it('standing up is safe for a moment: a blade already swinging cannot catch you before you can guard', () => {

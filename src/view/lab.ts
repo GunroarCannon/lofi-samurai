@@ -77,7 +77,7 @@ export function startLab(l: Lab) {
       const d = ROSTER[ALL[who]!]!;
       return [
         ['TAP STRINGS', d.strings.map((s): Entry => [s.name, doMove(s.move), `${[...s.keys].map((k) => ({ a: 'J', k: 'K', _: '..', j: 'W', d: 'S', b: 'away', x: 'dash', p: 'parry' })[k]).join(' ')}`])],
-        ['HEAVY', (['5K', '6K', '4K', '2K', '8K', 'jK'] as const).map((m): Entry => [d.names[m]!, doMove(m), ({ '5K': 'K', '6K': 'toward + K', '4K': 'away + K', '2K': 'S + K', '8K': 'W + K', jK: 'K in the air' })[m]])],
+        ['HEAVY', (['5K', '6K', '4K', '2K', '8K', ...(d.names.POP ? ['POP'] : []), 'jK']).map((m): Entry => [d.names[m]!, doMove(m), ({ '5K': 'K', '6K': 'toward + K', '4K': 'away + K', '2K': 'S + K', '8K': d.names.POP ? 'W + K, from far' : 'W + K', POP: 'W + K, up close', jK: 'K in the air' } as Record<string, string>)[m]])],
         ['SUPERS', (['L6', 'L', 'L2'] as const).map((m): Entry => [d.names[m]!, doMove(m), ({ L6: 'toward + J+K, 1 bar', L: 'J+K, 2 bars', L2: 'S + J+K, 3 bars' })[m]])],
         ['CUTS', ['5J', '6J', '4J', '8J', '2J'].map((m): Entry => [m, doMove(m)])],
         ['IN THE AIR', ['j5J', 'j6J', 'j8J', 'j2J', 'j4J'].map((m): Entry => [m, doMove(m)])],
@@ -101,7 +101,7 @@ export function startLab(l: Lab) {
           ['Both power up', film(l.scenes.IGNITE, 'tryhard', 'gate', [], [0, 1], back, 'doom')],
           ['After the last fight', film(null, 'harder', 'gate', STORY[last]!.after, [0, 1], () => l.toEnd())],
           ['The ending', () => l.toEnd()],
-          [`Full aura words: ${l.aura ? 'on' : 'off'}`, () => { l.aura = !l.aura; if (l.aura) l.keep.set('hard', '3'); else if (l.keep.get('hard') === '3') l.keep.set('hard', '1'); draw(); }, 'as if the story were finished'],
+          [`Full aura words: ${l.aura ? 'on' : 'off'}`, () => { l.aura = !l.aura; if (l.aura) l.keep.set('hard', '4'); else if (l.keep.get('hard') === '4') l.keep.set('hard', '1'); draw(); }, 'as if the story were finished'],
         ]],
         ['WALKING IN', [['The legend, before it all', () => l.startChapter(0)], ...STORY.filter((c) => c.foe && c.foe !== 'harder').map((c): Entry => [name(c.foe!), film(l.scenes.OPENING[c.open ?? c.foe!] ?? null, c.meets ?? c.foe!, c.place)]), ['The market', film(l.scenes.MARKET, 'fud', 'market', [], [0])], ['Through the ice', film(l.scenes.SINKING, 'fud', 'lake', [], [0])], ['Lofi walks off', film(null, 'fud', 'shrine', [], [0, 1], () => l.act(l.scenes.LEAVING, back))]]],
         ['WHOLE CHAPTERS', STORY.map((c, i): Entry => [`${i + 1}. ${c.foe ? name(c.foe) : 'The market'}`, () => l.startChapter(i)])],
