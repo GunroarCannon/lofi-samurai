@@ -1,5 +1,4 @@
 @font-face { font-family: 'Anton'; src: url('/fonts/anton.woff2'); font-display: block; }
-@font-face { font-family: 'Engraved'; src: url('/fonts/engraved.woff2'); font-weight: 900; font-display: block; }
 @font-face { font-family: 'Barlow Condensed'; src: url('/fonts/barlow-condensed.woff2'); font-weight: 600; font-display: block; }
 :root {
   --ink: #040a18; --deep: #0c3c70; --sky: #58bdf2; --ice: #a9e2ff; --snow: #f4fcff;
@@ -319,19 +318,12 @@ html[data-device='touch'] .initials nav { right: auto; left: 65vw; bottom: calc(
 .main .mark.on { z-index: 3; }
 /* on a pad: the other button that does the same, small, in the corner */
 .lesson .also { position: relative; display: inline-flex; gap: calc(var(--u) * .7); margin-top: calc(var(--u) * 3.4); } .lesson .also em { position: absolute; right: calc(var(--u) * -1.6); bottom: 78%; display: flex; align-items: center; gap: .3em; font: 400 calc(var(--u) * 2.7)/1 var(--cut); font-style: normal; color: var(--ice); white-space: nowrap; rotate: 3deg; } .lesson .also em .k { font-size: calc(var(--u) * 3); margin: 0; } .lesson .also em s { text-decoration: none; }
-/* the sword saint is cut into steel: dark with a chisel line while it waits, a polished blade when it is chosen, and a glint runs along it once */
-.sheet .item.etched { font: 900 calc(var(--u) * 12.6)/1 'Engraved', serif !important; } .etched .l u { text-decoration: none; display: inline-block; padding: .14em .09em .2em .06em; margin: -.14em -.09em -.2em -.06em; color: transparent; background: linear-gradient(174deg, #03060d 0 47%, #7fb4d8 48.5% 51%, #0b1a2a 52.5%, #03060d 70%); -webkit-background-clip: text; background-clip: text; }
-.sheet .etched.on .l u { background: linear-gradient(112deg, transparent 42%, #fff 48% 52%, transparent 58%) 130% 0 / 320% 100% no-repeat, linear-gradient(174deg, #fff 0 30%, #d3e8f6 46%, #3d566d 48.5% 51%, #86a8c0 53%, #c6dcea 72%, #fff 100%); -webkit-background-clip: text; background-clip: text; animation: glint .5s .18s ease-out both; }
-.sheet .item.etched.on span { filter: drop-shadow(0 calc(var(--u) * -.28) 0 var(--ink)) drop-shadow(calc(var(--u) * .24) 0 0 var(--ink)) drop-shadow(calc(var(--u) * -.24) 0 0 var(--ink)) drop-shadow(0 calc(var(--u) * .8) 0 var(--ink)); }
-.etched .l:nth-child(2) u { animation-delay: 0.270s !important; }
-.etched .l:nth-child(3) u { animation-delay: 0.315s !important; }
-.etched .l:nth-child(4) u { animation-delay: 0.360s !important; }
-.etched .l:nth-child(5) u { animation-delay: 0.405s !important; }
-.etched .l:nth-child(6) u { animation-delay: 0.450s !important; }
-.etched .l:nth-child(7) u { animation-delay: 0.495s !important; }
-.etched .l:nth-child(8) u { animation-delay: 0.540s !important; }
-.etched .l:nth-child(9) u { animation-delay: 0.585s !important; }
-.etched .l:nth-child(10) u { animation-delay: 0.630s !important; }
-.etched .l:nth-child(11) u { animation-delay: 0.675s !important; }
-@keyframes glint { from { background-position: 130% 0, 0 0; } to { background-position: -40% 0, 0 0; } }
-@media (orientation: portrait) { .sheet .item.etched small { left: 24%; bottom: -12%; width: 60vw; z-index: 2; } }
+/* the sword saint is painted like the logo: ink while it waits; chosen, a blade goes through it and the halves are knocked apart */
+.sheet .saint > span { position: relative; } .sheet .item.saint.on > span { filter: none; } .saint canvas { display: block; height: calc(var(--u) * 24); width: auto; margin: calc(var(--u) * -4) 0 calc(var(--u) * -4) calc(var(--u) * -1.4); }
+.sheet .saint:not(.on) .high, .sheet .saint:not(.on) .low { display: none; } .sheet .saint.on .wait { visibility: hidden; } .saint .high, .saint .low { position: absolute; left: 0; top: 0; }
+.saint .high { clip-path: polygon(0 0, 100% 0, 100% 30%, 0 65%); animation: sainthigh .4s .2s cubic-bezier(.1, 1.7, .3, 1) both; } .saint .low { clip-path: polygon(0 65%, 100% 30%, 100% 100%, 0 100%); animation: saintlow .4s .2s cubic-bezier(.1, 1.7, .3, 1) both; }
+@keyframes sainthigh { from { translate: 0 0; } to { translate: calc(var(--u) * .9) calc(var(--u) * -.55); } } @keyframes saintlow { from { translate: 0 0; } to { translate: calc(var(--u) * -.9) calc(var(--u) * .55); } }
+/* the blade lies in the same box as the letters and runs along the very line they are split on */
+.saint > span::after { content: ''; position: absolute; left: 0; top: 0; height: calc(var(--u) * 24); width: calc(var(--u) * 108.3); margin: calc(var(--u) * -4) 0 0 calc(var(--u) * -1.4); background: #fff; clip-path: polygon(0% 65.00%, 0.0% 65.00%, 0% 65.00%, 0.0% 65.00%); } .sheet .saint.on > span::after { animation: blade .34s .06s cubic-bezier(.3, .6, .3, 1) both; }
+@keyframes blade { 0% { clip-path: polygon(0% 65.00%, 0.0% 65.00%, 0% 65.00%, 0.0% 65.00%); } 45% { clip-path: polygon(0% 65.00%, 62.0% 40.10%, 100% 30.00%, 62.0% 46.50%); } 100% { clip-path: polygon(100% 30.00%, 100.0% 30.00%, 100% 30.00%, 100.0% 30.00%); } }
+@media (orientation: portrait) { .sheet .item.saint small { left: 24%; bottom: -12%; width: 60vw; z-index: 2; } }

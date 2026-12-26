@@ -129,7 +129,6 @@ FONTS
 =====
 Anton, by The Anton Project Authors. SIL Open Font License 1.1, https://openfontlicense.org
 Barlow Condensed, by The Barlow Project Authors. SIL Open Font License 1.1, https://openfontlicense.org
-Cinzel Decorative (engraved.woff2, only the letters of SWORD SAINT), by Natanael Gama. SIL Open Font License 1.1, https://openfontlicense.org
 
 
 CODE

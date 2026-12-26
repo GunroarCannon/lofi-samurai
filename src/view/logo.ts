@@ -23,6 +23,12 @@ const LETTERS: Record<string, { w: number; h: number; marks: Mark[] }> = {
   U: { w: 350, h: 520, marks: [{ pts: [[60, 60], [46, 210], [66, 350], [160, 402], [262, 340], [296, 200], [318, 34]], w: 70, press: keys([0, 0.8], [0.2, 1.05], [0.5, 0.75], [0.75, 0.95], [1, 0.1]) }] },
   R: { w: 360, h: 560, marks: [{ pts: [[84, 50], [78, 200], [60, 380], [30, 540]], w: 72, press: down }, { pts: [[62, 78], [190, 40], [292, 106], [250, 200], [96, 254]], w: 60, press: keys([0, 0.4], [0.3, 1], [0.7, 0.85], [1, 0.15]) }, { pts: [[120, 246], [214, 330], [346, 476]], w: 78, press: down }] },
   I: { w: 190, h: 640, marks: [{ pts: [[104, 30], [96, 220], [86, 430], [40, 630]], w: 84, press: down }, { pts: [[24, 70], [96, 52], [176, 60]], w: 40, press: flick }] },
+  // for names painted like AMURAI
+  W: { w: 470, h: 520, marks: [{ pts: [[30, 30], [66, 180], [104, 320], [142, 446], [196, 300], [240, 130]], w: 68, press: keys([0, 0.6], [0.2, 1.05], [0.55, 1], [1, 0.5]) }, { pts: [[236, 126], [270, 290], [310, 440], [372, 260], [466, -30]], w: 68, press: keys([0, 0.6], [0.3, 1.05], [0.5, 1.1], [1, 0.04]) }] },
+  Q: { w: 360, h: 520, marks: [{ pts: [[214, 40], [84, 110], [40, 260], [104, 408], [226, 398], [316, 262], [290, 112], [170, 30]], w: 70, press: keys([0, 0.4], [0.25, 1.1], [0.55, 0.8], [0.75, 1], [1, 0.1]) }] },
+  D: { w: 370, h: 560, marks: [{ pts: [[84, 50], [80, 190], [66, 330], [40, 470]], w: 72, press: down }, { pts: [[24, 80], [170, 40], [312, 130], [330, 270], [220, 400], [30, 474]], w: 68, press: keys([0, 0.3], [0.3, 0.95], [0.6, 1.1], [1, 0.04]) }] },
+  N: { w: 390, h: 600, marks: [{ pts: [[76, 60], [72, 210], [54, 350], [16, 510]], w: 68, press: down }, { pts: [[58, 50], [150, 190], [240, 330], [324, 452]], w: 74, press: keys([0, 0.6], [0.3, 1.1], [1, 0.6]) }, { pts: [[346, -20], [340, 140], [330, 300], [322, 456]], w: 62, press: keys([0, 0.05], [0.4, 0.9], [1, 0.7]) }] },
+  T: { w: 380, h: 660, marks: [{ pts: [[196, 60], [188, 230], [176, 420], [120, 640]], w: 80, press: down }, { pts: [[10, 96], [130, 62], [260, 56], [420, 10]], w: 58, press: flick }] },
   L: { w: 190, h: 250, marks: [{ pts: [[50, 16], [40, 120], [34, 214]], w: 34, press: down }, { pts: [[32, 206], [96, 208], [170, 186]], w: 32, press: flick }] },
   O: { w: 200, h: 250, marks: [{ pts: [[112, 28], [42, 66], [30, 160], [94, 220], [164, 160], [158, 62], [96, 24]], w: 32, press: keys([0, 0.5], [0.3, 1], [0.7, 0.8], [1, 0.2]) }] },
   F: { w: 170, h: 250, marks: [{ pts: [[44, 26], [40, 120], [22, 238]], w: 34, press: down }, { pts: [[34, 34], [92, 26], [160, 14]], w: 30, press: flick }, { pts: [[38, 118], [84, 112], [132, 102]], w: 26, press: flick }] },
@@ -35,6 +41,24 @@ function letter(ch: string, seed: number, body: string, edge = 0) {
   if (edge) l.marks.forEach((m, i) => paint(x, m.pts, { width: m.w + edge, color: INK, seed: seed + i, press: m.press, dry: 0.12 }));
   l.marks.forEach((m, i) => paint(x, m.pts, { width: m.w, color: body, seed: seed + i, press: m.press, dry: 0.3 }));
   return c;
+}
+
+/** SWORD SAINT in the hand of the logo: its big S twice, the rest cut in beside it. letter, x, y, size, turn. */
+const SAINT: [string, number, number, number, number][] = [['W', 470, 130, 0.92, -3], ['Q', 892, 168, 0.84, 4], ['R', 1200, 120, 0.9, -2], ['D', 1514, 150, 0.9, 3], ['A', 2450, 150, 0.95, -2], ['I', 2760, 60, 0.86, 3], ['N', 2910, 140, 0.92, -3], ['T', 3240, 60, 0.94, 2]];
+function saintWord(color: string, edge: string | null) {
+  return once(`saint${color}${edge}`, 3700, 820, (x) => {
+    for (const tone of edge ? [edge, color] : [color]) {
+      const more = tone === edge ? 34 : 0;
+      for (const [k, left] of [[0.56, 40], [0.56, 1940]] as const) { x.save(); x.translate(left, 80); x.scale(k, k * 1.12); paint(x, S, { width: 210 + more * 1.8, color: tone, seed: 5 + left, press: S_PRESS, dry: more ? 0.1 : 0.34 }); x.restore(); }
+      SAINT.forEach(([ch, l, t, size, turn], i) => { x.save(); x.translate(l, t); x.rotate((turn * Math.PI) / 180); x.scale(size, size); LETTERS[ch]!.marks.forEach((m, n) => paint(x, m.pts, { width: m.w + more, color: tone, seed: 200 + i * 11 + n, press: m.press, dry: more ? 0.12 : 0.3 })); x.restore(); });
+    }
+  });
+}
+
+/** That name for a menu: in ink while it waits, white when it is chosen, and then in two halves for the sword to knock apart. */
+export function putSaint(box: HTMLElement) {
+  box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Sword Saint'); box.textContent = '';
+  for (const part of ['wait', 'high', 'low']) { const from = part === 'wait' ? saintWord(INK, null) : saintWord(SNOW, INK), [c, x] = canvas(from.width / 2, from.height / 2); x.imageSmoothingQuality = 'high'; x.drawImage(from, 0, 0, c.width, c.height); c.className = part; box.append(c); }
 }
 
 /** Where things sit on the 2560 x 1060 sheet: letter, x, y (and size, turn). */
@@ -52,7 +76,7 @@ const small = (color: string) => once(`lofi${color}`, 1040, 420, (x) => { for (c
 const great = () => once('s', 1160, 1240, (x) => { x.translate(60, 110); paint(x, S.map(([a, b]) => [a + 18, b + 24] as P), { width: 318, color: INK, seed: 5, press: S_PRESS, dry: 0.3 }); paint(x, S, { width: 300, color: SNOW, seed: 5, press: S_PRESS, dry: 0.34 }); });
 const cast = (i: number) => { const ch = AMURAI[i]![0], l = LETTERS[ch]!; return once(`${ch}${i}`, l.w + 80, l.h + 80, (x) => x.drawImage(letter(ch, 100 + i * 11, SNOW, 30), 0, 0)); };
 /** Paints all of it, before anybody looks. */
-export function inkLogo() { small(ICE); small(INK); great(); AMURAI.forEach((_, i) => cast(i)); }
+export function inkLogo() { small(ICE); small(INK); great(); AMURAI.forEach((_, i) => cast(i)); saintWord(INK, null); saintWord(SNOW, INK); }
 /** Lays down where the brush has been: `lanes` strokes side by side that end at different places, so the wet end is torn and not cut. */
 function uncover(x: CanvasRenderingContext2D, pts: P[], width: number, t: number, lanes: number) {
   const n = 40, line = Array.from({ length: n + 1 }, (_, i) => at(pts, i / n)); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#000'; x.lineWidth = lanes > 1 ? (width / lanes) * 1.7 : width;

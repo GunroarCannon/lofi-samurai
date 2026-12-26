@@ -211,7 +211,7 @@ async function load() {
   let done = 0;
   const tick = () => progress(++done / 6);
   await Promise.all([
-    Promise.all([document.fonts.load('40px Anton'), document.fonts.load('600 40px "Barlow Condensed"'), document.fonts.load('900 40px Engraved', 'SWORD')]).then(tick),
+    Promise.all([document.fonts.load('40px Anton'), document.fonts.load('600 40px "Barlow Condensed"')]).then(tick),
     sound.load().then(tick),
     fx.load(loader, BASE, ['katana', 'cane', 'hammer', 'trident', 'glove']).then(() => { fx.solid('rocket', () => rocketModel(0.006), 5); fx.solid('candle', candleModel, 5); }).then(tick),
     stage.props(loader, BASE).then(tick),
@@ -424,7 +424,7 @@ function keepIt(loud = false) {
 onInstalled(() => keepIt(mode === 'rite' && hud.counting));
 
 /** Easy to sword saint: only how well the rival thinks (added to what he brings, out of ten). Blows cost the same on every one. Remembered. */
-const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you, and they juggle.', level: 3.1, spark: false }, { label: 'SWORD SAINT', note: 'No mistakes. No mercy.', level: 10, spark: false, etched: true }, { label: 'FULL AURA', note: 'Everyone burns, and fights like a sword saint.', level: 10, spark: true }];
+const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you, and they juggle.', level: 3.1, spark: false }, { label: 'SWORD SAINT', note: 'No mistakes. No mercy.', level: 10, spark: false, saint: true }, { label: 'FULL AURA', note: 'Everyone burns, and fights like a sword saint.', level: 10, spark: true }];
 const SAINT = 3, AURA = 4;
 // full aura used to be the fourth of them
 if (!keep.get('hard5')) { keep.set('hard5', '1'); if (keep.get('hard') === '3') keep.set('hard', String(AURA)); }
@@ -443,7 +443,7 @@ function softness(b: Bout) {
 }
 function askHard(next: () => void, story = false) {
   blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
-  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: i === AURA && !auraOpen() ? LOCKED : h.note, spark: h.spark && auraOpen(), etched: 'etched' in h, locked: i === AURA && !auraOpen(), run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.16); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['5K', 18], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.2); }, hardness(story));
+  hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: i === AURA && !auraOpen() ? LOCKED : h.note, spark: h.spark && auraOpen(), saint: 'saint' in h, locked: i === AURA && !auraOpen(), run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.16); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['5K', 18], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.2); }, hardness(story));
 }
 
 /** The tutorial comes first, once. */
