@@ -165,6 +165,20 @@ describe('no spamming', () => {
       expect(best, `${char} every ${every}`).toBe(8); expect(punish, `${char} every ${every}`).toBeGreaterThan(10);
     }
   });
+  it('forward and a heavy, over and over, is the same: eight at most, and then he has to stand there', () => {
+    for (const char of ['lofi', 'fud', 'blub', 'sudeng', 'walrus', 'tryhard', 'blast', 'bear']) for (const every of [4, 6, 9]) {
+      const g = ready(char); let best = 0, punish = 0, row = 0, most = 0; g.f[1].hp = 100000;
+      for (let i = 0; i < 900; i++) {
+        step(g, [(i % every ? 0 : SPC) | (g.f[0].facing === 1 ? RIGHT : LEFT), 0]); best = Math.max(best, g.f[0].combo);
+        for (const e of g.events) if (e.type === 'spent') row = 0; else if (e.type === 'hit') most = Math.max(most, ++row);
+        if (g.f[0].state === 'recoil' && g.f[1].y === 0 && ['land', 'idle'].includes(g.f[1].state)) punish++;
+      }
+      expect(best, `${char} every ${every}`).toBeLessThanOrEqual(8); expect(most, `${char} every ${every}`).toBeLessThanOrEqual(8); expect(punish, `${char} every ${every}`).toBeGreaterThan(10);
+    }
+  });
+  it('something else in between gives him his breath back', () => {
+    const g = ready(); g.f[0].drills = 7; movesOf(g, presses('lofi', '5J', 1), 40); expect(g.f[0].drills).toBe(0);
+  });
   const swings = (g: Game, inputs: number[]) => { let n = 0; for (const m of inputs) { step(g, [m, 0]); n += g.events.filter((e) => e.type === 'start' && e.who === 0).length; } return n; };
   it('hammering in thin air gives few swings, each with a gap after it', () => {
     expect(swings(ready('lofi', 4000), taps(60, 5))).toBeLessThan(12);

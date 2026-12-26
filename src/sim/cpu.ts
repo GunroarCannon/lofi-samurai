@@ -110,6 +110,8 @@ function route(g: Game, me: number, b: CpuBrain): number | null {
 /** After these they hang in front of you, and you go after them. */
 const THROWN = new Set(['8J', 'POP', 'SLIDE', 'ROOT', 'SWALLOW']);
 
+/** Slower off the mark than the rest: it cannot win by going in first, so at its best it waits, turns blades aside and answers with everything it has. */
+const heavySet = (char: CharId) => ROSTER[char]!.moves['5J']!.startup > ROSTER.lofi!.moves['5J']!.startup;
 /** How the best one stands in front of you: just out of reach, nothing thrown away, and every mistake paid for. Between combos only. */
 function duel(g: Game, me: number, b: CpuBrain): number {
   const p = g.f[me]!, o = g.f[1 - me]!, def = ROSTER[p.char]!, fwd = toward(p.facing), back = toward((-p.facing) as 1 | -1), dist = Math.abs(o.x - p.x), om = moveOf(o);
@@ -118,7 +120,9 @@ function duel(g: Game, me: number, b: CpuBrain): number {
   // on the floor, or just up: be there, and be ready
   if (o.state === 'down' || o.state === 'getup' || o.state === 'airHit' || o.safe > 0) return dist > reach + 350 ? fwd : dist < reach - 100 ? back : o.safe > 0 ? back : 0;
   const open = o.state === 'recoil' || o.state === 'hit' || (om && !om.counter && o.frame > om.startup + om.active) || o.cool > 6;
+  const slow = heavySet(p.char);
   if (open && p.cool === 0) {
+    if (slow && p.meter >= 2000 && dist < 1900) return go(SUP | (p.meter >= 3000 ? DOWN : 0), 0);
     if (dist < reach) return go(ATK, 0, 0);
     if (dist < 2700) return p.meter >= 1000 && dist > 1700 && rand(g, 4) === 0 ? go(SUP | fwd, 0) : go(fwd | DSH, fwd, 0, 0, 0, ATK, 0);
   }
@@ -127,6 +131,7 @@ function duel(g: Game, me: number, b: CpuBrain): number {
   if (p.cool > 0) return keep(back, Math.min(8, p.cool));
   if (p.meter >= 2000 && dist < 1900 && rand(g, 60) === 0) return go(SUP | (p.meter >= 3000 ? DOWN : 0), 0);
   const r = rand(g, 100);
+  if (slow && dist <= reach + 450 && rand(g, 100) < 65) return keep(back, 6 + rand(g, 10));
   if (dist > reach + 450) {
     if (def.far && dist < 3900 && r < 40) { const q = presses(p.char, def.far[rand(g, def.far.length)]!, p.facing); b.queue = q.slice(1); b.hold = 0; return q[0]!; }
     if (r < 60) return keep(fwd, 6 + rand(g, 8));
@@ -156,9 +161,9 @@ export function cpuInput(g: Game, me: number, b: CpuBrain): number {
   const dist = Math.abs(o.x - p.x);
   // it can read a blade in the air whatever it was planning, and swing into it a moment later: one chance per swing
   const seen = moveOf(o);
-  if (seen && !seen.counter && dist < 2600 + (seen.travel ?? 0) * 10 && o.frame === seen.startup - 4 && p.y === 0 && p.cool === 0 && !seen.cost && p.state !== 'attack' && rand(g, 100) < (b.master ? 34 : Math.max(0, b.level - 3) * 3) + ((b.counters[o.move] ?? 0) > 5 ? b.level : 0)) { b.queue = [0, 0]; b.hold = 0; return ATK; }
+  if (seen && !seen.counter && dist < 2600 + (seen.travel ?? 0) * 10 && o.frame === seen.startup - 4 && p.y === 0 && p.cool === 0 && !seen.cost && p.state !== 'attack' && rand(g, 100) < (b.master ? (heavySet(p.char) ? 60 : 34) : Math.max(0, b.level - 3) * 3) + ((b.counters[o.move] ?? 0) > 5 ? b.level : 0)) { b.queue = [0, 0]; b.hold = 0; return ATK; }
   // or get its guard up, whatever it was doing: again one chance per swing
-  if (seen && !seen.counter && dist < 2400 + (seen.advance ?? 0) * 8 + (seen.travel ?? 0) * 10 && o.frame === 3 && p.y === 0 && p.state !== 'attack' && rand(g, 100) < Math.min(b.master ? 94 : 88, 10 + b.level * 9 + ((b.counters[o.move] ?? 0) > 5 ? 10 : 0))) {
+  if (seen && !seen.counter && dist < 2400 + (seen.advance ?? 0) * 8 + (seen.travel ?? 0) * 10 && o.frame === 3 && p.y === 0 && p.state !== 'attack' && rand(g, 100) < Math.min(b.master ? (heavySet(p.char) ? 99 : 94) : 88, 10 + b.level * 9 + ((b.counters[o.move] ?? 0) > 5 ? 10 : 0))) {
     const away = toward((-p.facing) as 1 | -1);
     b.queue = []; b.plan = seen.level === 'low' ? DOWN | away : away; b.hold = seen.startup + seen.active + 6;
     return b.plan;

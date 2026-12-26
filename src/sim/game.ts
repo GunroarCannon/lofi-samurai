@@ -20,6 +20,8 @@ export interface Fighter {
   combo: number; comboDamage: number; juggle: number;
   /** Plain light cuts in a row in this combo: there is only breath for so many. */
   lights: number;
+  /** Forward and a heavy, over and over: how many have landed with nothing else in between, and frames since the last one began. */
+  drills: number; drillAge: number;
   airAttack: boolean;
   /** The one air dash of this jump is spent. */
   airDashed: boolean;
@@ -136,6 +138,7 @@ export const TUMBLE = 24;
 const GUARD_WAIT = 24, GUARD_THROW = 110;
 /** Hammering light: this many in a row, and then the last one knocks them clear, and he stands there out of breath while they land on their feet. */
 export const LIGHT_MAX = 8;
+const isDrill = (move: string) => move === '6K' || move.startsWith('RIDE'), /** Frames without one, and he has his breath back. */ DRILL_REST = 120;
 const WINDED = 46, LIGHTS = new Set(['5J', '5JJ', '5JJJ', '6J', '4J', '2J', 'RUSH']);
 const JUGGLE_MAX = 12, KNOCKDOWN = 42, GETUP = 26;
 
@@ -143,7 +146,7 @@ function fighter(char: CharId, x: number, facing: 1 | -1): Fighter {
   return {
     char, x, y: 0, vx: 0, vy: 0, facing, hp: ROSTER[char]!.hp, meter: 0,
     state: 'idle', frame: 0, move: '', struck: 0, landed: false, stun: 0, push: 0,
-    crouching: false, blocking: false, combo: 0, comboDamage: 0, juggle: 0, lights: 0, airAttack: false, airDashed: false, airJumped: false, airCuts: 0, wantJump: 0, duck: 99, high: false, chase: false, sink: false, tumble: 0, taps: '', tapsAge: 99, stale: [], drawn: '', style: 0, tier: 0, recent: [], calm: 0, safe: 0, stopped: false, cool: 0, extra: 0, bounce: false, walled: false,
+    crouching: false, blocking: false, combo: 0, comboDamage: 0, juggle: 0, lights: 0, drills: 0, drillAge: 0, airAttack: false, airDashed: false, airJumped: false, airCuts: 0, wantJump: 0, duck: 99, high: false, chase: false, sink: false, tumble: 0, taps: '', tapsAge: 99, stale: [], drawn: '', style: 0, tier: 0, recent: [], calm: 0, safe: 0, stopped: false, cool: 0, extra: 0, bounce: false, walled: false,
     lastDir: 'n', dirAge: 99, prev: 0, buffer: 0, bufferDir: 'n', bufferKind: 0, sinceA: 99, sinceK: 99, tapDir: 0, tapAge: 99, wantDash: 0, dashWay: 1, habits: {},
   };
 }
@@ -252,6 +255,7 @@ function startMove(g: Game, i: number, asked: string) {
   p.move = id; p.struck = 0; p.landed = false; p.buffer = 0; p.extra = 0; p.stopped = false; p.safe = 0; p.tier = rankOf(p);
   if (p.y > 0) p.airAttack = true;
   else p.vx = 0;
+  if (!isDrill(id)) p.drills = 0; else p.drillAge = 0;
   g.events.push({ type: 'start', who: i, x: p.x, y: p.y, move: id, dir: p.facing });
   p.habits[id] = (p.habits[id] ?? 0) + 1;
   if (m.cost && m.cost >= 3000) { const o = g.f[1 - i]!; g.warded = o.state === 'block' || (o.blocking && free(o)); }
@@ -639,7 +643,7 @@ function resolveHits(g: Game) {
 function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY: number, met = false) {
   const a = g.f[i]!, d = g.f[1 - i]!;
   const x = (Math.max(box[0]!, hurt[0]!) + Math.min(box[2]!, hurt[2]!)) >> 1;
-  const light = LIGHTS.has(a.move), spent = light && a.lights + 1 >= LIGHT_MAX;
+  const light = LIGHTS.has(a.move), drill = isDrill(a.move), spent = (light && a.lights + 1 >= LIGHT_MAX) || (drill && a.drills + 1 >= LIGHT_MAX);
   const last = spent || blowAt(a, m) >= (m.hits ?? 1) - 1;
   // the end of an ultimate is in his hands: the world waits for the right keys
   if (last && (m.cost ?? 0) >= 2000 && (g.qteFor === i || g.qteFor === 2) && !g.qte && a.combo > 0 && !blocks(g, d, m)) {
@@ -685,7 +689,7 @@ function strike(g: Game, i: number, m: Move, box: number[], hurt: number[], hitY
   }
   // one of its blows is home: the rest cannot be stopped
   if (m.cost && m.cost >= 3000) g.warded = false;
-  a.combo++; a.lights = light ? a.lights + 1 : 0;
+  a.combo++; a.lights = spent ? LIGHT_MAX : light ? a.lights + 1 : 0; a.drills = spent || !drill ? 0 : a.drills + 1;
   const dmg = scaled(Math.max(1, Math.trunc(((last && m.finish ? m.finish : m.damage) * freshness(a, m) * (g.glow ? GLOW_HIT : 100) * g.take[1 - i]!) / 1000000)), a.combo) + bonus;
   if (last && m.fx) a.stale = [...a.stale, a.move].slice(-4);
   a.comboDamage += dmg;
@@ -799,6 +803,7 @@ export function step(g: Game, inputs: [number, number]) {
     resolveHits(g);
     g.f.forEach((p, i) => {
       // style runs out all the time: slowly while blows land, fast once he stops
+      if (++p.drillAge > DRILL_REST) p.drills = 0;
       if (g.glow) p.style = 1000;
       else if (p.style > 0) p.style = Math.max(0, p.style - (++p.calm > 70 ? 3 : 1));
       const r = rankOf(p); if (r !== ranks[i]) g.events.push({ type: 'rank', who: i, x: p.x, y: p.y, move: String(r), heavy: r > ranks[i]! });

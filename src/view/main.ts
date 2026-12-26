@@ -563,7 +563,7 @@ function runResult(g: Game, won: boolean) {
 /** Who the next fight is against. */
 let against: 'cpu' | 'arcade' | 'local' | 'online' | 'dojo' = 'cpu';
 /** The two games must be the same game. */
-const RULES = fingerprint(JSON.stringify([ROSTER, 'guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches, up and a cut may come a little apart, the host says how far ahead, both choose in sight of each other, a key at the end of an ultimate counts from the moment it is shown, eight light cuts and no more, a short throw, up held goes after them']));
+const RULES = fingerprint(JSON.stringify([ROSTER, 'eight drills and no more, guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches, up and a cut may come a little apart, the host says how far ahead, both choose in sight of each other, a key at the end of an ultimate counts from the moment it is shown, eight light cuts and no more, a short throw, up held goes after them']));
 interface Room { link: Link; code: string; lock: Lockstep | null; mine: string | null; theirs: string | null; /** Where they are looking on the fighter page, and whether the two of you are on it. */ look: number; picks: boolean; /** With a stranger from the lobby: nobody else knows this room. */ chance: boolean; again: [boolean, boolean]; /** Which match this is: both count along. */ n: number }
 let room: Room | null = null;
 function leave() { room?.link.close(); room = null; next = null; you = 0; against = 'cpu'; }
@@ -683,9 +683,9 @@ const told = (n: number) => { keep.set(TOLD, String(Math.max(n, Number(keep.get(
 /** Where the one who is reading is now: starting over goes back to the first page and forgets nothing that was won. */
 const PAGE = 'page', chapterNow = () => Math.min(STORY.length, Number(keep.get(PAGE) ?? keep.get(TOLD) ?? 0));
 function openStory() {
-  const ch = chapterNow(), from = (n: number) => askHard(() => startChapter(n), true);
+  const ch = chapterNow(), from = (n: number, before = () => { /* nothing to forget */ }) => askHard(() => { before(); startChapter(n); }, true, ch ? openStory : () => toMenu());
   if (!ch) { from(0); return; }
-  const over = ch >= STORY.length, start = { label: over ? 'PLAY AGAIN' : 'START OVER', note: 'From the first chapter', run: () => { sound.pick(); go('cut', () => { keep.set(PAGE, '0'); from(0); }); } };
+  const over = ch >= STORY.length, start = { label: over ? 'PLAY AGAIN' : 'START OVER', note: 'From the first chapter', run: () => { sound.pick(); go('cut', () => from(0, () => keep.set(PAGE, '0'))); } };
   blank(); mode = 'pick'; hero('lofi', 2.25); black = true; up = () => toMenu();
   hud.sheet('STORY', over ? [start, { label: 'BACK', note: 'To the menu', run: () => { sound.swing(true); go('cut', () => toMenu()); } }] : [{ label: 'CONTINUE', note: `Chapter ${ch + 1} of ${STORY.length}`, run: () => { sound.pick(); go('cut', () => from(ch)); } }, start], (i) => { pose(0, ...([['REPLY', 5], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); });
 }
@@ -1399,8 +1399,10 @@ function groove(i: number, p: Game['f'][0], dt: number): number | null {
 }
 
 /** Full aura is not only for fights: whoever chose it sees it on every page, and in the scenes of a story told that way. */
+/** Where fighters are chosen, and on the way in and out of a fight, only that fight counts, whatever the story was last told like. */
+const alight = () => (picking || mode === 'where' ? (against === 'online' && !room?.link.host ? false : aglowNow()) : mode === 'vs' || mode === 'result' ? glows(bout) : hardness(true) === AURA || (!acting && mode !== 'talk' && aglowNow()));
 /** At the very end nobody burns any more, whatever it was like before: he sleeps, they go home. */
-const burning = () => mode !== 'end' && (game.glow || (mode !== 'fight' && mode !== 'lab' && mode !== 'play' && (hardness(true) === AURA || (!acting && mode !== 'talk' && aglowNow()))));
+const burning = () => mode !== 'end' && (game.glow || (mode !== 'fight' && mode !== 'lab' && mode !== 'play' && alight()));
 const aglow = new Set<FighterView>();
 function draw(dt = 0, slowDt = 0) {
   const flat = mode !== 'fight' && mode !== 'lab';
