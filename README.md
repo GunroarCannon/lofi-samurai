@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/pillow.webp" width="100%" alt="Lofi: Thawed. He wants his pillow back. Made for round 3 of the CLAY Hackathon."></a>
+  <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/pillow.webp" width="100%" alt="Lofi Samurai. He wants his pillow back. Made for round 3 of the CLAY Hackathon."></a>
 </p>
 
 <p align="center">
   <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/play_it_now.webp" width="62%" alt="Play it now: free, in your browser, on a phone too"></a>
 </p>
 
-# Lofi: Thawed
+# Lofi Samurai
 
 A 2.5D weapon fighter in the browser. Try-Hard sealed Lofi the Yeti in the ice and took his pillow. The ice cracked, Lofi picked up a sword, and now he is walking up the mountain to get it back.
 
