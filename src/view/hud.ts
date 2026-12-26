@@ -10,7 +10,7 @@ import { rankOf } from '../sim/game';
 import { numeral, P, canvas, dice, enso, swipe } from './brush';
 import { Logo, logoHtml } from './logo';
 import { twinTone } from './fx';
-import { both, cap, currentDevice, padPicture, label } from './pads';
+import { both, cap, currentDevice, drawn, padPicture, label } from './pads';
 import { TouchMode, rough } from './controls';
 import { crackle } from './crackle';
 
@@ -26,15 +26,17 @@ const key = (t: string, c = '') => (/^[A-Z]+$/.test(t) ? cap(t, c) : `<b class="
 /** Shut, for now: a padlock out of the same torn paper as everything else. */
 export const LOCK = '<svg class="lock" viewBox="0 0 20 24"><path fill-rule="evenodd" d="M1.2 10.6 L4 10.2 L3.9 6.4 C4.2 2.4 7 .4 10.4 .7 C14 1 16.2 3.4 16.1 7 L16 10 L19 10.4 L18.2 23.2 L1.9 22.4 Z M7 10.1 L13 10 L13.1 7 C13 4.9 11.9 3.8 10.1 3.7 C8.2 3.7 7.1 4.8 7 6.8 Z M9 14.2 L8.4 19 L11.9 19.2 L11.2 14.3 Z"/></svg>';
 /** Named for the device in hand at that moment: every fight writes it anew. */
-const superKeys = () => `<u data-k="J">${label('J')}</u>+<u data-k="K">${label('K')}</u>`;
+const superKeys = () => `<u data-k="J">${drawn(label('J'))}</u>+<u data-k="K">${drawn(label('K'))}</u>`;
 /** Plain words with J and K in them, as keys. */
 export const spell = (t: string) => t.replace(/\b[JK]\b/g, (k) => cap(k, k === 'K' ? 'h' : ''));
-/** One step of an input as a small picture. */
-const GLYPH: Record<string, string> = {
-  a: key('J'), k: key('K', 'h'), _: '<b class="wait">wait</b>', j: key(arrow(0)), d: key(arrow(180)), b: key(arrow(-90, 'away')), x: key(arrow(90)).repeat(2), p: '<b class="wait">parry</b>',
+/** Words for somebody with a pad: RT is a button there. */
+const padWords = (t: string) => t.replace(/\bRT\b/g, () => cap('I'));
+/** One step of an input as a small picture. Made anew each time: the letters are those of whatever is in his hands now. */
+const glyph = (): Record<string, string> => ({
+  a: key('J'), k: key('K', 'h'), _: '<b class="wait">wait</b>', j: both(key(arrow(0)), key(arrow(0)), key('SPACE')), d: key(arrow(180)), b: key(arrow(-90, 'away')), x: both(key(arrow(90)).repeat(2), key(arrow(90)).repeat(2), key('DASH')), p: '<b class="wait">parry</b>',
   '←': key(arrow(-90)), '→': key(arrow(90)), '+': '<b class="plus">+</b>', S: `${key('J')}<b class="plus">+</b>${key('K', 'h')}`,
-};
-const glyphs = (keys: string) => [...keys].map((k) => GLYPH[k] ?? '').join('');
+});
+const glyphs = (keys: string) => { const g = glyph(); return [...keys].map((k) => g[k] ?? '').join(''); };
 
 /** On its way (`side`: there are buttons under the words already): a brush that paints its circle again and again, what is being done, and three drops of ink. */
 const working = (t: string, side = false) => `<div class="busy ${side ? 'side' : ''}"><i class="go" style="background-image:url(${enso(260, '#a9e2ff', 27)})"></i><b>${t}</b><span class="dots"><u></u><u></u><u></u></span></div>`;
@@ -140,7 +142,7 @@ export class Hud {
   poster(on: boolean) { document.body.classList.toggle('poster', on); }
 
   /** Which keys make a super, when two share a keyboard. */
-  prompts(two: [string, string][] | null) { this.fight.classList.toggle('duel', !!two); this.fight.querySelectorAll('.ready').forEach((e, i) => { e.innerHTML = `${two ? two[i]!.join('+') : superKeys()} <b>SUPER</b>`; }); }
+  prompts(two: [string, string][] | null) { this.fight.classList.toggle('duel', !!two); this.fight.querySelectorAll('.ready').forEach((e, i) => { e.innerHTML = `${two ? two[i]!.map(drawn).join('+') : superKeys()} <b>SUPER</b>`; }); }
   setup(g: Game, you: number, tags?: [string?, string?]) {
     this.sides.forEach((s, i) => {
       const char = g.f[i]!.char;
@@ -318,7 +320,7 @@ export class Hud {
   }
   /** Everything is in. Black, and one thing to do: browsers allow no sound before a press. */
   ready() {
-    const s = this.open('load begin', `<div class="go"><i class="ink"></i><span>${both('CLICK', 'TAP')} TO CONTINUE</span></div>`), q = gsap.utils.selector(s);
+    const s = this.open('load begin', `<div class="go"><i class="ink"></i><span>${both('CLICK', 'TAP', 'PRESS')} TO CONTINUE</span></div>`), q = gsap.utils.selector(s);
     this.tl = gsap.timeline().fromTo(q('.ink'), { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: 'expo.out' }).fromTo(q('span'), { yPercent: 160 }, { yPercent: 0, duration: 0.25, ease: 'back.out(2)' }, 0.12)
       .fromTo(q('.go'), { scale: 1 }, { scale: 1.05, duration: 0.7, ease: 'sine.inOut', repeat: -1, yoyo: true }, 0.8);
   }
@@ -326,7 +328,7 @@ export class Hud {
 
   /** The opening. A press while it plays jumps to its end; the next one goes on. */
   title(on: { pen: () => void; brush: () => void; stamp: () => void; letter: (i: number) => void }, skip = false) {
-    const s = this.open('title', `<div class="dark"></div><div class="mark">${logoHtml()}</div><div class="go"><i class="ink"></i><span>${both('CLICK', 'TAP')} TO CONTINUE</span></div>`), q = gsap.utils.selector(s);
+    const s = this.open('title', `<div class="dark"></div><div class="mark">${logoHtml()}</div><div class="go"><i class="ink"></i><span>${both('CLICK', 'TAP', 'PRESS')} TO CONTINUE</span></div>`), q = gsap.utils.selector(s);
     gsap.set(q('.go'), { visibility: 'hidden' });
     const tl = this.tl = new Logo(s).opening({ ...on, stamp: () => { gsap.set(q('.dark'), { opacity: 0 }); on.stamp(); } });
     tl.set(q('.go'), { visibility: 'visible' }, '-=0.05')
@@ -355,12 +357,15 @@ export class Hud {
 
   /** The text of a page like `rite` says something else now. */
   retell(html: string) { const p = this.screen?.querySelector('p'); if (p) { p.innerHTML = html; gsap.fromTo(p, { opacity: 0 }, { opacity: 1, duration: 0.3 }); } }
+  /** The page that is open is the one about playing offline, and its text may count. */
+  get counting() { return !!this.screen?.classList.contains('page-offline'); }
+  count(text: string) { const p = this.counting && this.screen!.querySelector('p'); if (p) p.textContent = text; }
   /** The small line under one word of the open list says something else from now on. */
   remark(label: string, text: string) { const m = this.items, e = m?.els[m.list.findIndex((l) => l.label === label)]?.querySelector('small em'); if (e) e.textContent = text; }
   /** The first page: the list hangs on a slant, and the chosen word is thrown across the screen on a brush stroke. */
   main(list: Item[], onFocus: (i: number) => void, at = 0, mark?: Item) {
     const s = this.open('sheet main', `<div class="mark">${logoHtml()}</div><nav></nav>`), q = gsap.utils.selector(s);
-    const name = s.querySelector<HTMLElement>('.mark')!; new Logo(name).whole();
+    const name = s.querySelector<HTMLElement>('.mark')!; new Logo(name).whole(); gsap.set(name, { rotation: -4 });
     this.strokes ??= [5, 17, 29].map((n) => `url(${swipe(1400, 250, n, '#040a18', 0.42, n === 17 ? -0.1 : 0.12)})`);
     let was = -1;
     const els = this.menu(s.querySelector('nav')!, list, true, (i) => {
@@ -368,7 +373,7 @@ export class Hud {
       const e = s.querySelectorAll<HTMLElement>('.item')[i], down = i > was; was = i;
       s.querySelectorAll<HTMLElement>('.item').forEach((o, k) => o.style.setProperty('--off', String(e ? Math.abs(k - i) : k + 1)));
       if (!e) { gsap.fromTo(name, { scale: 0.9, rotation: 3 }, { scale: 1.1, rotation: -4, duration: 0.3, ease: 'back.out(3)', overwrite: true }); onFocus(i); return; }
-      if (name.classList.contains('on')) gsap.to(name, { scale: 1, duration: 0.15, overwrite: true });
+      if (gsap.getProperty(name, 'scale') !== 1) gsap.to(name, { scale: 1, rotation: -4, duration: 0.15, overwrite: true });
       gsap.fromTo(e.querySelectorAll('.l u'), { yPercent: down ? -90 : 90, rotation: (k: number) => (k % 2 ? 22 : -18) }, { yPercent: 0, rotation: 0, duration: 0.26, stagger: 0.016, ease: 'back.out(2)', overwrite: true });
       gsap.fromTo(e.querySelector('small'), { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, delay: 0.12, ease: 'expo.out', overwrite: true });
       onFocus(i);
@@ -382,7 +387,8 @@ export class Hud {
     }
     els.forEach((e, i) => { e.querySelector<HTMLElement>('.ink')!.style.backgroundImage = this.strokes![i % 3]!; });
     this.tl = gsap.timeline({ delay: 0.2 })
-      .fromTo(q('.mark'), { scale: 3.4, rotation: 24, opacity: 0 }, { scale: 1, rotation: -4, opacity: 1, duration: 0.3, ease: 'power4.in' })
+      // the picture inside flies in, not the box: a hand on the logo moves the box, and would stop it half way, unseen
+      .fromTo(q('.mark .logo'), { scale: 3.4, rotation: 28, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.3, ease: 'power4.in' })
       .fromTo(els, { x: -1100, rotation: -14 }, { x: 0, rotation: 0, duration: 0.42, stagger: 0.055, ease: 'back.out(1.2)' }, '<0.12');
   }
   private strokes: string[] | null = null;
@@ -437,7 +443,7 @@ export class Hud {
   /** A page for something that matters: one huge word, one line under it, and what can be done next. */
   /** `busy`: something is on its way and nobody knows how long it takes. A brush goes round and round, and these lines take turns; the last one stays. */
   rite(head: string, sub: string, list: Item[] = [], even = false, busy: string[] = []) {
-    const s = this.open('rite', `<div class="ink"></div><h2 class="worn" style="--fit:${Math.min(1, 9 / head.length)}">${letters(head, even ? 0 : 1)}</h2><p>${sub}</p>${busy.length ? working(busy[0]!, list.length > 0) : ''}<nav></nav>`), q = gsap.utils.selector(s);
+    const s = this.open(`rite page-${head.toLowerCase().replace(/\W+/g, '-')}`, `<div class="ink"></div><h2 class="worn" style="--fit:${Math.min(1, 9 / head.length)}">${letters(head, even ? 0 : 1)}</h2><p>${sub}</p>${busy.length ? working(busy[0]!, list.length > 0) : ''}<nav></nav>`), q = gsap.utils.selector(s);
     // many lines: the word goes up and leaves them room
     s.classList.toggle('long', list.length > 2 || (list.length > 1 && sub.length > 100));
     if (list.length) this.menu(s.querySelector('nav')!, list);
@@ -479,7 +485,7 @@ export class Hud {
     const was = this.lessonEl; this.lessonEl = null;
     if (!step) { was?.remove(); return; }
     if (was) { gsap.killTweensOf(was); gsap.to(was, { x: -900, opacity: 0, duration: 0.2, ease: 'power3.in', onComplete: () => was.remove() }); }
-    const e = this.lessonEl = el('lesson', document.body, `<div class="n">${n + 1}<small>/${total}</small></div><h2 class="worn">${letters(step.title, 0.6)}</h2><div class="keys">${glyphs(step.keys)}</div><p>${both(step.hint, typeof step.touch === 'string' ? step.touch : step.touch[this.thumb])}</p>`), q = gsap.utils.selector(e);
+    const e = this.lessonEl = el('lesson', document.body, `<div class="n">${n + 1}<small>/${total}</small></div><h2 class="worn">${letters(step.title, 0.6)}</h2><div class="keys">${glyphs(step.keys)}</div><p>${both(step.hint, typeof step.touch === 'string' ? step.touch : step.touch[this.thumb], padWords(step.pad ?? step.hint))}</p>`), q = gsap.utils.selector(e);
     gsap.timeline()
       .fromTo(q('.n'), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: 0.3, ease: 'back.out(2)' }, 0)
       .fromTo(q('h2 .l u'), { x: -500, skewX: 40 }, { x: 0, skewX: 0, duration: 0.3, stagger: 0.018, ease: 'expo.out' }, 0.04)
@@ -565,7 +571,7 @@ export class Hud {
     if (!q) { const e = this.keyEl; if (!e) return; this.keyEl = null; this.keyAt = -1; gsap.to(e, { scale: 1.7, opacity: 0, duration: 0.2, ease: 'power3.in', onComplete: () => e.remove() }); return; }
     const e = this.keyEl ??= el('qte', document.body, `<div class="tick"></div><b class="cap"></b><div class="pips">${'<i></i>'.repeat(q.total)}</div>`);
     if (q.at !== this.keyAt) {
-      this.keyAt = q.at; const cap = e.querySelector<HTMLElement>('.cap')!; cap.textContent = q.names[q.light ? 0 : 1]; cap.className = `cap ${q.light ? 'light' : 'heavy'}`;
+      this.keyAt = q.at; const cap = e.querySelector<HTMLElement>('.cap')!; cap.innerHTML = drawn(q.names[q.light ? 0 : 1]); cap.className = `cap ${q.light ? 'light' : 'heavy'}`;
       e.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < q.hits));
       gsap.fromTo(cap, { scale: 2.6, rotation: q.at % 2 ? 26 : -26, opacity: 0 }, { scale: 1, rotation: q.at % 2 ? 4 : -4, opacity: 1, duration: 0.14, ease: 'power3.out', overwrite: true });
     }
@@ -684,7 +690,7 @@ export class Hud {
       <div class="cols"><section class="s1"><h4>STRINGS</h4><ul>${def.strings.map((s) => one(s.keys, s.name, s.note)).join('')}</ul></section>
       <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${one('jk', n['8K']!, 'On the ground.')}${one('k', n.jK!, 'In the air.')}</ul>
       <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul>${heap()}</section>
-      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('D')}${key('D')} double tap to dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
+      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('D')}${key('D')} double tap to dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`, `${key('J')} light<br>${key('K')} heavy<br>${cap('I')} or ${key('J')}${key('K')} together: super<br>${key('DASH')} dash<br>Swing just after they do: parry<br>${key('SPACE')} jump<br>${key('S')} or away: block`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
     const b = o.querySelector<HTMLElement>('.back')!;
     b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
     this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0); spill(o);

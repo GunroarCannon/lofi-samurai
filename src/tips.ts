@@ -1,5 +1,5 @@
 // What a beaten player reads: how to block, and where the openings are. Every line is a rule of the sim (game.ts), nothing is made up.
-export interface Tip { title: string; /** As glyphs, see GLYPH in hud.ts. */ keys: string; text: string }
+export interface Tip { title: string; /** As glyphs, see glyph in hud.ts. */ keys: string; text: string }
 
 const BLOCK: Tip = { title: 'BLOCK', keys: 'b', text: 'Hold away from them. It stops every blow and costs you nothing.' };
 const ANSWER: Tip = { title: 'HIT BACK', keys: 'ba', text: 'A blow you block makes them reel. That is your opening.' };

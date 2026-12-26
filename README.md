@@ -12,6 +12,8 @@ A 2.5D weapon fighter in the browser. Try-Hard sealed Lofi the Yeti in the ice a
 
 **Play: https://lofi-samurai.vercel.app** (no wallet, account or install, on a computer or a phone)
 
+**Play offline:** INSTALL in the main menu puts the game on your home screen or desktop and saves all of it (about 50 MB), so it opens with no internet. On an iPhone, use Share, then Add to Home Screen.
+
 <p align="center">
   <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/eight_fighters.webp" width="49%" alt="Eight fighters: swords, fists, a trident, a hammer, a rocket"></a>
   <a href="https://lofi-samurai.vercel.app/?demo&amp;a=blast&amp;b=blub"><img src="docs/promo/rocket.webp" width="49%" alt="She brought a rocket to a sword fight. Opens a fight the computer plays."></a>

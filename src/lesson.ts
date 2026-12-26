@@ -5,8 +5,8 @@ import { ROSTER } from './sim/moves';
 
 export interface Step {
   title: string;
-  /** Keys as glyphs (see GLYPH in hud.ts), and the line under them; on glass the line is `touch`, by how the left thumb moves him. */
-  keys: string; hint: string; touch: string | Record<'swipe' | 'stick' | 'dpad', string>;
+  /** Keys as glyphs (see glyph in hud.ts), and the line under them; on glass the line is `touch`, by how the left thumb moves him. */
+  keys: string; hint: string; /** The line for a pad, where it is not the same. RT stands for the super button. */ pad?: string; touch: string | Record<'swipe' | 'stick' | 'dpad', string>;
   /** What the opponent does: nothing, swing at you now and then, or only come back when he is knocked away. */
   foe?: 'swing' | 'back';
   /** Stamped on it when it is done, instead of GOOD; and how many frames until the next one. */
@@ -32,8 +32,8 @@ export const STEPS: Step[] = [
   { title: 'BLOCK', keys: 'b', hint: 'Hold away from him.', touch: 'Hold away from him.', foe: 'swing', done: (g) => g.events.some((e) => e.type === 'block' && e.who === 1) },
   { title: 'JUMP', keys: 'j', hint: '', touch: { swipe: 'Swipe up.', stick: 'Push it up.', dpad: 'Press ↑.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0) },
   { title: 'JUMP TWICE', keys: 'jj', hint: 'Again, in the air.', touch: { swipe: 'Swipe up, and up again.', stick: 'Push it up, let go, up again.', dpad: 'Press ↑ twice.' }, early: true, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.y > 0) },
-  { title: 'JUMP HIGH', keys: 'dj', hint: 'Down, then up.', touch: { swipe: 'Swipe down, then straight up.', stick: 'Pull it down, then straight up.', dpad: 'Press ↓, then ↑.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.heavy) },
-  { title: 'DASH', keys: 'x', hint: 'Double tap to dash, either way. Works in the air.', touch: { swipe: 'Swipe the same way twice. Works in the air.', stick: 'Push the same way twice. Works in the air.', dpad: 'Tap ← or → twice. Works in the air.' }, done: (g) => g.events.some((e) => e.type === 'dash' && e.who === 0) },
+  { title: 'JUMP HIGH', keys: 'dj', hint: 'Down, then up.', pad: 'Down, then jump.', touch: { swipe: 'Swipe down, then straight up.', stick: 'Pull it down, then straight up.', dpad: 'Press ↓, then ↑.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.heavy) },
+  { title: 'DASH', keys: 'x', hint: 'Double tap to dash, either way. Works in the air.', pad: 'Lean the way you want to go. Works in the air.', touch: { swipe: 'Swipe the same way twice. Works in the air.', stick: 'Push the same way twice. Works in the air.', dpad: 'Tap ← or → twice. Works in the air.' }, done: (g) => g.events.some((e) => e.type === 'dash' && e.who === 0) },
   { title: 'LIGHT', keys: 'aa', hint: 'Two quick taps. Hit him.', touch: 'Two quick taps. Hit him.', done: (g) => hit(g, '5JJ') },
   { title: 'HEAVY', keys: 'k', hint: 'A different special every time.', touch: 'A different special every time.', done: (g) => started(g, '5K', '6K', '4K', '2K', '8K') },
   { title: 'HEAVY + DIRECTION', keys: '→k', hint: 'Hold one to pick the special yourself.', touch: 'Hold a direction, or flick A2 that way.', done: (g) => started(g, '6K', '4K', '2K', '8K', 'jK') },
@@ -43,7 +43,7 @@ export const STEPS: Step[] = [
   { title: 'MIX THEM', keys: 'aka', hint: 'Light, heavy, light.', touch: 'A1, A2, A1.', done: (g) => started(g, 'CROSS') },
   { title: 'THROW HIM UP', keys: 'j+a', hint: 'Both together.', touch: 'Flick A1 up, or both together.', done: (g) => hit(g, '8J') || (g.f[1].state === 'airHit' && struck(g)) },
   { title: 'JUGGLE', keys: 'j+ajaaa', hint: 'Throw him up. Jump after him. Keep cutting.', touch: 'Throw him up. Jump after him. Keep tapping A1.', early: true, /* the throw and two more before he lands, from the ground or the air */ done: (g, l) => { if (g.f[1].state !== 'airHit') l.a = 0; else if (struck(g) && g.f[0].combo > 1) l.a++; return l.a >= 2; } },
-  { title: 'SUPER', keys: 'a+k', hint: 'Both together. Toward him is the cheap one, down is the big one. Then press the keys it shows you.', touch: 'Both together. Toward him is the cheap one, down is the big one. Then press what it shows you.', frost: true, settle: true, rest: 50, done: (g) => started(g, 'L', 'L6', 'L2') },
+  { title: 'SUPER', keys: 'a+k', hint: 'Both together. Toward him is the cheap one, down is the big one. Then press the keys it shows you.', pad: 'Both together, or RT. Toward him is the cheap one, down is the big one. Then press the buttons it shows you.', touch: 'Both together. Toward him is the cheap one, down is the big one. Then press what it shows you.', frost: true, settle: true, rest: 50, done: (g) => started(g, 'L', 'L6', 'L2') },
   // it is a joke, and it is also true: the early ones lose to it
   { title: 'OR JUST MASH', keys: 'akakak', hint: 'Forget all that. Hit everything. It works.', touch: 'Forget all that. Hit everything. It works.', praise: 'SEE?', rest: 110, foe: 'back', done: (g, l) => { l.a += g.events.filter((e) => e.type === 'hit' && e.who === 0).length; return l.a >= 10; } },
 ];

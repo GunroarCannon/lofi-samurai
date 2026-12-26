@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Lofi Samurai",
+  "short_name": "Lofi Samurai",
+  "description": "A tired yeti with a sharp sword wants his pillow back. A weapon fighter for one or two players that also plays with no internet.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#040a18",
+  "theme_color": "#040a18",
+  "lang": "en",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512-full.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/shots/snow.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "wide", "label": "Lofi against Try-Hard in the snow" },
+    { "src": "/shots/rocket.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "wide", "label": "Blast Girl brought a rocket" },
+    { "src": "/shots/snow.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "narrow", "label": "Lofi against Try-Hard in the snow" },
+    { "src": "/shots/rocket.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "narrow", "label": "Blast Girl brought a rocket" }
+  ]
+}

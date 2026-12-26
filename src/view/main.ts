@@ -15,6 +15,7 @@ import { openLobby } from '../net/lobby';
 import { Lockstep, print as fingerprint } from '../net/lockstep';
 import { FAUCET, PurseError, brief, connect, disconnect, isAddress, kept, plainName, prepare, wallets } from '../net/purse';
 import { Memory, ghostLevel, learn, loadLocal, loadWalrus, saveLocal, saveWalrus } from '../net/memory';
+import { canKeep, install, isInstalled, isWhole, listen, onInstalled, save, way } from '../offline';
 import { Line, STORY } from '../story';
 import { Sound, type Cry, type TuneName } from './audio';
 import { Backdrop } from './backdrop';
@@ -314,7 +315,7 @@ const PICK_POSE: Record<string, [[string, number], [string, number]]> = { lofi: 
 /** How far the poster camera stands off each of them: everyone fills the frame, whatever their size. */
 const BULK: Record<string, number> = { fud: 2.0, blub: 2.45, sudeng: 2.85, walrus: 2.4, bear: 3.75 };
 const bulk = (c: string) => BULK[c] ?? 2.25;
-/** The first page: five things, no more. `at` is the line to stand on; 'YOU' is the logo. */
+/** The first page: five things, and INSTALL until that is done. `at` is the line to stand on; 'YOU' is the logo. */
 function toMenu(at = '') {
   leave(); blank(); mode = 'menu'; opening = null; hero('lofi', 2.25); black = true;
   sound.music('menu');
@@ -326,6 +327,7 @@ function toMenu(at = '') {
     { label: 'TRAINING', note: 'Learn the controls', run: () => { sound.pick(); go('cut', () => startLesson(() => toMenu('TRAINING'))); } },
     { label: 'CONTROLS', note: 'Every button and every move', run: openPads },
   ];
+  if (canKeep && !g && !isInstalled() && !keep.get('offline')) list.push({ label: 'INSTALL', note: 'Keep it here and play offline', run: () => { sound.pick(); go('cut', toInstall); } });
   if (g) list.unshift({ label: 'GHOST', note: 'Fight a copy of the player who sent you here', run: () => { sound.pick(); go('cut', () => taught(() => toVs({ kind: 'versus', you: 'lofi', foe: g.char, level: ghostLevel(g), ghost: true }))); } });
   hud.main(list, posing(0), at === 'YOU' ? -1 : Math.max(0, list.findIndex((l) => l.label === at)), { label: 'You', note: 'Your stats and settings', run: () => { sound.pick(); go('cut', toMe); } });
   if (!champ) void loadScores().then((all) => { champ = rank(all).run[0] ?? null; if (champ && mode === 'menu') hud.remark('SCORES', lead()); }).catch(() => {});
@@ -383,9 +385,32 @@ function toSettings() {
   const turn = (i: number, key: string, label: string, list: string[]) => ({ label: `${label}: ${list.includes(keep.get(key) ?? '') ? keep.get(key) : list[0]}`, run: () => { const next = list[(list.indexOf(keep.get(key) ?? list[0]!) + 1) % list.length]!; keep.set(key, next); settle(); hud.relabel(i, `${label}: ${next}`); sound.pick(); if (key === 'shake') director.shake(0.7); } });
   page('SETTINGS', '', [
     turn(0, 'music', 'MUSIC', ['ON', 'LOW', 'OFF']), turn(1, 'sfx', 'SOUND', ['ON', 'LOW', 'OFF']), turn(2, 'shake', 'CAMERA SHAKE', ['ON', 'OFF']),
+    ...(canKeep ? [{ label: 'PLAY OFFLINE', run: () => { sound.pick(); go('cut', toInstall); } }] : []),
     toYou,
   ]);
 }
+
+/** An icon of his own, and every file on the device. The page counts along while they come in. */
+function toInstall() {
+  const how = way(), app = isInstalled(), back: Item = { label: 'BACK', run: () => { sound.pick(); go('brush', () => toMenu('INSTALL')); } };
+  const text = app ? 'It lives on this device.' : how === 'ask' ? 'Lofi gets his own icon and plays with no internet. About 50 MB.' : how === 'iphone' ? 'Tap Share, then Add to Home Screen. Open it from there once while you are online.' : 'Save it (about 50 MB) and this page opens with no internet. Your browser menu may have Install too.';
+  const list: Item[] = [];
+  if (!app && how === 'ask') list.push({ label: 'INSTALL', run: () => { sound.pick(); void install().then((yes) => { if (yes) keepIt(true); }).catch(() => hud.retell('Press it with the mouse or a finger.')); } });
+  if (app || how !== 'iphone') list.push({ label: 'SAVE IT', run: () => { sound.pick(); keepIt(true); } });
+  page('OFFLINE', text, [...list, back]);
+  void isWhole().then((yes) => { if (yes && mode === 'rite') hud.retell('Everything is saved. It plays with no internet.'); });
+}
+/** Fetches what is missing. `loud`: somebody asked for it and is looking at the page. */
+function keepIt(loud = false) {
+  keep.set('offline', '1'); const mb = (n: number) => Math.round(n / 1e6), first = !keep.get('saved');
+  if (loud) hud.retell('Saving...');
+  void save(loud ? (d, a) => hud.count(`Saving ${mb(d)} of ${mb(a)} MB`) : undefined).catch(() => false).then((ok) => {
+    if (ok) keep.set('saved', '1');
+    if (loud && hud.counting) hud.retell(ok ? 'Saved. It plays with no internet now.' : 'The connection broke off. What came in is kept: press again to go on.');
+    else if (ok && first && mode !== 'fight') hud.toast('READY TO PLAY OFFLINE');
+  });
+}
+onInstalled(() => keepIt(mode === 'rite' && hud.counting));
 
 /** Easy, normal, hard: only how well the rival thinks. Blows cost the same on every one. Remembered. */
 const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you.', level: 1.3, spark: false }, { label: 'FULL AURA', note: 'Everyone burns. Faster, harder, and they fight like it.', level: 2.6, spark: true }];
@@ -1420,6 +1445,7 @@ load().then(async () => {
   else if (DEMO) { bout = { kind: 'demo', you: params.get('a') ?? 'lofi', foe: params.get('b') ?? 'fud', level: 6 }; toFight(); }
   else { const c = asCode(params.get('room')); toReady(() => { if (c) toRoom(false, c); else toTitle(); }); }
   void loadTheRest();
+  if (!LAB) void listen().then(() => { if (isInstalled() || keep.get('offline')) keepIt(); }).catch(() => { /* then it needs the internet, as before */ });
   requestAnimationFrame((t) => { last = t; frame(t); });
 }).catch((e) => { console.error(e); hud.error('Loading failed. Reload the page.'); });
 
