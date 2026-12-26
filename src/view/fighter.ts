@@ -195,6 +195,8 @@ const OWN: Record<string, Record<string, Strike | null>> = { fud: FUD_STRIKES, d
   fomo: { ...FUD_STRIKES, '5K': { ...THRUST, pitch: 0.6, roll: 2 } }, deep: { ...FORK_STRIKES, '5K': FORK_STRIKES['8K']!, '8K': { clip: '2J~great-sword-low-slash', at: 0.51, pitch: 0.2 } },
   lava: { ...HAMMER_STRIKES, '5K': { clip: 'L~great-sword-downward-slash', at: 0.54, pitch: 0.3 } }, backup: { ...FIST_STRIKES, '4K': FIST_STRIKES.IAI! }, harder: { '5K': { clip: 'K~great-sword-high-spin-attack-from-run', at: 0.62, yaw: 2 } } };
 /** Seconds a body takes to flow out of what it was doing into this. A cut has to be there when the blade is. */
+/** How somebody walks who is not in a fight. */
+export const GAIT = 'walkF~walking-forward';
 const FLOW: Partial<Record<SimFighter['state'], number>> = { idle: 0.26, walkF: 0.2, walkB: 0.18, crouch: 0.14, dash: 0.09, backdash: 0.1, airdash: 0.1, parry: 0.05, prejump: 0.06, air: 0.2, land: 0.09, recoil: 0.07, hit: 0.05, airHit: 0.08, block: 0.06, down: 0.1, getup: 0.16, ko: 0.1, win: 0.4 };
 /** The far ends of the body arrive a little after the middle. */
 const LATE: [RegExp, number][] = [[/Hand|Foot|Toe/, 1.35], [/ForeArm|Head|Neck|Leg/, 1.15], [/Hips|Spine/, 0.85]];
@@ -329,8 +331,9 @@ export class FighterView {
   /** Lab only: play this clip instead of what the fight says. */
   preview: string | null = null;
   clipNames() { return [...this.actions.keys()]; }
-  /** On tiptoe: bent over, 0 not at all, 1 as low as they get. */
-  sneak = 0;
+  /** Walks with this clip instead of the usual one. */ gait: string | null = null;
+  /** On his feet, whoever he is: nobody hovers up to somebody. */ afoot = false;
+  /** Turned head over heels this far (radians), by a scene. */ whirl = 0;
   /** Steps toward the viewer (metres) on the poster screens. */
   depth = 0;
   /** After-images: call stamp() on a dash or a special. */
@@ -429,7 +432,7 @@ export class FighterView {
       this.actions.set(clip.name, action);
       this.lengths.set(clip.name, clip.duration);
     }
-    for (const slot of new Set(['walkF', 'walkB', 'dash', this.look.walk ?? 'walkF'])) this.measurePace(slot);
+    for (const slot of new Set(['walkF', 'walkB', 'dash', GAIT, this.look.walk ?? 'walkF'])) this.measurePace(slot);
     for (const [n, bone] of this.bones) if (!/^(Tail|Hair)/.test(n)) this.joints.push({ bone, raw: bone.quaternion.clone(), shown: bone.quaternion.clone(), off: new THREE.Quaternion(), late: LATE.find(([r]) => r.test(n))?.[1] ?? 1 });
     const hips = this.bones.get('Hips'); if (hips) { this.hipsRaw.copy(hips.position); this.hipsShown.copy(hips.position); }
     this.play('idle');
@@ -626,7 +629,7 @@ export class FighterView {
     switch (p.state) {
       case 'idle': key = this.pick(this.look.idle ?? 'idle', 'idle'); time = this.clock * (this.look.stoop ? 1.5 : 1); lean = this.look.stoop ?? 0; break;
       // on guard they walk; running is what a dash is for
-      case 'walkF': lean = this.look.stoop ?? 0; key = this.pick(this.look.walk ?? 'walkF', 'walkF'); time = stride(key); break;
+      case 'walkF': lean = this.look.stoop ?? 0; key = this.pick(this.gait ?? this.look.walk ?? 'walkF', 'walkF'); time = stride(key); break;
       // a blade is coming: the guard is up the moment they hold away, not when it lands
       case 'walkB': if (p.blocking && p.vx === 0) { key = this.pick('block'); time = len(key) * 0.4; break; } if (this.look.walk && this.has(this.look.walk)) { key = this.look.walk; time = stride(key, true); lean = (this.look.stoop ?? 0) * 0.5; break; } key = this.pick('walkB', 'walkF'); time = stride(key); break;
       case 'crouch': key = p.blocking ? this.pick('crouchBlock', 'crouch') : this.pick('crouch'); time = sec; break;
@@ -710,9 +713,9 @@ export class FighterView {
       // a dance is for whoever is watching
       this.root.rotation.y = this.yaw * (1 - 0.72 * front) + turn;
     }
-    if (this.sneak) lean += this.sneak * 0.55;
     // weight: the body hangs back when he sets off and tips on when he stops
     if (!frozen) { const v = p.y === 0 && p.state !== 'attack' ? (p.vx * p.facing) / 50 : 0; lean += Math.max(-0.16, Math.min(0.16, (this.pull - v) * -0.1)); this.pull += (v - this.pull) * Math.min(1, dt * 7); }
+    if (this.whirl) flip = this.whirl;
     if (this.preview) yaw = flip = roll = 0;
     if (this.swim.length && !frozen) {
       // one smooth wave from the hips to the fin; faster water, faster strokes, and it curls up behind in the air
@@ -807,7 +810,7 @@ export class FighterView {
       const vel = new THREE.Vector3((x - this.lastX) / Math.max(dt, 1e-3), (y - this.lastY) / Math.max(dt, 1e-3), 0);
       this.tails.update(frozen && !cloth ? 0 : dt, vel, p.facing, this.bladeBase, this.bladeTip, this.hat);
     }
-    this.wave?.update(frozen ? 0 : dt, x, p.facing, dt > 0 ? THREE.MathUtils.clamp(((x - this.lastX) / dt) * p.facing, -12, 14) : 0, y, this.inkV);
+    this.wave?.update(frozen ? 0 : dt, x, p.facing, dt > 0 ? THREE.MathUtils.clamp(((x - this.lastX) / dt) * p.facing, -12, 14) : 0, y, this.inkV, this.depth);
     this.lastX = x; this.lastY = y;
     this.ghosts.update(dt);
   }
@@ -828,8 +831,8 @@ export class FighterView {
     this.ghosts.tint(tone); this.wave?.tint(tone); this.aura?.tint(tone);
   }
   ink(target: number, dt: number, all = false) {
-    for (const m of this.steel) m.userData.ink.value = all ? 1 : 0;
     this.inkV = dt > 0 && target < this.inkV ? Math.max(target, this.inkV - dt * 8) : target;
+    for (const m of this.steel) m.userData.ink.value = all ? this.inkV : 0;
     for (const m of this.materials) { m.userData.ink.value = this.inkV; m.userData.poster.value = this.posterV; }
   }
 
@@ -856,6 +859,21 @@ export class FighterView {
     const b = this.bones.get(name); if (!b?.parent) return;
     const from = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), axis = new THREE.Vector3(1, 0, 0).applyQuaternion(this.model.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(from);
     b.quaternion.premultiply(from.setFromAxisAngle(axis, angle)); b.updateMatrixWorld(true);
+  }
+  /** Ground that is not level: each leg bends until its foot is as far off the ground under it as it was off level ground, which was put `at` this height. */
+  plant(under: (x: number) => number, at: number) {
+    const aim = (b: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3) => { const q = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize()).multiply(b.getWorldQuaternion(new THREE.Quaternion())); b.quaternion.copy(b.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)); b.updateMatrixWorld(true); };
+    for (const side of ['Left', 'Right']) {
+      const up = this.bones.get(`${side}UpLeg`), leg = this.bones.get(`${side}Leg`), foot = this.bones.get(`${side}Foot`); if (!up || !leg || !foot) continue;
+      const H = up.getWorldPosition(new THREE.Vector3()), K = leg.getWorldPosition(new THREE.Vector3()), A = foot.getWorldPosition(new THREE.Vector3()), dy = under(A.x) - at; if (Math.abs(dy) < 1e-3) continue;
+      const a = K.distanceTo(H), b = A.distanceTo(K), way = A.clone().setY(A.y + dy).sub(H), d = Math.min((a + b) * 0.999, Math.max(Math.abs(a - b) * 1.01, way.length())), dir = way.normalize(), knee = K.clone().sub(H), out = knee.clone().addScaledVector(dir, -knee.dot(dir));
+      if (out.lengthSq() < 1e-5) out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); out.normalize();
+      const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))), to = H.clone().addScaledVector(dir, d), sole = foot.getWorldQuaternion(new THREE.Quaternion());
+      aim(up, knee, dir.clone().multiplyScalar(c).addScaledVector(out, Math.sqrt(1 - c * c)));
+      leg.getWorldPosition(K); aim(leg, foot.getWorldPosition(A).sub(K), to.sub(K));
+      // the sole stays as level as it was
+      foot.quaternion.copy(leg.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(sole)); foot.updateMatrixWorld(true);
+    }
   }
   /** The flame stands where the hips are and leans the way the body does. */
   private burnRound(p: SimFighter, x: number, y: number, dt: number, frozen: boolean, on: boolean) {

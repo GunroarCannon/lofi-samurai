@@ -138,8 +138,6 @@ export function furnish(name: string, noise: { value: THREE.Texture }, time: { v
     for (const x of [-9.4, 9.4]) put(copy('stonelantern', 2.1, x, -4.4, x));
   } else if (name === 'market') {
     market(g, { put, copy, glow, line });
-    // the buyers, on the far side of the stalls
-    g.add(crowd([{ z: -6.9, y: 0.15, n: 13, wide: 25, size: 1.85 }, { z: -8.6, y: 0.1, n: 15, wide: 28, size: 2.1 }], time, '#6a4250', 0.4));
   } else if (name === 'bamboo') {
     const c = document.createElement('canvas'); c.width = 32; c.height = 128; const k = c.getContext('2d', KEPT)!; const s = k.createLinearGradient(0, 0, 32, 0); s.addColorStop(0, '#4c7a34'); s.addColorStop(0.45, '#a9cf62'); s.addColorStop(1, '#3f6a2e'); k.fillStyle = s; k.fillRect(0, 0, 32, 128); k.fillStyle = '#e6f2b0'; k.fillRect(0, 0, 32, 7); k.fillStyle = '#2c4a1f'; k.fillRect(0, 7, 32, 6);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1, 18);
@@ -165,9 +163,6 @@ export function furnish(name: string, noise: { value: THREE.Texture }, time: { v
       const spike = (x: number, y: number, z: number, r: number, h: number, up: boolean) => { const geo = new THREE.ConeGeometry(r, h, 7, 4), p = geo.attributes.position!; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + 0.13 * r * Math.sin(p.getY(i) * 3 + x)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, (Math.abs(x * 7) | 0) % 4 ? ice : snow); m.position.set(x, up ? h / 2 - 0.1 : y - h / 2, z); if (!up) m.rotation.x = Math.PI; g.add(m); };
       for (let i = 0; i < 46; i++) { const a = Math.sin(i * 12.9898) * 43758.5, r = a - Math.floor(a), z = -3.4 - r * 10; spike(-13 + (i / 45) * 26 + Math.sin(i * 7) * 0.4, 5.1 + r * 2.8, z, 0.14 + 0.3 * r, 0.9 + 2.6 * Math.abs(Math.sin(i * 3.7)), false); }
       for (const [x, z, r, h] of [[-9.5, -6, 1.3, 7.5], [-5.4, -8, 0.8, 4.2], [8.8, -6.4, 1.4, 8], [4.9, -8.6, 0.9, 5], [0.4, -11, 1.5, 7]] as const) { spike(x, 0, z, r, h, true); spike(x + 0.2, 8.6, z, r, 5.2, false); }
-      // whoever did not wake up
-      const block = new THREE.MeshPhongMaterial({ color: '#8fd6f6', transparent: true, opacity: 0.42, shininess: 90, flatShading: true, depthWrite: false }), who = crowd([{ z: -5.4, y: 0, n: 3, wide: 9.6, size: 1.9 }], time, '#0f3d62', 0); g.add(who);
-      for (const x of [-3.2, 0, 3.2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.5, 1.2, 2, 3, 2), block); m.position.set(x + Math.sin(x) * 0.1, 1.2, -5.3); m.rotation.y = x * 0.1; m.renderOrder = 3; g.add(m); }
       for (const [x, y, z, k] of [[-6.5, 2, -7, 7], [6.5, 2.4, -7.5, 8], [0, 3.6, -11, 13]] as const) g.add(glow(x, y, z, k, '#3fb4ff', 0.42));
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.ShaderMaterial({ uniforms: { uN: noise }, vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vP; uniform sampler2D uN; void main() { float a = texture2D(uN, vec2(vP.x * 0.02, vP.y * 0.006)).r, b = texture2D(uN, vP * 0.03).g; vec3 c = mix(vec3(0.02, 0.09, 0.17), vec3(0.08, 0.32, 0.5), smoothstep(0.38, 0.44, a)); c = mix(c, vec3(0.25, 0.62, 0.82), smoothstep(0.56, 0.6, a + (b - 0.5) * 0.12)); gl_FragColor = vec4(mix(c, vec3(0.02, 0.06, 0.12), smoothstep(4.0, 15.0, abs(vP.y + 8.0))), 1.0); }' })); wall.position.set(0, 12, -17); g.add(wall);
     } else {

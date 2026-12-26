@@ -23,6 +23,8 @@ const el = (cls: string, parent: Element, html = '', tag = 'div') => { const e =
 const arrow = (deg: number, c = '') => `<svg class="arrow ${c}" viewBox="0 0 20 20" style="transform:rotate(${deg}deg)"><path d="M10 1.5 L17.6 10.6 L12.6 9.8 C12.4 13 12.9 16 13.6 18.6 L7.2 18 C7.6 15.4 7.8 12.6 7.5 9.9 L2.2 11 Z"/></svg>`;
 const key = (t: string, c = '') => (/^[A-Z]+$/.test(t) ? cap(t, c) : `<b class="k ${c}">${t}</b>`);
 /** Two buttons at once, in the letters of whatever is in his hands. */
+/** Shut, for now: a padlock out of the same torn paper as everything else. */
+export const LOCK = '<svg class="lock" viewBox="0 0 20 24"><path fill-rule="evenodd" d="M1.2 10.6 L4 10.2 L3.9 6.4 C4.2 2.4 7 .4 10.4 .7 C14 1 16.2 3.4 16.1 7 L16 10 L19 10.4 L18.2 23.2 L1.9 22.4 Z M7 10.1 L13 10 L13.1 7 C13 4.9 11.9 3.8 10.1 3.7 C8.2 3.7 7.1 4.8 7 6.8 Z M9 14.2 L8.4 19 L11.9 19.2 L11.2 14.3 Z"/></svg>';
 /** Named for the device in hand at that moment: every fight writes it anew. */
 const superKeys = () => `<u data-k="J">${label('J')}</u>+<u data-k="K">${label('K')}</u>`;
 /** Plain words with J and K in them, as keys. */
@@ -507,7 +509,7 @@ export class Hud {
   }
   private menu(root: HTMLElement, list: Item[], big = false, onFocus?: (i: number) => void, at = 0) {
     const els = list.map((it, i) => {
-      const b = el(`item ${it.locked ? 'locked' : ''}`, root, `<i class="ink"></i><span>${big ? letters(it.label, 0.5) : it.label}</span>${it.note ? `<small><em>${it.note}</em></small>` : ''}`, 'button');
+      const b = el(`item ${it.locked ? 'locked' : ''}`, root, `<i class="ink"></i><span>${big ? letters(it.label, 0.5) : it.label}${it.locked ? LOCK : ''}</span>${it.note ? `<small><em>${it.note}</em></small>` : ''}`, 'button');
       if (it.spark) crackle(b.querySelector('span')!, () => true);
       // the list moves when a line is chosen: a mouse lying still under it has not pointed at anything
       b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && this.items?.at !== i) { this.focus(i); this.onTick?.(); } });
@@ -595,7 +597,7 @@ export class Hud {
       mark: (at: number, crack: number, wide: number) => { pin.style.left = `${50 + at * 50}%`; gap.style.left = `${50 + (crack - wide) * 50}%`; gap.style.width = `${wide * 100}%`; },
       hurt: () => { gsap.fromTo(q('.lives'), { x: -22 }, { x: 0, duration: 0.5, ease: 'elastic.out(1.6, 0.22)' }); },
       call: (t: string) => { const e = q('.shout'); e.innerHTML = `<span class="worn">${letters(t, 0.9)}</span>`; gsap.killTweensOf(e); gsap.set(e, { opacity: 1 }); gsap.fromTo(e.querySelectorAll('.l u'), { scale: 3.6, opacity: 0, rotation: (i: number) => (i % 2 ? 40 : -30) }, { scale: 1, opacity: 1, rotation: 0, duration: 0.15, stagger: 0.02, ease: 'power4.in' }); gsap.to(e, { opacity: 0, duration: 0.2, delay: 0.95 }); },
-      signal: (on: boolean) => { gsap.killTweensOf(q('.sign')); if (on) gsap.fromTo(q('.sign'), { scale: 1.9, rotation: -14 }, { scale: 1, rotation: 0, duration: 0.22, ease: 'power3.out' }); else gsap.set(q('.sign'), { scale: 0 }); },
+      signal: (on: boolean, what = '!') => { const e = q('.sign'); if (!on && what !== '!' && e.textContent !== what) return; if (on) { e.textContent = what; e.classList.toggle('false', what !== '!'); } gsap.killTweensOf(e); if (on) gsap.fromTo(q('.sign'), { scale: 1.9, rotation: -14 }, { scale: 1, rotation: 0, duration: 0.22, ease: 'power3.out' }); else gsap.set(q('.sign'), { scale: 0 }); },
     };
   }
   /** A few letters: typed, turned like wheels the way it was always done, pasted, or tapped on glass. A blank in `was` is still to be filled. */
@@ -645,9 +647,10 @@ export class Hud {
     gsap.fromTo(s.querySelectorAll('p span'), { opacity: 0 }, { opacity: 1, duration: 0.12, stagger: 0.09, delay: 0.35 });
   }
   /** The end of the story. */
-  end(text: string) {
-    const s = this.open('end', `<h2 class="worn">${letters(text, 0.8)}</h2><div class="help">${both(key('SPACE'), 'tap')}</div>`);
+  end(text: string, news = '') {
+    const s = this.open('end', `<h2 class="worn">${letters(text, 0.8)}</h2>${news ? `<div class="news">${letters(news, 0.6)}</div>` : ''}<div class="help">${both(key('SPACE'), 'tap')}</div>`);
     gsap.fromTo(s.querySelectorAll('.l u'), { scale: 4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, stagger: 0.05, ease: 'power4.in', delay: 0.4 });
+    if (news) { const n = s.querySelector<HTMLElement>('.news')!; crackle(n, () => true); gsap.fromTo(n, { scaleX: 0 }, { scaleX: 1, duration: 0.3, delay: 0.95, ease: 'back.out(1.8)' }); }
   }
 
   // ---------------------------------------------------------------- pause and the move list, over whatever is on

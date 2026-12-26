@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ROSTER } from '../sim/moves';
 import { LOOKS } from './fighter';
 import { twinTone } from './fx';
-import { Hud, TRAITS, TWIN, letters } from './hud';
+import { Hud, LOCK, TRAITS, TWIN, letters } from './hud';
 import { both, cap, currentDevice } from './pads';
 import { crackle } from './crackle';
 
@@ -25,11 +25,11 @@ export class Select {
   /** The second player on the same fighter as the first: the other colours. */
   private twin(side: number) { return side === 1 && this.picked[0] === this.picked[1]; }
   private tone(side: number, i: number) { const c = LOOKS[this.cast[i]!]!.trail; return this.twin(side) ? twinTone(c) : c; }
-  constructor(private hud: Hud, private cast: readonly string[], private on: { focus: (i: number) => void; choose: () => void }, private words: { ask: [string, string]; stamp: [string, string] }, private glow: { on: boolean; flip: (on: boolean) => void } | null = null, /** The other one chooses at the same time, on another screen. */ private apart = false) {
+  constructor(private hud: Hud, private cast: readonly string[], private on: { focus: (i: number) => void; choose: () => void }, private words: { ask: [string, string]; stamp: [string, string] }, private glow: { on: boolean; flip: (on: boolean) => void; /** Not before the story is over. */ locked?: boolean; refuse?: () => void } | null = null, /** The other one chooses at the same time, on another screen. */ private apart = false) {
     const card = (c: string) => `<div class="card ${c}"><div class="nm worn"></div><ul class="traits"></ul><div class="stats4"></div><div class="getting">LOADING</div><div class="chosen">${apart ? 'READY' : words.stamp[c === 'a' ? 0 : 1]}</div></div>`;
     const k = (t: string) => cap(t);
-    this.root = hud.open('pickp', `${card('a')}${card('b')}<div class="turn"></div>${glow ? '<button class="glow"><i></i><span>FULL AURA</span><b></b></button>' : ''}<div class="strip">${cast.map((c) => `<button class="tile"><img alt=""><span class="tag">${words.stamp[0]}</span><span class="tag two">${words.stamp[1]}</span><b>${ROSTER[c]!.name}</b></button>`).join('')}</div><button class="take">${apart ? 'READY' : 'CHOOSE'}</button>
-      <div class="help">${both(`${k('A')}${k('D')} choose ${glow ? `${k('W')} full aura ` : ''}${k('SPACE')} ${apart ? 'ready' : 'take'} ${k('ESC')} ${apart ? 'leave' : 'back'}`, '')}</div>`);
+    this.root = hud.open('pickp', `${card('a')}${card('b')}<div class="turn"></div>${glow ? `<button class="glow${glow.locked ? ' shut' : ''}"><i></i>${glow.locked ? LOCK : ''}<span>FULL AURA</span><b></b></button>` : ''}<div class="strip">${cast.map((c) => `<button class="tile"><img alt=""><span class="tag">${words.stamp[0]}</span><span class="tag two">${words.stamp[1]}</span><b>${ROSTER[c]!.name}</b></button>`).join('')}</div><button class="take">${apart ? 'READY' : 'CHOOSE'}</button>
+      <div class="help">${both(`${k('A')}${k('D')} choose ${glow && !glow.locked ? `${k('W')} full aura ` : ''}${k('SPACE')} ${apart ? 'ready' : 'take'} ${k('ESC')} ${apart ? 'leave' : 'back'}`, '')}</div>`);
     this.root.classList.toggle('apart', apart); this.root.querySelector('.take')!.addEventListener('click', (e) => { e.stopPropagation(); this.on.choose(); });
     this.cards = [...this.root.querySelectorAll<HTMLElement>('.card')]; this.tiles = [...this.root.querySelectorAll<HTMLElement>('.tile')];
     this.tiles.forEach((t, i) => {
@@ -47,8 +47,8 @@ export class Select {
   }
 
   /** Full aura on or off. */
-  flip() { const g = this.glow; if (!g) return; g.on = !g.on; this.mark(); g.flip(g.on); gsap.fromTo(this.root.querySelector('.glow'), { scale: 1.3, rotation: g.on ? -7 : 5 }, { scale: 1, rotation: -2, duration: 0.34, ease: 'back.out(3)' }); }
-  private mark() { const e = this.root.querySelector('.glow'); if (!e) return; e.classList.toggle('on', this.glow!.on); e.querySelector('b')!.textContent = this.glow!.on ? 'ON' : 'OFF'; }
+  flip() { const g = this.glow; if (!g) return; if (g.locked) { g.refuse?.(); gsap.fromTo(this.root.querySelector('.glow'), { x: -16 }, { x: 0, duration: 0.45, ease: 'elastic.out(1.4, 0.25)' }); return; } g.on = !g.on; this.mark(); g.flip(g.on); gsap.fromTo(this.root.querySelector('.glow'), { scale: 1.3, rotation: g.on ? -7 : 5 }, { scale: 1, rotation: -2, duration: 0.34, ease: 'back.out(3)' }); }
+  private mark() { const e = this.root.querySelector('.glow'); if (!e) return; e.classList.toggle('on', this.glow!.on); e.querySelector('b')!.textContent = this.glow!.locked ? 'FINISH THE STORY' : this.glow!.on ? 'ON' : 'OFF'; }
 
   /** Put in whatever portraits are ready; the rest follow as their fighters arrive. */
   faces() { this.tiles.forEach((t, i) => { const img = t.querySelector('img')!, id = this.cast[i]!, src = (!this.apart && this.at === i && this.twin(1) && this.hud.faces[id + TWIN]) || this.hud.faces[id]; img.style.visibility = src ? '' : 'hidden'; if (src && img.src !== src) img.src = src; }); }

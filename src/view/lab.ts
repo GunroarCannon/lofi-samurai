@@ -1,4 +1,4 @@
-// The lab: /dev (or ?dev). Every move, clip, effect, screen, transition and sound of the game, one click each, at any speed.
+// The lab: /dev (or ?dev). Every move, scene, dance, clip, effect, screen, transition and sound of the game, one click each, at any speed.
 import * as THREE from 'three';
 import { cpuInput, newBrain, presses } from '../sim/cpu';
 import { Game, MAX_METER, createGame, hitbox, hurtbox, moveOf, step, world } from '../sim/game';
@@ -8,6 +8,9 @@ import { SONG_NAMES, TUNES, type TuneName } from './audio';
 import { BLOW_SHOTS, KO_SHOTS, PARRY_SHOT, SUPER_SHOTS, WIN_SHOTS } from './camera';
 import type { Lab } from './main';
 import type { WipeKind } from './wipe';
+import { STORY } from '../story';
+import { LOOKS } from './fighter';
+import type { Act } from './scenes';
 
 const css = `
 .lab { position: fixed; left: 0; top: 0; bottom: 0; width: 322px; z-index: 80; background: #040a18f2; color: #dff3ff; font: 13px/1.35 system-ui, sans-serif; display: flex; flex-direction: column; }
@@ -21,7 +24,7 @@ const css = `
 export function startLab(l: Lab) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
   l.hud.close(); l.mode = 'lab'; l.stage.group.visible = true;
-  let who = 0, act: (() => void) | null = null, loop = false, held = false, queue: number[] = [], dummy = 'stand', boxes = false, wait = 0, scene = 'shrine', tab = 'Moves', far = 1100;
+  let who = 0, act: (() => void) | null = null, loop = false, queue: number[] = [], dummy = 'stand', boxes = false, wait = 0, scene = 'shrine', tab = 'Moves', far = 1100;
   const brain = newBrain(6);
   let training: Game;
   /** Everyone, second forms too. */
@@ -51,10 +54,10 @@ export function startLab(l: Lab) {
   root.addEventListener('pointerdown', () => l.sound.unlock());
   root.querySelector('.toggle')!.addEventListener('click', () => { root.classList.toggle('hide'); document.body.classList.toggle('labgap'); });
   const btn = (a: string) => root.querySelector(`[data-a=${a}]`) as HTMLButtonElement;
-  btn('pause').onclick = () => { held = !held; btn('pause').classList.toggle('on', held); };
-  btn('step').onclick = () => { held = true; btn('pause').classList.add('on'); one(); };
+  btn('pause').onclick = () => { l.held = !l.held; btn('pause').classList.toggle('on', l.held); };
+  btn('step').onclick = () => { l.held = l.once = true; btn('pause').classList.add('on'); one(); };
   btn('loop').onclick = () => { loop = !loop; btn('loop').classList.toggle('on', loop); };
-  btn('reset').onclick = stageUp;
+  btn('reset').onclick = () => { l.wish = null; stageUp(); };
   btn('boxes').onclick = () => { boxes = !boxes; btn('boxes').classList.toggle('on', boxes); };
   btn('near').onclick = () => { far = far === 1100 ? 3600 : 1100; btn('near').textContent = `Distance: ${far === 1100 ? 'near' : 'far'}`; stageUp(); };
   const sel = root.querySelector('select')!; sel.innerHTML = ['stand', 'block', 'parry', 'attack', 'fight back'].map((d) => `<option>${d}</option>`).join(''); sel.onchange = () => { dummy = sel.value; };
@@ -84,8 +87,36 @@ export function startLab(l: Lab) {
           ['Parry a cut', play(() => { place(); queue = [0, 0, ATK, 0]; dq = [ATK, 0]; })],
           ['Clash', play(() => { place(); queue = [SPC, 0]; dq = [SPC, 0]; })],
           ['Wall bounce', play(() => { place(); training.f[0].x = 3300; training.f[1].x = 4300; queue = presses(training.f[0].char, '5JJJ', 1); })],
-          ['Knock out', play(() => { place(); training.f[1].hp = 1; queue = [ATK, 0]; })], ['Dance: sassy (Blast Girl)', play(() => { place(); l.wish = 0; })], ['Dance: 9mm (Blast Girl)', play(() => { place(); l.wish = 1; })], ['Lose the hat', play(() => { l.showOnly([0, 1]); l.loseHat(0, -1); })], ['Catch fire (Try-Hard) or wake up (Lofi)', play(() => { l.showOnly([0, 1]); l.kindle(0); })],
+          ['Knock out', play(() => { place(); training.f[1].hp = 1; queue = [ATK, 0]; })], ['Lose the hat', play(() => { l.showOnly([0, 1]); l.loseHat(0, -1); })], ['Catch fire (Try-Hard) or wake up (Lofi)', play(() => { l.showOnly([0, 1]); l.kindle(0); })],
         ]],
+      ];
+    },
+    Scenes: () => {
+      const back = () => l.go('cut', stageUp), film = (acts: Act[] | null, foe: string, at?: string, lines: (typeof STORY)[number]['before'] = [], sides = [0, 1], then = back, mood?: TuneName) => () => l.talk(foe, lines, acts, then, at, sides, mood);
+      const of = (id: string) => STORY.findIndex((c) => c.foe === id), first = of('tryhard'), last = of('harder'), name = (id: string) => ROSTER[id]!.name, words = (c: (typeof STORY)[number]) => (l.aura && c.lit ? c.lit : c.before);
+      return [
+        ['TRY-HARD, TWICE', [
+          ['First win to last fight', () => l.talk('tryhard', STORY[first]!.after, null, () => l.startChapter(last), 'gate'), 'AGAIN, the leap, the words, the fire'],
+          ['He leaps over Lofi', film(l.scenes.OPENING.harder!, 'tryhard', 'gate', [], [0, 1], back, 'doom')],
+          ['Both power up', film(l.scenes.IGNITE, 'tryhard', 'gate', [], [0, 1], back, 'doom')],
+          ['After the last fight', film(null, 'harder', 'gate', STORY[last]!.after, [0, 1], () => l.toEnd())],
+          ['The ending', () => l.toEnd()],
+          [`Full aura words: ${l.aura ? 'on' : 'off'}`, () => { l.aura = !l.aura; if (l.aura) l.keep.set('hard', '3'); else if (l.keep.get('hard') === '3') l.keep.set('hard', '1'); draw(); }, 'as if the story were finished'],
+        ]],
+        ['WALKING IN', [['The legend, before it all', () => l.startChapter(0)], ...STORY.filter((c) => c.foe && c.foe !== 'harder').map((c): Entry => [name(c.foe!), film(l.scenes.OPENING[c.open ?? c.foe!] ?? null, c.meets ?? c.foe!, c.place)]), ['The market', film(l.scenes.MARKET, 'fud', 'market', [], [0])], ['Through the ice', film(l.scenes.SINKING, 'fud', 'lake', [], [0])], ['Lofi walks off', film(null, 'fud', 'shrine', [], [0, 1], () => l.act(l.scenes.LEAVING, back))]]],
+        ['WHOLE CHAPTERS', STORY.map((c, i): Entry => [`${i + 1}. ${c.foe ? name(c.foe) : 'The market'}`, () => l.startChapter(i)])],
+        ['ONLY THE WORDS', STORY.filter((c) => c.foe).flatMap((c): Entry[] => [[`${name(c.foe!)}, before`, film(null, c.meets ?? c.foe!, c.place, words(c))], [`${name(c.foe!)}, after`, film(null, c.foe!, c.place, c.after)]])],
+        ['', [['Back to the lab', stageUp]]],
+      ];
+    },
+    Dances: () => {
+      // whoever it is about comes on by themselves: nobody has to be picked first
+      const with_ = (id: string, f: () => void) => () => { act = null; l.wish = null; who = ALL.indexOf(id); void l.ensure(id).then(() => { stageUp(); setTimeout(() => { place(); f(); }, 60); draw(); }); };
+      const steps = [['Sassy', 0], ['9mm', 1]] as const, clip = (id: string, n: string) => with_(id, () => { l.viewOf(0).preview = n; });
+      return [
+        ...ALL.filter((c) => LOOKS[c]!.dances).map((c): [string, Entry[]] => [ROSTER[c]!.name.toUpperCase(), [...steps.map(([n, k]): Entry => [`Dance: ${n.toLowerCase()}`, with_(c, () => { l.wish = k; })]), ['After a win, all of it', with_(c, () => { training.f[0].state = 'win'; training.f[0].frame = 0; })]]]),
+        ['EVERYBODY WHEN THEY WIN', l.CAST.filter((c) => !LOOKS[c]!.dances).flatMap((c): Entry[] => [[`${ROSTER[c]!.name}: win`, clip(c, 'win')], [`${ROSTER[c]!.name}: taunt`, clip(c, 'taunt')]])],
+        ['', [['Stop', () => { l.wish = null; stageUp(); }]]],
       ];
     },
     Clips: () => {
@@ -122,7 +153,7 @@ export function startLab(l: Lab) {
 
   function draw() {
     tabs.innerHTML = '';
-    for (const [i, c] of ALL.entries()) { const b = document.createElement('button'); b.textContent = ROSTER[c]!.name; b.classList.toggle('on', who === i); b.onclick = () => { who = i; act = null; stageUp(); draw(); }; tabs.append(b); }
+    for (const [i, c] of ALL.entries()) { const b = document.createElement('button'); b.textContent = ROSTER[c]!.name; b.classList.toggle('on', who === i); b.onclick = () => { who = i; act = null; l.wish = null; stageUp(); draw(); }; tabs.append(b); }
     tabs.append(Object.assign(document.createElement('span'), { style: 'flex-basis:100%' }));
     for (const t of Object.keys(TABS)) { const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', t === tab); b.onclick = () => { tab = t; draw(); }; tabs.append(b); }
     list.innerHTML = '';
@@ -159,5 +190,5 @@ export function startLab(l: Lab) {
     const bs = boxesNow();
     lines.forEach((m2, i) => { const r = bs[i]; m2.visible = boxes && !!r; if (r) { m2.position.set((r[0] + r[2]) / 2000, (r[1] + r[3]) / 2000, 0.4); m2.scale.set((r[2] - r[0]) / 1000, (r[3] - r[1]) / 1000, 1); } });
   }
-  l.tick = () => { if (!held) one(); };
+  l.tick = () => { if (!l.held) one(); };
 }

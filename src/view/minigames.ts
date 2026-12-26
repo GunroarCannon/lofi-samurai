@@ -41,7 +41,7 @@ export class MiniGame {
     hud.poster(false); l.setPaper(false);
     this.card = hud.play(GAMES[id].name, id === 'ice');
     sound.music('goofy');
-    if (id === 'draw') { stage.go('gate'); this.stand('fud'); }
+    if (id === 'draw') { stage.go('gate'); this.stand(RIVALS[0][0]); }
     else {
       l.game = createGame('lofi', 'fud'); const p = l.game.f[0]; if (id === 'ice') this.x = -0.95; p.x = this.x * 1000; p.facing = 1; l.showOnly([0]);
       stage.go(id === 'cut' ? 'market' : 'lake'); if (id === 'ice') this.newBlock();
@@ -106,7 +106,12 @@ export class MiniGame {
 
       case 'drawface': this.stand(RIVALS[e.n!]![0]); sound.play('dash', { vol: 0.5, rate: 0.5 }); this.card.call(ROSTER[RIVALS[e.n!]![0]]!.name); this.l.director.play([{ eye: [0, 0.2, 7], eye2: [0, -0.2, 5.6], look: [0, 1.1, 0], look2: [0, 1.1, 0], fov: 36, secs: 0.9, ease: 'out' }], 0, 1); break;
       // something moves, but it is not the signal
-      case 'drawtrick': sound.play('step', { vol: 0.8, rate: 0.6 }); fx.dust(V(1.5, 0.05), 14, 0); this.l.viewOf(1).bend(0.9); break;
+      case 'drawtrick':
+        if (e.n === 0) { sound.play('step', { vol: 0.8, rate: 0.6 }); fx.dust(V(1.5, 0.05), 14, 0); this.l.viewOf(1).bend(0.9); }
+        // the hand goes to the weapon, and stays there
+        else if (e.n === 1) { pose(1, '5J', 3); sound.play('blade', { vol: 0.7, rate: 1.2, pan: 0.3 }); this.l.later(0.32, () => { if (!this.done && this.l.posing(1)?.hold === 3) this.l.unpose(1); }); }
+        else { this.card.signal(true, '?'); sound.play('chime', { vol: 0.7, rate: 0.8 }); director.shake(0.15); this.l.later(0.34, () => this.card.signal(false, '?')); }
+        break;
       case 'drawsignal': this.card.signal(true); sound.bell(1); sound.slam(1, 1.4); director.kick({ z: -0.4 }); director.shake(0.3); break;
       case 'drawearly': this.card.signal(false); this.card.call('TOO EARLY'); this.strike(1); this.card.hurt(); break;
       case 'drawlost': this.card.signal(false); this.card.call('TOO SLOW'); this.strike(1); this.card.hurt(); break;

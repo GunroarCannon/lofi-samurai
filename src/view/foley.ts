@@ -45,7 +45,13 @@ export const FOLEY: Record<string, Heard[]> = {
     (s) => { s.bed('fire', 0.25, 0.8); voice(s, 2.4, 0, 'hm', 0.6); },
     (s) => { s.bed('fire', 0.4, 0.8); voice(s, 0.35, 1, 'hm', 0.8); },
   ],
-  harder: [(s) => { s.bed('fire', 0.7, 0.7); say(s, 0.2, 'rubble', 0.5, 0.7, THERE); voice(s, 0.3, 1, 'hm', 0.6, 0.8); voice(s, 0.95, 1, 'big', 1, 0.9); say(s, 1.0, 'fire', 1, 0.6, THERE); say(s, 1.5, 'rubble', 0.6, 0.8, 0); say(s, 2.2, 'plank', 0.4, 0.6, -0.4); }],
+  harder: [
+    (s) => { s.bed('fire', 0.4, 0.8); voice(s, 0.7, 0, 'hm', 0.5); },
+    (s) => { s.bed('fire', 0.55, 0.75); voice(s, 0.3, 1, 'hm', 0.8, 0.85); say(s, 0.75, 'blade', 0.6, 0.9, -0.3); },
+    (s) => { s.bed('fire', 0.55, 0.75); voice(s, 0.2, 1, 'big', 1); say(s, 0.24, 'fire', 0.8, 1.2, -0.4); say(s, 1.2, 'fire', 1, 0.7, THERE); say(s, 1.26, 'rubble', 0.8, 0.8, THERE); voice(s, 1.32, 0, 'ow', 0.5, 1.1); },
+    (s) => { s.bed('fire', 0.6, 0.75); say(s, 0.2, 'rubble', 0.35, 1.1, 0.2); voice(s, 0.6, 1, 'hm', 0.8, 0.85); },
+  ],
+  ignite: [(s) => { s.bed('fire', 0.8, 0.65); say(s, 0, 'fire', 0.9, 0.8, THERE); say(s, 0.45, 'fire', 0.9, 0.6, THERE); say(s, 0.9, 'dash', 0.8, 0.5, THERE); say(s, 2.9, 'blade', 0.4, 0.6, THERE); voice(s, 4.5, 1, 'hm', 0.9, 0.85); voice(s, 5.4, 1, 'big', 1, 0.9); voice(s, 6.5, 0, 'big', 1); say(s, 7.4, 'plank', 0.35, 0.6, -0.4); }],
   market: [(s) => { say(s, 0.4, 'shopbell', 0.35, 1, -0.5); say(s, 1.2, 'sizzle', 0.4, 1, 0.2); say(s, 2.1, 'coins', 0.35, 1, 0.5); say(s, 2.9, 'wood', 0.3, 0.7, -0.2); voice(s, 3.0, 0, 'hm', 0.55); say(s, 3.8, 'shopbell', 0.25, 0.85, 0.6); }],
   sinking: [
     (s) => { creaks(s, [0.1, 0.7, 1.2], 0.6); voice(s, 1.1, 0, 'hm', 0.7, 1.05); say(s, 1.55, 'shards', 0.5, 0.8, HERE); },

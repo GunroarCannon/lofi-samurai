@@ -21,6 +21,17 @@ export interface Shot {
   glide?: boolean;
   /** Both fighters stay in this one, whatever its numbers say. */
   pair?: boolean;
+  /** One long move instead of a line from here to there: it goes through all of these without a corner. */
+  path?: Key[];
+}
+/** Where the camera is at one moment (seconds) of a long move. */
+export interface Key { t: number; eye: [number, number, number]; look: [number, number, number]; fov?: number; roll?: number }
+/** Between the keys it neither stops nor turns a corner; at both ends it comes to rest. */
+function along(path: Key[], t: number) {
+  const all = path.map((k) => [...k.eye, ...k.look, k.fov ?? 38, k.roll ?? 0]), n = path.length - 1; let i = 0; while (i < n - 1 && path[i + 1]!.t <= t) i++;
+  const a = path[i]!.t, d = path[i + 1]!.t - a, u = Math.max(0, Math.min(1, (t - a) / d)), way = (k: number, q: number) => (k <= 0 || k >= n ? 0 : (all[k + 1]![q]! - all[k - 1]![q]!) / (path[k + 1]!.t - path[k - 1]!.t));
+  const v = all[i]!.map((p, q) => (2 * u ** 3 - 3 * u * u + 1) * p + (u ** 3 - 2 * u * u + u) * d * way(i, q) + (3 * u * u - 2 * u ** 3) * all[i + 1]![q]! + (u ** 3 - u * u) * d * way(i + 1, q));
+  return { eye: v.slice(0, 3), look: v.slice(3, 6), fov: v[6]!, roll: v[7]! };
 }
 const EASE = { out: (t: number) => 1 - (1 - t) ** 3, in: (t: number) => t ** 3, both: (t: number) => t * t * (3 - 2 * t), line: (t: number) => t };
 
@@ -98,7 +109,8 @@ export class Director {
       const px = ax + mix(s.eye[0], e2[0]) * this.dir, py = Math.max(0.16, ay + mix(s.eye[1], e2[1])), pz = az + mix(s.eye[2], e2[2]) * wide;
       const lx = ax + mix(s.look[0], l2[0]) * this.dir, ly = ay + mix(s.look[1], l2[1]), lz = az + mix(s.look[2], l2[2]);
       const fov = mix(s.fov ?? 34, s.fov2 ?? s.fov ?? 34), roll = mix(s.roll ?? 0, s.roll2 ?? s.roll ?? 0) * this.dir * this.calm;
-      if (s.glide) {
+      if (s.path) { const q = along(s.path, this.t); this.pos.set(this.ax + q.eye[0]! * this.dir, Math.max(0.16, q.eye[1]!), q.eye[2]! * wide); this.look.set(this.ax + q.look[0]! * this.dir, q.look[1]!, q.look[2]!); this.fov = q.fov; this.roll = q.roll * this.calm; }
+      else if (s.glide) {
         const g = EASE.out(Math.min(1, this.t / Math.min(s.secs, 0.28)));
         this.pos.copy(this.from.pos).lerp(new THREE.Vector3(px, py, pz), g); this.look.copy(this.from.look).lerp(new THREE.Vector3(lx, ly, lz), g);
         this.fov = this.from.fov + (fov - this.from.fov) * g; this.roll = this.from.roll + (roll - this.from.roll) * g;

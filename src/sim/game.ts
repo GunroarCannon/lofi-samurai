@@ -97,8 +97,9 @@ export interface Game {
   qteFor: number; qte: Qte | null;
 }
 export interface Qte { who: number; move: string; keys: number[]; at: number; t: number; hits: number; over: boolean }
-/** Frames before the first key, frames to press each one, and what each and all of them are worth. */
-const QTE_LEAD = 26, QTE_HIT = 34, QTE_ALL = 60;
+/** Frames the first key stands there before its clock runs, the stop after each one, and what each and all of them are worth.
+ *  The right key counts from the moment it is on the screen. For the first few frames a wrong one is only somebody still hammering. */
+const QTE_LEAD = 26, QTE_STOP = 7, QTE_SAFE = 5, QTE_HIT = 34, QTE_ALL = 60;
 export const QTE_BEAT = 50;
 
 export const STAGE_HALF = 5200;
@@ -708,11 +709,10 @@ function finish(g: Game, inputs: [number, number]) {
   g.f.forEach((f, i) => { f.prev = inputs[i]!; f.buffer = 0; f.taps = ''; });
   q.t++;
   const say = (move: string) => g.events.push({ type: 'qte', who: q.who, x: d.x, y: d.y + 1000, move, dir: p.facing });
-  if (q.t < 5) return;
   if (pressed === q.keys[q.at]) {
-    q.hits++; q.at++; q.t = 0; d.hp = Math.max(1, d.hp - QTE_HIT); p.comboDamage += QTE_HIT; p.combo++; g.hitstop = 7;
+    q.hits++; q.at++; q.t = -QTE_STOP; d.hp = Math.max(1, d.hp - QTE_HIT); p.comboDamage += QTE_HIT; p.combo++; g.hitstop = QTE_STOP;
     if (q.at >= q.keys.length) { q.over = true; say('all'); } else say('hit');
-  } else if (pressed || q.t > QTE_BEAT) { q.over = true; say('miss'); }
+  } else if ((pressed && q.t >= QTE_SAFE) || q.t > QTE_BEAT) { q.over = true; say('miss'); }
 }
 
 /** Advance one frame. Inputs are bit masks for each player. */
@@ -731,13 +731,14 @@ export function step(g: Game, inputs: [number, number]) {
     g.freeze--;
     return;
   }
+  // the keys at the end of an ultimate are heard through the stop of the one before
+  if (g.qte && !g.qte.over) { if (g.hitstop > 0) g.hitstop--; finish(g, inputs); return; }
   if (g.hitstop > 0) {
     g.hitstop--;
     // inputs still buffer during hitstop
     for (let i = 0; i < 2; i++) readInput(g, i, inputs[i]!);
     return;
   }
-  if (g.qte && !g.qte.over) { finish(g, inputs); return; }
   if (g.qte && g.f[g.qte.who]!.state !== 'attack') g.qte = null;
   const fighting = g.phase === 'fight', ranks = g.f.map(rankOf);
   for (let i = 0; i < 2; i++) {

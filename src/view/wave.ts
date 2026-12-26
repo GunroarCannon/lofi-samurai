@@ -21,7 +21,7 @@ export class Wave {
   constructor(color: string) {
     const [deep, body, thin] = Wave.tones(color);
     // his blue, but as water has it: dark and green where it is deep, almost glass where it is thin
-    const u = { uT: { value: 0 }, uLift: { value: 1 }, uLean: { value: 0 }, uInk: { value: 0 }, uDeep: { value: deep }, uBody: { value: body }, uThin: { value: thin } };
+    const u = { uT: { value: 0 }, uLift: { value: 1 }, uLean: { value: 0 }, uInk: { value: 0 }, uCut: { value: 0 }, uDeep: { value: deep }, uBody: { value: body }, uThin: { value: thin } };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 120, 48), new THREE.ShaderMaterial({
       transparent: true, side: THREE.DoubleSide, depthWrite: true, uniforms: u,
       vertexShader: /* glsl */ `
@@ -54,7 +54,7 @@ export class Wave {
           vH = a.y; vTop = a.y / max(0.05, uLift * 0.95); vN = normalize(normalMatrix * (cross(c - a, b - a) + vec3(0.0, 1e-5, 0.0))); vec4 e = modelViewMatrix * vec4(a, 1.0); vE = e.xyz; vW = a; gl_Position = projectionMatrix * e;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uT, uLift, uInk; uniform vec3 uDeep, uBody, uThin; varying vec2 vP; varying float vH, vTop; varying vec3 vN, vE, vW; ${NOISE}
+        uniform float uT, uLift, uInk, uCut; uniform vec3 uDeep, uBody, uThin; varying vec2 vP; varying float vH, vTop; varying vec3 vN, vE, vW; ${NOISE}
         float skin(vec2 q) { return fbm(vec2(q.x * 7.0 - uT * 2.1, q.y * 3.2)) + 0.45 * noise(vec2(q.x * 26.0 - uT * 4.4, q.y * 9.0)); }
         void main() {
           if (uLift < 0.05) discard;
@@ -81,7 +81,9 @@ export class Wave {
           float lump = fbm(vec2(s * 22.0 - uT * 2.4, vW.z * 9.0 + vW.y * 7.0)); vec3 white = mix(uThin * 0.75 + 0.08, vec3(0.96, 0.99, 1.0), smoothstep(-0.25, 0.75, nl + (lump - 0.5) * 1.5)); c = mix(c, white, f);
           float a = mix(mix(0.72, 0.95, smoothstep(0.1, 0.8, thick)) + fres * 0.2, 1.0, f); a *= smoothstep(0.0, 0.05, s - 0.02 * net) * smoothstep(0.0, 0.05, vH + f * 0.05 - 0.004);
           if (a < 0.02) discard;
-          gl_FragColor = vec4(mix(c, vec3(0.0015, 0.004, 0.012), uInk), mix(min(1.0, a), 1.0, uInk));
+          // printed: black like everything else, and the foam and the currents left out of the block, so the paper shows
+          vec3 block = mix(vec3(0.0015, 0.004, 0.012), vec3(0.69, 0.716, 0.687), uCut * max(smoothstep(0.52, 0.6, f), smoothstep(0.6, 0.63, stream) * (1.0 - smoothstep(0.66, 0.7, stream)) * (1.0 - hollow)));
+          gl_FragColor = vec4(mix(c, block, uInk), mix(min(1.0, a), 1.0, uInk));
           #include <colorspace_fragment>
         }`,
     }));
@@ -105,13 +107,15 @@ export class Wave {
     return [c(0.015, 0.8, 0.13), c(0.045, 0.78, 0.33), c(0.08, 0.72, 0.6)] as const;
   }
   tint(color: string) { const u = this.mesh.material.uniforms, [a, b, c] = Wave.tones(color); u.uDeep!.value.copy(a); u.uBody!.value.copy(b); u.uThin!.value.copy(c); }
+  /** In a picture of black shapes water is still water: its foam is the paper. */
+  set cut(on: boolean) { this.mesh.material.uniforms.uCut!.value = on ? 1 : 0; }
   /** `speed` along the way he faces (m/s), `high` how far off the ground he is (m). */
-  update(dt: number, x: number, facing: number, speed: number, high: number, ink: number) {
+  update(dt: number, x: number, facing: number, speed: number, high: number, ink: number, z = 0) {
     const k = 1 - Math.exp(-dt * 7), before = this.lift;
     this.phase += dt * (0.8 + Math.abs(speed) * 0.14);
     this.lift += ((high < 0 ? Math.max(0, 1 + high * 0.8) : Math.max(0, 1 - high * 1.1)) - this.lift) * k; this.lean += (THREE.MathUtils.clamp(speed / 9, -0.3, 1) - this.lean) * k;
     const u = this.mesh.material.uniforms; u.uT!.value = this.phase; u.uLift!.value = this.lift; u.uLean!.value = this.lean; u.uInk!.value = ink;
-    this.mesh.position.set(x, 0.01, 0); this.mesh.scale.set(facing, 1, 1);
+    this.mesh.position.set(x, 0.01, z); this.mesh.rotation.z = 0; this.mesh.scale.set(facing, 1, 1);
     this.throwDrops(dt, speed, Math.max(0, this.lift - before) / Math.max(dt, 1e-3)); this.spray.visible = this.puffs.visible = ink < 0.5;
     // he is still under the water: nothing shows until he comes up
     if (high < -1.2) { this.lift = 0; this.mesh.scale.setScalar(1e-4); }

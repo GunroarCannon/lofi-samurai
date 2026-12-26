@@ -16,6 +16,8 @@ export interface Chapter {
   /** Both are alight from the first moment, and nobody waits for a page with names on it. */ ablaze?: boolean;
   /** What the music makes of it: nobody can take this one seriously, or it is no joke at all. */ mood?: 'goofy' | 'doom';
   before: Line[]; after: Line[];
+  /** Said instead of `before` when everybody has been alight since the first chapter (full aura). */ lit?: Line[];
+  /** Nothing comes between the last word of this chapter and the next one: no walk, no black. */ straight?: boolean;
   /** The picture cuts to black and only this is there. */ card?: string;
   /** A small game on the way to the next chapter, and what happens when it is over. */ play?: GameId; falls?: boolean;
 }
@@ -87,7 +89,7 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   {
-    foe: 'walrus', level: 1.2, play: 'draw',
+    foe: 'walrus', level: 1.2,
     before: [
       ['lofi', 'What happened? I fell through the lake.'],
       ['walrus', "No kidding. That's why I put the ring here."],
@@ -142,12 +144,21 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   {
-    foe: 'fomo', meets: 'fud', open: 'again', place: 'gate', level: 1.8, bars: 1, mood: 'goofy', card: 'Fud was quickly transported to the hospital.',
+    foe: 'fomo', meets: 'fud', open: 'again', place: 'gate', level: 1.8, bars: 1, mood: 'goofy', play: 'draw', card: 'Fud was quickly transported to the hospital.',
     before: [
       ['lofi', 'You again'],
       ['fud', 'I...will not lose ...again...'],
       ['*', 'green'],
       ['fomo', 'ULTrAAa inStiNnNCCCCttt!!!'],
+      ['lofi', 'Wrong color'],
+    ],
+    lit: [
+      ['lofi', 'You again'],
+      ['fud', 'I...will not lose ...again...'],
+      ['*', 'green'],
+      ['fomo', 'ULTrAAa inStiNnNCCCCttt!!!'],
+      ['lofi', 'You were already glowing.'],
+      ['fomo', 'NOT GREEN!!!'],
       ['lofi', 'Wrong color'],
     ],
     after: [
@@ -160,7 +171,7 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   {
-    foe: 'tryhard', level: 2,
+    foe: 'tryhard', level: 2, straight: true,
     before: [
       ['tryhard', 'Ten thousand cuts a day. The whole time you slept.'],
       ['lofi', 'Why?'],
@@ -175,11 +186,18 @@ export const WHOLE_STORY: Chapter[] = [
     ],
   },
   {
-    foe: 'harder', level: 2.1, bars: 2, ablaze: true, mood: 'doom',
+    foe: 'harder', meets: 'tryhard', open: 'harder', level: 2.1, bars: 2, ablaze: true, mood: 'doom',
     before: [
       ['harder', "I've been holding back."],
       ['lofi', 'Me too.'],
       ['harder', "Then let's both stop."],
+      ['*', 'both'],
+    ],
+    lit: [
+      ['harder', 'You thought that was my full aura?'],
+      ['lofi', 'You were on fire.'],
+      ['harder', 'That was the pilot light.'],
+      ['lofi', 'I was half asleep.'],
       ['*', 'both'],
     ],
     after: [

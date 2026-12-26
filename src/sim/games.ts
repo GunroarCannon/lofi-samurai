@@ -6,7 +6,7 @@ export type GameId = 'cut' | 'ice' | 'draw';
 export const GAMES: Record<GameId, { name: string; how: string; touch: string }> = {
   cut: { name: 'FRUIT', how: 'J cuts high. K cuts low. Leave the bombs.', touch: 'Top right cuts high. Bottom right cuts low. Leave the bombs.' },
   ice: { name: 'ICE', how: 'Strike when the mark crosses the crack.', touch: 'Tap when the mark crosses the crack.' },
-  draw: { name: 'STANDOFF', how: 'Wait for the signal. Then draw.', touch: 'Wait for the signal. Then tap.' },
+  draw: { name: 'STANDOFF', how: 'Wait for the red ! and only that one. Then draw.', touch: 'Wait for the red ! and only that one. Then tap.' },
 };
 export interface Beat { type: string; /** Which thing, which rival, how many. */ n?: number; high?: boolean; bomb?: boolean; x?: number; ms?: number }
 export interface Play { readonly id: GameId; score: number; lives: number; over: boolean; /** Ticks left on the clock, if there is one. */ left: number | null; events: Beat[]; tick(high: boolean, low: boolean): void }
@@ -73,12 +73,15 @@ export class IceGame implements Play {
   }
 }
 
-/** Ticks each rival needs to draw. */
-export const RIVALS = [['fud', 36], ['blub', 30], ['sudeng', 26], ['walrus', 22], ['bear', 21], ['blast', 20], ['tryhard', 19]] as const;
+/** Ticks each rival needs to draw. Everybody he has beaten on the way up, once more, and last the copy Walrus keeps of himself:
+ *  it has seen every one of these. (Fud is in hospital by then, and Try-Hard waits behind the gate.) */
+export const RIVALS = [['blub', 23], ['sudeng', 21], ['bear', 20], ['walrus', 19], ['blast', 18], ['backup', 17]] as const;
+/** What a rival does to make him draw too soon: a stamp, a hand that twitches, or a sign that is not the sign. */
+export const TRICKS = 3;
 export class DrawGame implements Play {
   readonly id = 'draw'; score = 0; lives = 3; over = false; left = null; events: Beat[] = [];
   rival = 0; /** Best time so far, in milliseconds. */ best = 0;
-  private r; private phase: 'still' | 'draw' | 'rest' = 'rest'; private t = 70; private trick = 0; private next = 0;
+  private r; private phase: 'still' | 'draw' | 'rest' = 'rest'; private t = 70; private tricks: number[] = []; private next = 0;
   constructor(seed = 1) { this.r = dice(seed); }
   tick(high: boolean, low: boolean) {
     this.events = []; if (this.over) return;
@@ -86,12 +89,14 @@ export class DrawGame implements Play {
     if (this.phase === 'rest') {
       if (--this.t > 0) return;
       if (this.next >= RIVALS.length || this.lives <= 0) { this.over = true; this.events.push({ type: 'over' }); return; }
-      this.rival = this.next; this.phase = 'still'; this.t = Math.round(90 + this.r() * 210); this.trick = this.rival > 0 && this.r() < 0.6 ? Math.round(this.t * (0.35 + this.r() * 0.3)) : 0;
+      this.rival = this.next; this.phase = 'still'; this.t = Math.round(80 + this.r() * 250);
+      // the first one is honest. After him one, two, three of them, never in the last half second: that would be luck, not nerve
+      this.tricks = []; for (let k = Math.min(3, Math.floor(this.r() * (this.rival + 1) * 0.9 + 0.35)) * (this.rival ? 1 : 0), at = this.t - 25; k > 0; k--) { at -= Math.round(this.r() * 70); if (at < 30) break; this.tricks.push(at + 0); at -= 34; }
       this.events.push({ type: 'face', n: this.rival }); return;
     }
     if (this.phase === 'still') {
       if (press) { this.lives--; this.events.push({ type: 'early', n: this.rival }); this.phase = 'rest'; this.t = 110; return; }
-      if (this.trick && this.t === this.trick) this.events.push({ type: 'trick' });
+      if (this.tricks.includes(this.t)) this.events.push({ type: 'trick', n: Math.floor(this.r() * TRICKS) });
       if (--this.t <= 0) { this.phase = 'draw'; this.t = 0; this.events.push({ type: 'signal' }); }
       return;
     }
