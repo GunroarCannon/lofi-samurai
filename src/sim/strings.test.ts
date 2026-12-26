@@ -77,6 +77,15 @@ describe('heavy, both together, and every direction', () => {
   it('up held after a throw goes after them, and tapping light keeps them up there', () => {
     for (const char of ['lofi', 'fud', 'sudeng', 'blast']) { const g = ready(char, 800); let best = 0; for (let i = 0; i < 200; i++) { step(g, [(i < 60 ? UP : 0) | (i < 4 ? ATK : i > 34 && i % 9 < 3 ? ATK : 0), 0]); best = Math.max(best, g.f[0].combo); } expect(best, char).toBeGreaterThan(4); }
   });
+  for (const char of ['lofi', 'fud', 'tryhard', 'blub', 'sudeng', 'walrus', 'blast', 'bear']) it(`${char}: after a throw, heavy after heavy up there is three different cuts and a slam, with up held or not; with down it slams at once`, () => {
+    const after = (dir: number) => { const g = ready(char, 800), hit: string[] = []; g.f[1].hp = 100000; for (let i = 0; i < 170; i++) { const y = g.f[0].y > 0; step(g, [(y ? dir : i < 60 ? UP : 0) | (i < 4 ? ATK : y && i % 8 < 3 ? SPC : 0), 0]); for (const e of g.events) if (e.type === 'hit' && e.who === 0 && e.move!.startsWith('j')) hit.push(e.move!); } return hit; };
+    expect(after(0).slice(0, 4)).toEqual(['jKA', 'jPOP', 'jKC', 'jK']); expect(after(UP).slice(0, 3)).toEqual(['jKA', 'jPOP', 'jKC']); expect(after(DOWN)[0]).toBe('jK');
+  });
+  for (const char of ['lofi', 'fud', 'tryhard', 'blub', 'sudeng', 'walrus', 'blast', 'bear']) it(`${char}: up and a heavy, then heavy again and again, goes after them and never repeats the throw`, () => {
+    for (const how of ['held', 'tapped', 'let go']) for (const every of [8, 14]) { const g = ready(char, 800), seen: string[] = []; g.f[1].hp = 100000;
+      for (let i = 0; i < 230; i++) { const t = i % every < 3; step(g, [(how === 'held' || (how === 'tapped' && t) || i < 6 ? UP : 0) | (t ? SPC : 0), 0]); for (const e of g.events) if (e.type === 'hit' && e.who === 0) seen.push(e.move!); }
+      expect(seen.slice(0, 5), `${how} ${every}`).toEqual([char === 'fud' ? '8K' : 'POP', 'jKA', 'jPOP', 'jKC', 'jK']); }
+  });
   it('two thumbs a few frames apart still count, and too little frost never eats the press', () => {
     expect(together(0, 3, 3000)).toContain('L'); expect(together(DOWN, 0, 1000)).toContain('L6'); expect(together(0, 0, 0).length).toBeGreaterThan(0);
   });
@@ -158,14 +167,14 @@ describe('parry', () => {
 });
 
 describe('no spamming', () => {
-  it('hammering light lands eight and no more: they land on their feet, and he is still out of breath', () => {
-    for (const char of ['lofi', 'fud', 'blub', 'sudeng', 'walrus', 'tryhard', 'blast', 'bear']) for (const every of [4, 6, 9]) for (const lean of [0, RIGHT]) {
-      const g = ready(char); let best = 0, punish = 0; g.f[1].hp = 100000;
-      for (let i = 0; i < 700; i++) { g.f[0].style = 1000; step(g, [(i % every ? 0 : ATK) | lean, 0]); best = Math.max(best, g.f[0].combo); if (g.f[0].state === 'recoil' && g.f[1].y === 0 && ['land', 'idle'].includes(g.f[1].state)) punish++; }
-      expect(best, `${char} every ${every}`).toBe(8); expect(punish, `${char} every ${every}`).toBeGreaterThan(10);
+  it('hammering light has no limit of its own and nobody loses his breath over it', () => {
+    for (const char of ['lofi', 'sudeng', 'blast']) for (const lean of [0, RIGHT]) {
+      const g = ready(char); let best = 0; g.f[1].hp = 100000;
+      for (let i = 0; i < 700; i++) { g.f[0].style = 1000; step(g, [(i % 6 ? 0 : ATK) | lean, 0]); best = Math.max(best, g.f[0].combo); expect(g.events.some((e) => e.type === 'spent')).toBe(false); }
+      expect(best, char).toBeGreaterThan(8);
     }
   });
-  it('forward and a heavy, over and over, is the same: eight at most, and then he has to stand there', () => {
+  it('forward and a heavy, over and over, lands eight at most, and then he has to stand there', () => {
     for (const char of ['lofi', 'fud', 'blub', 'sudeng', 'walrus', 'tryhard', 'blast', 'bear']) for (const every of [4, 6, 9]) {
       const g = ready(char); let best = 0, punish = 0, row = 0, most = 0; g.f[1].hp = 100000;
       for (let i = 0; i < 900; i++) {

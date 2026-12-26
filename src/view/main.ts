@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import './ui.css';
 import { Drill, PARTNER, partner } from '../dojo';
 import { Lesson, STEPS } from '../lesson';
-import { CpuBrain, cpuInput, newBrain } from '../sim/cpu';
+import { SEEN, CpuBrain, cpuInput, newBrain } from '../sim/cpu';
 import { Fighter, Game, GameEvent, QTE_BEAT, STAGE_HALF, WAY_OUT, createGame, moveOf, step } from '../sim/game';
 import { ATK } from '../sim/input';
 import { ROSTER, moveLength } from '../sim/moves';
@@ -563,7 +563,7 @@ function runResult(g: Game, won: boolean) {
 /** Who the next fight is against. */
 let against: 'cpu' | 'arcade' | 'local' | 'online' | 'dojo' = 'cpu';
 /** The two games must be the same game. */
-const RULES = fingerprint(JSON.stringify([ROSTER, 'eight drills and no more, guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches, up and a cut may come a little apart, the host says how far ahead, both choose in sight of each other, a key at the end of an ultimate counts from the moment it is shown, eight light cuts and no more, a short throw, up held goes after them']));
+const RULES = fingerprint(JSON.stringify([ROSTER, 'eight drills and no more, heavies in the air, a late parry, guards cost nothing, no leash, full aura, a parry is a later swing, numbered rematches, up and a cut may come a little apart, the host says how far ahead, both choose in sight of each other, a key at the end of an ultimate counts from the moment it is shown, eight light cuts and no more, a short throw, up held goes after them']));
 interface Room { link: Link; code: string; lock: Lockstep | null; mine: string | null; theirs: string | null; /** Where they are looking on the fighter page, and whether the two of you are on it. */ look: number; picks: boolean; /** With a stranger from the lobby: nobody else knows this room. */ chance: boolean; again: [boolean, boolean]; /** Which match this is: both count along. */ n: number }
 let room: Room | null = null;
 function leave() { room?.link.close(); room = null; next = null; you = 0; against = 'cpu'; }
@@ -1143,6 +1143,11 @@ function onEvent(e: GameEvent) {
       if (name && !m.cost) hud.say(e.who, name);
       // not with every cut: a fight is not a conversation
       if (!m.cost && Math.random() < (m.fx || m.damage > 60 ? 0.8 : 0.34)) cry(e.who, 'go', m.fx ? 0.85 : 0.6);
+      // a slow blade says so before it comes: a star on its tip and a ring, and whoever answers it now turns it aside
+      if (!m.cost && !m.travel && !m.counter && m.startup >= SEEN && game.f[e.who as 0 | 1].y === 0 && Math.abs(game.f[0].x - game.f[1].x) < 3400) {
+        const v = viewOf(e.who); later(0.03, () => { if (mode !== 'fight') return; const tip = v.bladeTip.clone(); tip.z += 0.3; for (const [w, h, turn] of [[2.1, 0.2, 0.2], [0.2, 1.7, 0.12], [0.8, 0.8, 0]] as const) fx.ink(turn ? 'slash' : 'ring', tip, w, h, turn, 0.26, '#ffffff'); fx.glow(tip, '#ffffff', 26, 6); });
+        if (e.who !== you || bout.kind === 'local') sound.play('chime', { vol: 0.55, rate: 1.9, pan });
+      }
       if (m.fx && !m.cost) { viewOf(e.who).ghosts.stamp(0.35); viewOf(e.who).bend(0.86); }
       break;
     }

@@ -96,7 +96,7 @@ function route(g: Game, me: number, b: CpuBrain): number | null {
     // too far below them to reach: up once more, as soon as he stops rising
     if (o.y - p.y > 1000) return !p.airJumped && p.vy < 40 ? tap(UP) : 0;
     if (dist > 1500 || p.y - o.y > 1000) return null;
-    if (!cut || p.airCuts >= 3) return !p.airJumped && o.juggle < 9 && o.y > p.y - 150 ? tap(UP) : cut ? tap(SPC) : null;
+    if (!cut || p.airCuts >= 3) return !p.airJumped && o.juggle < 9 && o.y > p.y - 150 ? tap(UP) : cut ? tap(SPC | DOWN) : null;
     return tap(p.airCuts === 1 && o.vy < 0 ? UP | SPC : ATK);
   }
   if (!m) return null;
@@ -155,13 +155,17 @@ function hop(g: Game, dir: number): number[] {
   out.push(rand(g, 4) ? ATK : SPC, 0); return out;
 }
 
+/** A blade that takes this long can be seen coming. Turning a quicker one is a guess, for a computer as for anybody. */
+export const SEEN = 11;
 export function cpuInput(g: Game, me: number, b: CpuBrain): number {
   const p = g.f[me]!, o = g.f[1 - me]!;
   if (g.phase !== 'fight') { b.queue.length = 0; return 0; }
+  // turning a blow that has already landed is for people
+  if (g.late?.who === me) return 0;
   const dist = Math.abs(o.x - p.x);
   // it can read a blade in the air whatever it was planning, and swing into it a moment later: one chance per swing
   const seen = moveOf(o);
-  if (seen && !seen.counter && dist < 2600 + (seen.travel ?? 0) * 10 && o.frame === seen.startup - 4 && p.y === 0 && p.cool === 0 && !seen.cost && p.state !== 'attack' && rand(g, 100) < (b.master ? (heavySet(p.char) ? 60 : 34) : Math.max(0, b.level - 3) * 3) + ((b.counters[o.move] ?? 0) > 5 ? b.level : 0)) { b.queue = [0, 0]; b.hold = 0; return ATK; }
+  if (seen && !seen.counter && dist < 2600 + (seen.travel ?? 0) * 10 && o.frame === seen.startup - 4 && p.y === 0 && p.cool === 0 && !seen.cost && p.state !== 'attack' && rand(g, 100) * (seen.startup < SEEN ? 4 : 1) < (b.master ? (heavySet(p.char) ? 60 : 34) : Math.max(0, b.level - 3) * 3) + ((b.counters[o.move] ?? 0) > 5 ? b.level : 0)) { b.queue = [0, 0]; b.hold = 0; return ATK; }
   // or get its guard up, whatever it was doing: again one chance per swing
   if (seen && !seen.counter && dist < 2400 + (seen.advance ?? 0) * 8 + (seen.travel ?? 0) * 10 && o.frame === 3 && p.y === 0 && p.state !== 'attack' && rand(g, 100) < Math.min(b.master ? (heavySet(p.char) ? 99 : 94) : 88, 10 + b.level * 9 + ((b.counters[o.move] ?? 0) > 5 ? 10 : 0))) {
     const away = toward((-p.facing) as 1 | -1);
@@ -174,7 +178,7 @@ export function cpuInput(g: Game, me: number, b: CpuBrain): number {
   if (g.hitstop === 0 && p.y > 0 && o.y > 0 && o.state === 'airHit' && (p.state === 'air' || (p.state === 'attack' && p.landed)) && dist < 1500 && rand(g, 100) < 46 + b.level * 4) {
     b.hold = 0; b.queue = [0, 0];
     if (o.y - p.y > 800) return p.airJumped ? 0 : UP;
-    if (p.y - o.y < 900) return o.juggle > 5 || p.airCuts > 3 ? SPC : ATK;
+    if (p.y - o.y < 900) return o.juggle > 5 || p.airCuts > 3 ? SPC | DOWN : ATK;
   }
   if (b.queue.length) return b.queue.shift()!;
   const fwd = toward(p.facing), back = toward((-p.facing) as 1 | -1);

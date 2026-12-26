@@ -34,7 +34,7 @@ Sui testnet package: `0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb
 | Heavy or special, with any direction | K | Y / △ | A2, or flick it |
 | Super | J and K together | X and Y together | A1 and A2 together |
 | Block | hold away | hold away | hold away |
-| Parry | attack just after they do | the same | the same |
+| Parry | attack once when their weapon flashes | the same | the same |
 
 On a phone the left thumb can also be a joystick or a D-pad: CONTROLS in the main menu.
 

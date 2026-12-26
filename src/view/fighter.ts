@@ -190,6 +190,8 @@ const FORK_STRIKES: Record<string, Strike> = {
   RUSH: { ...STAB, pitch: 0.15 }, CROSS: { ...STAB, pitch: 0.25 }, SWALLOW: { ...THRUST, pitch: -0.5, yaw: 1 }, HEAVEN: { ...THRUST, pitch: -0.9, yaw: 1 }, MOON: { clip: 'jJ~great-sword-jump-attack-from-run', at: 0.56, pitch: 0.5, flip: 1 }, LATE: { clip: 'L~great-sword-downward-slash', at: 0.54, pitch: 0.2 },
   IAI: { ...THRUST, pitch: 0.7 }, REPLY: { ...STAB, yaw: 1, pitch: 0.2 }, KK: { clip: 'K~left-to-right-spin-attack-with-axe', at: 0.35, yaw: 2 }, KKK: { clip: '5JJJ~great-sword-power-slash', at: 0.45, flip: 1 }, SLIDE: { ...STAB, pitch: 1.0 }, L6: { ...STAB, pitch: 1.0, roll: 4 },
 };
+/** Heavies in the air are swung like the light ones. */
+const SAME: Record<string, string> = { jKA: 'j5J', jPOP: 'j8J', jKC: 'j4J' };
 const OWN: Record<string, Record<string, Strike | null>> = { fud: FUD_STRIKES, dummy: FUD_STRIKES, sudeng: HAMMER_STRIKES, walrus: FIST_STRIKES, bear: BEAR_STRIKES, blast: BLAST_STRIKES, blub: FORK_STRIKES,
   // second forms: the few buttons that do something else
   fomo: { ...FUD_STRIKES, '5K': { ...THRUST, pitch: 0.6, roll: 2 } }, deep: { ...FORK_STRIKES, '5K': FORK_STRIKES['8K']!, '8K': { clip: '2J~great-sword-low-slash', at: 0.51, pitch: 0.2 } },
@@ -689,9 +691,9 @@ export class FighterView {
         const m = moveOf(p);
         if (!m) break;
         // whatever the move was going to look like: whoever is in the cockpit sits
-        const own = this.seat ? SIT : OWN[p.char]?.[p.move];
+        const own = this.seat ? SIT : OWN[p.char]?.[SAME[p.move] ?? p.move];
         const turn = Math.min(1, Math.max(0, (p.frame - m.startup * 0.25) / (m.startup * 0.75 + Math.min(m.active, 40) + m.recovery * 0.3))), eased = turn * turn * (3 - 2 * turn) * Math.PI * 2;
-        const s = own === undefined ? STRIKES[p.move] : own;
+        const s = own === undefined ? STRIKES[SAME[p.move] ?? p.move] : own;
         key = s && this.has(s.clip) ? s.clip : this.pick(m.clip, '5J');
         const L = len(key), hit = L * (s?.at ?? IMPACT), way = s?.reverse ? -1 : 1;
         const room = s?.reverse ? [L - hit, hit] : [hit, L - hit];

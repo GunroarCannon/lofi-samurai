@@ -39,7 +39,7 @@ const FREE = ['idle', 'walkF', 'walkB', 'crouch', 'parry', 'block'], BEAT = 30;
 /** Learning to parry: tick, tick, now. The same cut on the same beat every time, so the hands can learn it. */
 export class Drill {
   view: DrillView = { beat: 0, note: '', row: 0, best: 0 };
-  private clock = -40; private early = false; private held = false;
+  private clock = -40; private early = false; private held = false; private landed = false;
   /** Their buttons for this frame, before it is played. `mine` are the player's. */
   foe(g: Game, mine: number): number {
     const me = g.f[1], you = g.f[0], v = this.view, swing = !!(mine & (ATK | SPC)), press = swing && !this.held; this.held = swing;
@@ -61,9 +61,11 @@ export class Drill {
   watch(g: Game): boolean {
     const v = this.view; if (this.clock <= 0) return false;
     const done = (note: string, good = false) => { v.note = note; v.beat = 0; v.row = good ? v.row + 1 : 0; v.best = Math.max(v.best, v.row); this.clock = -70; return true; };
+    // one that has landed can still be turned, for a moment
+    if (this.landed && !g.late && !g.events.some((e) => e.type === 'parry')) { this.landed = false; return done(this.early ? 'Too early' : 'Too late'); }
     for (const e of g.events) {
-      if (e.type === 'parry' && e.who === 0) return done('Parried', true);
-      if (e.type === 'hit' && e.who === 1) return done(this.early ? 'Too early' : 'Too late');
+      if (e.type === 'parry' && e.who === 0) { this.landed = false; return done('Parried', true); }
+      if (e.type === 'hit' && e.who === 1) { if (g.late) { this.landed = true; continue; } return done(this.early ? 'Too early' : 'Too late'); }
       if (e.type === 'block' && e.who === 1) return done('Blocked. Swing instead');
       if ((e.type === 'hit' && e.who === 0) || e.type === 'clash') return done('Too early');
     }

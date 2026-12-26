@@ -35,3 +35,22 @@ describe('answers', () => {
   });
   it('holding away is what guards here', () => expect(LEFT * 2).toBe(8));
 });
+describe('somebody with ordinary eyes and thumbs', () => {
+  /** He waits, sees them begin, and presses this many frames later. */
+  const answer = (who: string, foe: number, after: number, before = 0) => {
+    const g = createGame('lofi', who, 7, true); g.phase = 'fight'; g.wild = false; g.f[0].x = -400; g.f[1].x = 400; const hp = g.f[0].hp; let from = -1, turned = false;
+    for (let i = 0; i < 110; i++) { step(g, [(from >= 0 && i >= from + after && i < from + after + 3) || (i >= 34 - before && i < 36 - before && before) ? ATK : 0, i >= 40 && i < 43 ? foe : 0]); if (from < 0 && g.events.some((e) => e.type === 'start' && e.who === 1)) from = i; if (g.events.some((e) => e.type === 'parry' && e.who === 0)) turned = true; }
+    return { turned, whole: g.f[0].hp === hp };
+  };
+  for (const who of ALL.filter((c) => c !== 'blast' && c !== 'fud')) it(`parries the heavy of ${who} a quarter of a second after it begins, and loses nothing`, () => { for (const after of [13, 15, 17]) expect(answer(who, SPC, after), `${after}`).toEqual({ turned: true, whole: true }); });
+  it('after being knocked down and getting up again, a late press still turns the next one', () => {
+    const g = createGame('lofi', 'sudeng', 7, true); g.phase = 'fight'; g.wild = false; g.f[0].x = -400; g.f[1].x = 400; const seen: string[] = [];
+    for (let i = 0; i < 700; i++) { if (i === 400) { g.f[0].x = -400; g.f[1].x = 400; } step(g, [i >= 425 && i < 428 ? ATK : 0, (i >= 10 && i < 13) || (i >= 402 && i < 405) ? SPC : 0]); seen.push(...g.events.filter((e) => ['hit', 'parry'].includes(e.type)).map((e) => e.type + e.who)); }
+    expect(seen).toEqual(['hit1', 'hit1', 'parry0']);
+  });
+  it('not half a second after, and not by hammering', () => {
+    expect(answer('lofi', SPC, 34).turned).toBe(false);
+    const g = createGame('lofi', 'lofi', 7, true); g.phase = 'fight'; g.wild = false; g.f[0].x = -400; g.f[1].x = 400; g.f[0].cool = 0; let late = 0;
+    for (let i = 0; i < 60; i++) { g.f[0].sinceA = 3; step(g, [0, i > 10 && i < 13 ? SPC : 0]); if (g.late) late++; } expect(late).toBe(0);
+  });
+});

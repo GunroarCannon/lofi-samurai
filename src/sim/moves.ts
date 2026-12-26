@@ -128,7 +128,7 @@ function STRINGS(power: number, shorter: number): Record<string, Move> {
 function named(...n: string[]): Str[] {
   return [
     { keys: 'aaa', move: '5JJJ', name: n[0]!, note: 'Launches. Needs one mark of style.' },
-    { keys: 'aaaa', move: 'RUSH', name: n[1]!, note: 'Two marks. Eight light hits, then he is out of breath.' },
+    { keys: 'aaaa', move: 'RUSH', name: n[1]!, note: 'Two marks. Keep tapping for more hits.' },
     { keys: 'aa_a', move: 'LATE', name: n[2]!, note: 'Pause before the third tap. Floor bounce.' },
     { keys: 'aja', move: 'SWALLOW', name: n[3]!, note: 'Carries both into the air.' },
     { keys: 'ajaa', move: 'MOON', name: n[4]!, note: 'Air slam after the rise. One mark.' },
@@ -359,6 +359,10 @@ for (const f of Object.values(ROSTER)) {
   // whoever jumps after somebody still has his thumb on up: the first cut has to reach them beside him too, not only over his head
   f.moves.j8J = { ...over, box: { x: -200, y: -100, w: over.box.w + 100, h: over.box.h + 800 } };
   f.moves.jPOP = { ...over, startup: over.startup + 1, damage: Math.round(over.damage * 1.25), hitstop: 12, box: { x: -250, y: -100, w: over.box.w + 300, h: over.box.h + 900 }, launch: { vx: 12, vy: 84 } };
+  // the other two heavies up there: a wide one across, and one that goes all the way round
+  const flat = f.moves.j5J!, air = { x: -250, y: -300, w: flat.box.w + 350, h: flat.box.h + 700 };
+  f.moves.jKA = { ...flat, startup: flat.startup + 1, damage: Math.round(flat.damage * 1.25), hitstop: 12, box: air };
+  f.moves.jKC = { ...flat, startup: flat.startup + 2, damage: Math.round(flat.damage * 1.4), hitstop: 14, trail: 'spin', box: { ...air, x: -600, w: air.w + 400 } };
 }
 /** Everybody jumps like it is a film. */
 for (const f of Object.values(ROSTER)) f.jumpV = Math.round(f.jumpV * 1.26);

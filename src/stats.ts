@@ -20,7 +20,7 @@ export function count(s: Stats, events: GameEvent[], you: number) {
     if (e.type === 'start' && mine) s.strokes++;
     else if (e.type === 'super' && mine) s.supers++;
     else if (e.type === 'hit') { if (mine) { s.hits++; s.dealt += e.damage ?? 0; } else s.taken += e.damage ?? 0; }
-    else if (e.type === 'parry' && mine) s.parries++;
+    else if (e.type === 'parry' && mine) { s.parries++; s.taken -= e.damage ?? 0; }
     else if (e.type === 'ko' && mine) s.kos++;
   }
 }
