@@ -441,8 +441,8 @@ function softness(b: Bout) {
   const nth = b.kind === 'story' ? STORY.slice(0, b.chapter).filter((c) => c.foe).length : 9;
   return 100 + Math.max(hard(b.kind === 'story') === HARD[0] ? 20 : 0, [25, 18, 12][nth] ?? 0);
 }
-function askHard(next: () => void, story = false) {
-  blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
+function askHard(next: () => void, story = false, back = openStory) {
+  up = back; blank(); mode = 'pick'; hero('lofi', 2.25); black = true;
   hud.sheet('DIFFICULTY', HARD.slice(0, story ? AURA + 1 : AURA).map((h, i) => ({ label: h.label, note: i === AURA && !auraOpen() ? LOCKED : h.note, spark: h.spark && auraOpen(), saint: 'saint' in h, locked: i === AURA && !auraOpen(), run: () => { keep.set('hard', String(i)); sound.pick(); sound.slam(1, 1.1 - i * 0.16); go('shatter', () => taught(next), [0.7, 0.4]); } })), (i) => { pose(0, ...([['4J', 9], ['5J', 7], ['REPLY', 5], ['5K', 18], ['8J', 9]] as [string, number][])[i]!); sound.swing(true); director.shake(0.15 + i * 0.2); }, hardness(story));
 }
 
@@ -508,7 +508,7 @@ function pickThis() {
   if (s.at.some((k) => k < 0)) return;
   const [you, who] = s.at.map((k) => CAST[k]!) as [string, string]; pose(1, 'REPLY', 5); s.done = true;
   if (against === 'dojo') { later(0.5, () => go('cut', () => { bout = { kind: 'dojo', you, foe: who, level: 0 }; withThem([you, who], toFight); })); return; }
-  later(0.5, () => go('cut', () => askPlace((place) => { if (against === 'local') toVs({ kind: 'local', you, foe: who, level: 0, place }); else askHard(() => toVs({ kind: 'versus', you, foe: who, level: 1.4, place })); })));
+  later(0.5, () => { const places = () => askPlace((place) => { if (against === 'local') toVs({ kind: 'local', you, foe: who, level: 0, place }); else askHard(() => toVs({ kind: 'versus', you, foe: who, level: 1.4, place }), false, places); }); go('cut', places); });
 }
 function pickKey(code: string) {
   const s = picking!; if (wipe.busy) return;
@@ -1001,10 +1001,13 @@ controls.onKey = (code, key) => {
     if (over) { if (paused) resume(); else if (spar) spar(false); else { hud.resume(); controls.reset(); sound.page(); } }
     else if (mode === 'fight') pause();
     else if (bound()) askLeave();
-    else if (mode === 'menu') go('dive', () => toTitle(true)); else if (mode === 'pick') { if (picking?.side) go('cut', () => toSelect(0)); else if (picking) { const from = { cpu: 'VERSUS', arcade: 'ARCADE', local: 'TWO PLAYERS', online: 'TWO PLAYERS', dojo: '' }[against]; go('brush', () => (from ? toFights(from) : toTraining('DOJO'))); } else go('brush', up); } else if (mode === 'where') go('brush', () => toSelect());
+    // one step back, and never further: a page that has a line for it knows best where that is
+    else if (!playing && mode !== 'talk' && hud.wayBack('BACK', ...(mode === 'result' && bout.kind !== 'online' ? ['FIGHTERS'] : []))) { if (!wipe.busy) void hud.wayBack('BACK', 'FIGHTERS')!.run(); }
+    else if (mode === 'menu') go('dive', () => toTitle(true)); else if (mode === 'pick') { if (picking?.side) go('cut', () => toSelect(0)); else if (picking) { const from = { cpu: 'VERSUS', arcade: 'ARCADE', local: 'TWO PLAYERS', online: 'TWO PLAYERS', dojo: '' }[against]; go('brush', () => (from ? toFights(from) : toTraining('DOJO'))); } else go('brush', up); } else if (mode === 'where') go('brush', () => toSelect(1));
     else if (mode === 'play' || mode === 'wall') { const next = played?.next; playing = (playing?.dispose(), null); if (next) go('shatter', next); else go('brush', () => toGames()); }
     else if (mode === 'talk' && talking) { const t = talking; talking = null; acting = null; t.then(); }
     else if (mode === 'talk' && acting) acting.skip();
+    else if (mode === 'rite' && hud.wayBack('MAIN MENU')) go('brush', () => toFriends());
     else if (mode === 'result' || mode === 'rite') go('brush', () => toMenu());
     return true;
   }

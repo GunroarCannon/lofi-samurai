@@ -675,6 +675,8 @@ export class Hud {
     return (text: string, sub: string) => { if (b.textContent !== text) { b.textContent = text; e.classList.toggle('found', text === 'FOUND ONE'); } if (n.textContent !== sub) { n.textContent = sub; if (sub) gsap.fromTo(n, { scale: 1.25 }, { scale: 1, duration: 0.3, ease: 'back.out(3)' }); } };
   }
   /** Does the open page say BACK itself? */
+  /** The line that leads one step back, if this page has one. */
+  wayBack(...names: string[]) { for (const n of names) { const it = this.items?.list.find((i) => i.label === n && !i.locked); if (it) return it; } return null; }
   get goesBack() { return !!this.items?.list.some((i) => i.label === 'BACK'); }
   get overlayOpen() { return !!this.over; }
   /** What the open overlay asks. */

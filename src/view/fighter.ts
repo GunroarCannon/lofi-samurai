@@ -490,8 +490,15 @@ export class FighterView {
     this.root.updateMatrixWorld(true);
     // whatever part of a foot carries him, heel first and toes last: how far it goes back in each fortieth of the clip
     if (!this.feet.length) return;
-    const went = Array.from({ length: n }, (_, i) => { const a = soles[i]!, b = soles[i + 1]!; let k = 0; for (let q = 1; q < a.length; q++) if (a[q]![0] + b[q]![0] < a[k]![0] + b[k]![0]) k = q; return a[k]![1] - b[k]![1]; });
-    const all = went.reduce((q, d) => q + d, 0), way = Math.sign(all) || 1, mean = Math.abs(all) / n, road = [0]; for (const d of went) road.push(road.at(-1)! + Math.max(mean * 0.12, d * way));
+    // a part is down when it is near the lowest it ever gets in this clip, whatever the shape of the foot; low and going back is a step forwards
+    const parts = this.feet.map((_, k) => { const ys = soles.map((q) => q[k]![0]), lo = Math.min(...ys); return { lo, mid: (lo + Math.max(...ys)) / 2 }; });
+    let lean = 0; for (let i = 0; i < n; i++) parts.forEach((f, k) => { lean += (soles[i]![k]![1] - soles[i + 1]![k]![1]) * (soles[i]![k]![0] < f.mid ? 1 : -1); });
+    const way = Math.sign(lean) || 1, went = Array.from({ length: n }, (_, i) => { const a = soles[i]!, b = soles[i + 1]!, high = (q: number) => a[q]![0] + b[q]![0] - 2 * parts[q]!.lo; let k = 0; for (let q = 1; q < a.length; q++) if (high(q) < high(k)) k = q; return (a[k]![1] - b[k]![1]) * way; });
+    // the usual step sets the pace; no stretch of the clip may be rushed through or dragged out. Only its first moment, in which it stands still, is passed over
+    const steps = went.filter((d) => d > 1e-4).sort((a, b) => a - b), mean = steps[steps.length >> 1] ?? 0.01, road = [0];
+    // each step is evened out with its neighbours, round the loop and past that first moment
+    const kept = went.slice(1).map((d) => Math.max(mean * 0.7, Math.min(mean * 1.5, d))), m = kept.length;
+    went.forEach((_, i) => road.push(road.at(-1)! + (i ? [-2, -1, 0, 1, 2].reduce((q, o) => q + kept[(i - 1 + o + m) % m]!, 0) / 5 : mean * 0.12)));
     this.roads.set(key, road); this.pace.set(key, Math.max(0.5, road[n]! / L));
     // a foot is down while it is in the lowest quarter of its own travel
     const on: number[] = [], back: number[] = [];
