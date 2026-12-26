@@ -1,8 +1,23 @@
+<p align="center">
+  <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/pillow.webp" width="100%" alt="Lofi: Thawed. He wants his pillow back. Made for round 3 of the CLAY Hackathon."></a>
+</p>
+
+<p align="center">
+  <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/play_it_now.webp" width="62%" alt="Play it now: free, in your browser, on a phone too"></a>
+</p>
+
 # Lofi: Thawed
 
-A 2.5D weapon fighter in the browser. The glacier cracked, Lofi the Yeti walked out, and now he has to cut his frozen friends loose.
+A 2.5D weapon fighter in the browser. Try-Hard sealed Lofi the Yeti in the ice and took his pillow. The ice cracked, Lofi picked up a sword, and now he is walking up the mountain to get it back.
 
 **Play: https://lofi-samurai.vercel.app** (no wallet, account or install, on a computer or a phone)
+
+<p align="center">
+  <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/eight_fighters.webp" width="49%" alt="Eight fighters: swords, fists, a trident, a hammer, a rocket"></a>
+  <a href="https://lofi-samurai.vercel.app/?demo&amp;a=blast&amp;b=blub"><img src="docs/promo/rocket.webp" width="49%" alt="She brought a rocket to a sword fight. Opens a fight the computer plays."></a>
+  <a href="#how-walrus-and-sui-are-used"><img src="docs/promo/copy_of_you.webp" width="49%" alt="They fight a copy of you: your habits, saved on Walrus, sent as a link"></a>
+  <a href="https://lofi-samurai.vercel.app"><img src="docs/promo/one_rival.webp" width="49%" alt="One link, one rival: play a friend, no account, no install"></a>
+</p>
 
 Sui testnet package: `0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb08f8c889`
 
@@ -20,6 +35,8 @@ Sui testnet package: `0x64a03a4bed7c387589e3bcbc4004eff272af2221e9ad4e789f4f2ecb
 | Parry | attack just after they do | the same | the same |
 
 On a phone the left thumb can also be a joystick or a D-pad: CONTROLS in the main menu.
+
+<p align="center"><img src="docs/promo/full_aura_plain.webp" width="80%" alt="Full aura: everybody burns and nobody slows down"></p>
 
 **Full aura** (a difficulty in the story, a switch on the fighter page elsewhere): everyone burns, moves faster, hits harder, and style and super never run dry.
 
@@ -51,6 +68,8 @@ Set `VITE_WALRUS_PUBLISHER`, `VITE_WALRUS_AGGREGATOR` and `VITE_WALRUS_EPOCHS` t
 - `tools/check/`: takes pictures of the running game in a headless browser.
 
 ## Credits
+
+<p align="center"><img src="docs/promo/everybody.webp" width="100%" alt="Bear, Walrus, Blub, Lofi, Try-Hard, Blast Girl, Sudeng and Fud"></p>
 
 Characters rigged and animated with Mixamo. Props and weapons made with Meshy. The fighters' grunts were made with ElevenLabs. Built with Three.js, GSAP and PeerJS. Fonts: Anton and Barlow Condensed (SIL OFL). Music by Matthew Pablo, pickentcode, jobro, TAD, ISAo, majadroid, tgfcoder, dogchicken, omfgdude and Joth. Blast Girl's Japanese lines by RUOK.
 
