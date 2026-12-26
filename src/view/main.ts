@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import './ui.css';
+import { Drill, PARTNER, partner } from '../dojo';
 import { Lesson, STEPS } from '../lesson';
 import { CpuBrain, cpuInput, newBrain } from '../sim/cpu';
 import { Fighter, Game, GameEvent, QTE_BEAT, STAGE_HALF, WAY_OUT, createGame, moveOf, step } from '../sim/game';
@@ -354,7 +355,7 @@ function toTraining(at = '') {
   leave(); blank(); mode = 'pick'; hero('lofi', 2.25); black = true; sound.music('menu'); up = () => toMenu('TRAINING');
   const list: Item[] = [
     { label: 'TUTORIAL', note: 'Every button, one at a time', run: () => { sound.pick(); go('cut', () => startLesson(() => toTraining('TUTORIAL'))); } },
-    { label: 'DOJO', note: 'Pick two. One stands still.', run: () => { sound.pick(); against = 'dojo'; go('cut', () => toSelect()); } },
+    { label: 'DOJO', note: 'Pick two. Pause to choose what they do.', run: () => { sound.pick(); against = 'dojo'; go('cut', () => toSelect()); } },
     { label: 'BACK', run: () => { sound.pick(); go('brush', up); } },
   ];
   hud.sheet('TRAINING', list, posing(2), Math.max(0, list.findIndex((l) => l.label === at)));
@@ -424,7 +425,7 @@ function keepIt(loud = false) {
 onInstalled(() => keepIt(mode === 'rite' && hud.counting));
 
 /** Easy to sword saint: only how well the rival thinks (added to what he brings, out of ten). Blows cost the same on every one. Remembered. */
-const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you, and they juggle.', level: 3.1, spark: false }, { label: 'SWORD SAINT', note: 'No mistakes. No mercy.', level: 10, spark: false, saint: true }, { label: 'FULL AURA', note: 'Everyone burns, and fights like a sword saint.', level: 10, spark: true }];
+const HARD = [{ label: 'EASY', note: 'They forget to block.', level: -1, spark: false }, { label: 'NORMAL', note: 'They know how to fight.', level: 0, spark: false }, { label: 'HARD', note: 'They read you, and they juggle.', level: 3.1, spark: false }, { label: 'SWORD SAINT', note: 'No mistakes. No mercy.', level: 10, spark: false, saint: true }, { label: 'FULL AURA', note: 'Everyone burns. A little harder than Hard.', level: 4.2, spark: true }];
 const SAINT = 3, AURA = 4;
 // full aura used to be the fourth of them
 if (!keep.get('hard5')) { keep.set('hard5', '1'); if (keep.get('hard') === '3') keep.set('hard', String(AURA)); }
@@ -791,11 +792,11 @@ function toFight() {
   if (b.kind !== 'demo') game.qteFor = b.kind === 'local' || b.kind === 'online' ? 2 : you;
   if (b.kind === 'arcade' && run) { game.need = 1; game.f[0].hp = run.hp; }
   controls.two = b.kind === 'local'; hud.prompts(controls.two ? [controls.names(0), controls.names(1)] : null);
-  const saint = !b.ghost && ['versus', 'arcade', 'story'].includes(b.kind) && (h === HARD[SAINT] || game.glow);
-  brains = [newBrain(6), newBrain(saint ? 10 : Math.max(0, Math.min(10, b.level + h.level)), b.ghost || b.kind === 'demo' ? {} : memory.moves, b.ghost ? ghost?.moves : undefined)]; brains[1]!.master = saint;
+  const saint = !b.ghost && ['versus', 'arcade', 'story'].includes(b.kind) && h === HARD[SAINT], burns = !!game.glow && !saint, more = burns ? Math.max(h.level, HARD[AURA]!.level) : h.level;
+  brains = [newBrain(6), newBrain(saint ? 10 : Math.max(0, Math.min(burns ? 11 : 10, b.level + more)), b.ghost || b.kind === 'demo' ? {} : memory.moves, b.ghost ? ghost?.moves : undefined)]; brains[1]!.master = saint;
   bestCombo = 0; clock = 0; acc = 0; tally = readStats(null);
   director.snap(followFight());
-  hud.setup(game, b.kind === 'demo' ? -1 : you, b.kind === 'local' ? ['PLAYER 1', 'PLAYER 2'] : b.kind === 'online' ? (you ? ['RIVAL', 'YOU'] : ['YOU', 'RIVAL']) : [undefined, b.ghost ? 'GHOST' : b.kind === 'dojo' ? 'STANDS STILL' : undefined]);
+  hud.setup(game, b.kind === 'demo' ? -1 : you, b.kind === 'local' ? ['PLAYER 1', 'PLAYER 2'] : b.kind === 'online' ? (you ? ['RIVAL', 'YOU'] : ['YOU', 'RIVAL']) : [undefined, b.ghost ? 'GHOST' : b.kind === 'dojo' ? doing().label : undefined]); drill = null; hud.drill(null);
   hud.showFight(true); hud.enter();
   sound.music(tuneOf(b));
   if (b.kind === 'dojo') { game.phase = 'fight'; game.f[0].x = -900; game.f[1].x = 900; atEase(); }
@@ -803,6 +804,16 @@ function toFight() {
 }
 
 /** In the dojo everything is open: the bars are full, every string is there, and nobody goes down for good. */
+let drill: Drill | null = null;
+/** What the other one does there: chosen in the pause menu, and remembered. */
+const doing = () => PARTNER.find((p) => p.id === keep.get('dojo')) ?? PARTNER[0];
+function dojoFoe(mine: number) { const id = doing().id; if (id !== 'drill') { if (drill) { drill = null; hud.drill(null); } return partner(game, id, brains[1]!); } return (drill ??= new Drill()).foe(game, mine); }
+function drilled() {
+  if (!drill) return; const was = drillBeat, good = drill.watch(game) && drill.view.note === 'Parried', b = drill.view.beat; drillBeat = b;
+  if (b && b !== was) sound.play('wood', { vol: b === 3 ? 1 : 0.7, rate: b === 3 ? 1.5 : 1 }); if (good) sound.slam(0.6, 1.2);
+  hud.drill(drill.view, controls.names(0)[0]);
+}
+let drillBeat = 0;
 function atEase() { for (const p of game.f) { const max = ROSTER[p.char]!.hp; if (p.hp < max / 2) p.hp = max; if (p.state !== 'attack' && !game.qte) p.meter = 3000; p.style = 1000; p.calm = 0; } }
 function toResult() {
   const b = bout, g = game, two = b.kind === 'local' || b.kind === 'online', left = g.wins[0] > g.wins[1], won = b.kind === 'online' ? left === (you === 0) : left;
@@ -980,6 +991,7 @@ function pause() {
   paused = !live; sound.duck(Infinity, 260); sound.swing(true); sound.slam(0.8, 0.8);
   const quit = (to: () => void, kind: WipeKind = 'shatter') => { hud.resume(); paused = false; sound.unduck(); go(kind, to); };
   const list: Item[] = [{ label: 'RESUME', run: resume }, { label: 'MOVE LIST', run: () => openMoves(String(game.f[you]!.char)) }, { label: 'CONTROLS', run: openPads }];
+  if (bout.kind === 'dojo') { const at = list.length, says = () => `THEY: ${doing().label}`; list.push({ label: says(), run: () => { keep.set('dojo', PARTNER[(PARTNER.indexOf(doing()) + 1) % PARTNER.length]!.id); hud.relabel(at, says()); hud.tag(doing().label); if (doing().id !== 'drill') { drill = null; hud.drill(null); } sound.pick(); } }); }
   if (bout.kind === 'dojo') list.push({ label: 'START OVER', run: () => quit(toFight, 'cut') }, { label: 'FIGHTERS', run: () => quit(() => { against = 'dojo'; toSelect(); }) });
   else if (bout.kind === 'lesson') list.push({ label: 'SKIP TRAINING', run: () => quit(() => bout.then?.()) });
   else if (!live && bout.kind !== 'arcade') list.push({ label: 'RESTART', run: () => quit(toFight) });
@@ -998,6 +1010,12 @@ controls.onAway = (away) => { hud.away(away); if (away && bout.kind !== 'demo' &
 controls.menus = () => hud.overlayOpen || (mode !== 'fight' && !playing && mode !== 'lab');
 controls.anyKey = () => { sound.unlock(); advance = true; };
 hud.onTick = () => sound.tick();
+let skipAt = -1e9;
+function skipTalk() {
+  if (mode !== 'talk' || wipe.busy || hud.overlayOpen) return; advance = false; sound.page();
+  if (talking) { const t = talking; talking = null; acting = null; t.then(); } else if (acting) acting.leave(); else reading?.();
+}
+hud.onSkip = skipTalk;
 controls.onKey = (code, key) => {
   if (mode === 'lab') return false;
   const over = hud.overlayOpen;
@@ -1017,6 +1035,8 @@ controls.onKey = (code, key) => {
     else if (mode === 'result' || mode === 'rite') go('brush', () => toMenu());
     return true;
   }
+  // twice the heavy one, quickly: enough talking
+  if (mode === 'talk' && !over && (code === 'KeyK' || code === 'PadHeavy')) { const now = performance.now(); if (now - skipAt < 500) { skipAt = -1e9; skipTalk(); return true; } skipAt = now; return false; }
   if (!over && picking) { sound.unlock(); pickKey(code); return true; }
   if (playing) return false;
   if (over || mode === 'where' || mode === 'menu' || mode === 'pick' || mode === 'result' || mode === 'rite' || mode === 'wall' || mode === 'play') {
@@ -1156,6 +1176,13 @@ function onEvent(e: GameEvent) {
       viewOf(1 - e.who).bend(0.88); viewOf(1 - e.who).hitFlash(0.35); viewOf(e.who).bend(1.1); hud.guarded(1 - e.who);
       break;
     }
+    case 'broke': {
+      const c = toneOf(game.f, e.who), d = e.dir ?? 1;
+      fx.clash(at, c); fx.storm(at.clone(), e.heavy ? 9 : 6, 2.4, '#ffffff', 0.5); fx.cracks(at.x, 6); stage.flash = 1; stage.flashColor.set('#ffffff'); post.blow(onScreen(at), 1); post.lines(1, 0.6); post.dim(0.6, 1.1); director.shake(1); viewOf(1 - e.who).hitFlash(1);
+      director.play([{ eye: [0.5, at.y - 0.2, 2.7], eye2: [0.2, at.y, 2.2], look: [0, at.y, 0], fov: 38, fov2: 31, roll: -0.13, roll2: 0.05, secs: 0.7 }], at.x, d as 1 | -1);
+      slow = 0.4; slowRate = 0.35; sound.ice(1, 0.6); sound.clash(); sound.play('boom', { vol: 0.8, rate: 0.8 }); hud.say(e.who, 'Super broken', 'parry');
+      break;
+    }
     case 'clash':
       fx.clash(at, '#6fd0ff'); stage.flash = 0.6; stage.flashColor.set('#9fd8ff'); post.blow(onScreen(at), 1); post.ink('snow', 0.08); post.lines(0.8); director.shake(0.7); sound.clash();
       director.play([{ eye: [0, at.y - 0.3, 2.6], eye2: [0.25, at.y - 0.2, 2.1], look: [0, at.y, 0], fov: 36, fov2: 30, roll: 0.12, roll2: -0.05, secs: 0.55 }], at.x, 1);
@@ -1229,8 +1256,8 @@ function tickSim() {
   if (bout.kind === 'online') { onlineFrame(); return; }
   if (bout.kind === 'local') { step(game, [controls.read(), controls.read2()]); afterStep(); return; }
   const mine = bout.kind === 'demo' ? cpuInput(game, 0, brains[0]!) : controls.read();
-  step(game, [mine, lesson ? lesson.foe(game) : bout.kind === 'dojo' ? 0 : cpuInput(game, 1, brains[1]!)]);
-  if (bout.kind === 'dojo') atEase();
+  step(game, [mine, lesson ? lesson.foe(game) : bout.kind === 'dojo' ? dojoFoe(mine) : cpuInput(game, 1, brains[1]!)]);
+  if (bout.kind === 'dojo') { atEase(); drilled(); }
   if (blitz && bout.kind === 'story') overpower();
   if (lesson) {
     const now = lesson.step, w = lesson.watch(game); hud.lessonFaces(game.f[0].facing, leaving());

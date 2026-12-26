@@ -14,7 +14,7 @@ const LEFT_HALF: Record<string, number> = { KeyA: LEFT, KeyD: RIGHT, KeyW: UP, K
 const RIGHT_HALF: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: UP, ArrowDown: DOWN, KeyK: ATK, KeyL: SPC, Numpad1: ATK, Numpad2: SPC, Numpad0: DSH };
 /** A pad: left stick or cross to move, X light, Y heavy, A jump, B and shoulders dash, triggers super. */
 const PAD: [number, number][] = [[0, UP], [1, DSH], [2, ATK], [3, SPC], [4, DSH], [5, DSH], [6, SUP], [7, SUP], [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT]];
-const PAD_KEY: [number, string][] = [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight'], [0, 'Enter'], [2, 'Enter'], [1, 'Escape'], [9, 'Escape']];
+const PAD_KEY: [number, string][] = [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight'], [0, 'Enter'], [2, 'Enter'], [1, 'Escape'], [9, 'Escape'], [3, 'PadHeavy']];
 
 export type TouchMode = 'swipe' | 'stick' | 'dpad';
 /** A circle cut out with a knife. */

@@ -1,6 +1,7 @@
 // Everything flat on top of the fight: blades of health, the ink clock, calls, names of moves, and every screen.
 // Reads the sim, never writes it. Nothing simply appears: it is cut in, thrown in, or grows out of something. And once it
 // has landed it holds still. Big things sit on the thirds of the frame, never in its middle.
+import type { DrillView } from '../dojo';
 import type { Tip } from '../tips';
 import gsap from 'gsap';
 import type { Step } from '../lesson';
@@ -27,6 +28,7 @@ const key = (t: string, c = '') => (/^[A-Z]+$/.test(t) ? cap(t, c) : `<b class="
 export const LOCK = '<svg class="lock" viewBox="0 0 20 24"><path fill-rule="evenodd" d="M1.2 10.6 L4 10.2 L3.9 6.4 C4.2 2.4 7 .4 10.4 .7 C14 1 16.2 3.4 16.1 7 L16 10 L19 10.4 L18.2 23.2 L1.9 22.4 Z M7 10.1 L13 10 L13.1 7 C13 4.9 11.9 3.8 10.1 3.7 C8.2 3.7 7.1 4.8 7 6.8 Z M9 14.2 L8.4 19 L11.9 19.2 L11.2 14.3 Z"/></svg>';
 /** Named for the device in hand at that moment: every fight writes it anew. */
 const superKeys = () => `<u data-k="J">${drawn(label('J'))}</u>+<u data-k="K">${drawn(label('K'))}</u>`;
+const SKIP = () => `<button class="skip">${both(`${key('K')}${key('K')} skip`, 'Tap here twice to skip')}</button>`;
 /** Plain words with J and K in them, as keys. */
 export const spell = (t: string) => t.replace(/\b[JK]\b/g, (k) => cap(k, k === 'K' ? 'h' : ''));
 /** Words for somebody with a pad: RT is a button there. */
@@ -146,7 +148,7 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- the fight
-  showFight(on: boolean) { this.fight.style.display = on ? '' : 'none'; document.body.classList.toggle('fighting', on); }
+  showFight(on: boolean) { if (!on) this.drill(null); this.fight.style.display = on ? '' : 'none'; document.body.classList.toggle('fighting', on); }
   poster(on: boolean) { document.body.classList.toggle('poster', on); }
 
   /** Which keys make a super, when two share a keyboard. */
@@ -469,9 +471,12 @@ export class Hud {
   /** One line of talk. The name sits on the speaker's third. */
   /** The bars close in and nobody speaks yet. */
   scene() { this.stageTalk().querySelector('.box')!.innerHTML = ''; }
+  /** The whole conversation, not only this line. */
+  onSkip: (() => void) | null = null;
+  private skips(s: HTMLElement) { let last = -1e9; s.querySelector('.skip')!.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.timeStamp - last < 600) { last = -1e9; this.onSkip?.(); } else last = e.timeStamp; }); }
   private stageTalk() {
     let s = this.screen;
-    if (!s?.classList.contains('talk')) { s = this.open('talk', `<i class="bar t"></i><i class="bar b"></i><div class="box"></div><div class="help">${both(key('SPACE'), 'tap')}</div>`); gsap.fromTo(s.querySelectorAll('.bar'), { scaleY: 0 }, { scaleY: 1, duration: 0.35, ease: 'expo.out' }); }
+    if (!s?.classList.contains('talk')) { s = this.open('talk', `<i class="bar t"></i><i class="bar b"></i><div class="box"></div><div class="help">${both(key('SPACE'), 'tap')}</div>${SKIP()}`); this.skips(s); gsap.fromTo(s.querySelectorAll('.bar'), { scaleY: 0 }, { scaleY: 1, duration: 0.35, ease: 'expo.out' }); }
     return s;
   }
   line(name: string, text: string, side: number) {
@@ -586,6 +591,20 @@ export class Hud {
     }
     e.querySelector<HTMLElement>('.tick')!.style.transform = `scaleX(${Math.max(0, q.left)})`;
   }
+  /** What it says under the second fighter's name. */
+  tag(text: string) { this.sides[1]!.who.textContent = text; }
+  /** Learning to parry: two marks and the key itself, one after another, and how the last one went. */
+  private drillEl: HTMLElement | null = null; private drillWas = '';
+  drill(v: DrillView | null, name = '') {
+    if (!v) { this.drillEl?.remove(); this.drillEl = null; this.drillWas = ''; return; }
+    const e = this.drillEl ??= el('drill', document.body, '<p></p><div class="beats"><i></i><i></i><b></b></div><small></small>'), is = `${v.beat}|${v.note}|${v.row}|${v.best}|${name}`; if (is === this.drillWas) return;
+    const beat = v.beat > 0 && !this.drillWas.startsWith(`${v.beat}|`); this.drillWas = is;
+    const marks = [...e.querySelectorAll<HTMLElement>('.beats > *')], cap = marks[2]!; if (cap.dataset.name !== name) { cap.dataset.name = name; cap.innerHTML = drawn(name); }
+    marks.forEach((m, i) => m.classList.toggle('on', v.beat > i));
+    if (beat) gsap.fromTo(marks[v.beat - 1]!, { scale: 1.9 }, { scale: 1, duration: 0.22, ease: 'back.out(2.5)', overwrite: true });
+    const p = e.querySelector('p')!, says = v.note || 'Swing on the third beat'; if (p.textContent !== says) { p.textContent = says; p.className = v.note === 'Parried' ? 'good' : ''; gsap.fromTo(p, { y: -14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.18, ease: 'back.out(2)' }); }
+    e.querySelector('small')!.textContent = v.best ? `${v.row} in a row, best ${v.best}` : '';
+  }
   /** A strip across the top while the other side is late. */
   private waitEl: HTMLElement | null = null;
   /** The fight stands still because the other side is late: the picture dims and the words will not sit still. */
@@ -652,7 +671,7 @@ export class Hud {
   }
   /** One line under a picture. The next one takes its place. */
   tale(text: string) {
-    let s = this.screen; if (!s?.classList.contains('tale')) s = this.open('talk tale', `<p></p><div class="help">${both(key('SPACE'), 'tap')}</div>`);
+    let s = this.screen; if (!s?.classList.contains('tale')) { s = this.open('talk tale', `<p></p><div class="help">${both(key('SPACE'), 'tap')}</div>${SKIP()}`); this.skips(s); }
     const p = s.querySelector('p')!; p.innerHTML = text.split(' ').map((w) => `<span>${w}</span>`).join(' ');
     gsap.fromTo(p.querySelectorAll('span'), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.2, stagger: 0.05, ease: 'power2.out' });
   }
@@ -701,7 +720,7 @@ export class Hud {
       <div class="cols"><section class="s1"><h4>STRINGS</h4><ul>${def.strings.map((s) => one(s.keys, s.name, s.note)).join('')}</ul></section>
       <section><h4>HEAVY</h4><ul>${one('k', 'Any of these', `Or ${n['5K']}. Never the same twice.`)}${one('→k', n['6K']!)}${one('bk', n['4K']!)}${one('dk', n['2K']!)}${n.POP ? one('jk', n.POP, 'Up close: a short throw. In the air too.') + one('jk', n['8K']!, 'From further off.') : one('jk', n['8K']!, 'On the ground. In the air it keeps them up.')}${one('k', n.jK!, 'In the air.')}</ul>
       <h4>SUPERS</h4><ul>${one('→S', n.L6!, '1 bar')}${one('S', 'Any you can pay', `Or ${n.L}, 2 bars.`)}${one('dS', n.L2!, '3 bars')}</ul>${heap()}</section>
-      <section><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('D')}${key('D')} double tap to dash<br>Swing just after they do: parry<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Swing just after they do: parry<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`, `${key('J')} light<br>${key('K')} heavy<br>${cap('I')} or ${key('J')}${key('K')} together: super<br>${key('DASH')} dash<br>Swing just after they do: parry<br>${key('SPACE')} jump<br>${key('S')} or away: block`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
+      <section><h4>PARRY</h4><ul class="how"><li><span class="keys">${key('J')}${key('K', 'h')}</span><b>Either one</b><small>They swing first, you swing just before it lands.</small></li></ul><h4>CONTROLS</h4><p class="keysline">${both(`${key('J')} or ${key('SPACE')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('D')}${key('D')} double tap to dash<br>${key('A')}${key('D')} move ${key('W')} jump<br>${key('S')} or away: block`, `${key('J')} light<br>${key('K')} heavy<br>${key('J')}${key('K')} together: super<br>${key('DASH', 'w')} the same way twice: dash<br>Hold away: block<br>Flick ${key('J')} or ${key('K')}: add a direction`, `${key('J')} light<br>${key('K')} heavy<br>${cap('I')} or ${key('J')}${key('K')} together: super<br>${key('DASH')} dash<br>${key('SPACE')} jump<br>${key('S')} or away: block`)}</p></section></div><button class="item back"><i class="ink"></i><span>BACK</span></button>`), q = gsap.utils.selector(o);
     const b = o.querySelector<HTMLElement>('.back')!;
     b.addEventListener('click', (e) => { e.stopPropagation(); back(); });
     this.items = { els: [b], list: [{ label: 'BACK', run: back }], at: -1, big: false }; this.focus(0); spill(o);
@@ -753,7 +772,7 @@ export class Hud {
   }
   /** A word in the corner that goes away by itself. */
   /** The keyboard is somewhere else: say so, large, until it is back. */
-  away(on: boolean) { const old = document.querySelector('.elsewhere'); if (!on) { old?.remove(); return; } if (old) return; const e = el('elsewhere', document.body, `<b class="worn">${letters('CLICK ME', 0.9)}</b><span>The keyboard is somewhere else.</span>`); gsap.fromTo(e.querySelectorAll('.l u'), { scale: 3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.16, stagger: 0.03, ease: 'power4.in' }); }
+  away(on: boolean) { if (TOUCH || currentDevice() === 'touch') on = false; const old = document.querySelector('.elsewhere'); if (!on) { old?.remove(); return; } if (old) return; const e = el('elsewhere', document.body, `<b class="worn">${letters('CLICK ME', 0.9)}</b><span>The keyboard is somewhere else.</span>`); gsap.fromTo(e.querySelectorAll('.l u'), { scale: 3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.16, stagger: 0.03, ease: 'power4.in' }); }
   toast(t: string) { document.querySelector('.toast')?.remove(); const e = el('toast', document.body, `<span>${t}</span>`); gsap.timeline({ onComplete: () => e.remove() }).fromTo(e, { yPercent: -220, rotation: -6 }, { yPercent: 0, rotation: -2, duration: 0.3, ease: 'back.out(1.8)' }).to(e, { yPercent: -260, duration: 0.24, ease: 'power3.in' }, 2.2); }
   private dropOverlay() { this.over?.remove(); this.over = null; this.items = null; }
   /** The overlay leaves the way it came, and a menu under it takes the keys again. */

@@ -200,6 +200,8 @@ export class Scene {
     // nobody speaks after these two: who sank stays down, and who walked off stays where he is, until the next picture covers it
     if (this.acts === SINKING || this.acts === LEAVING) { this.then(); return; }
     for (const i of [0, 1]) { const v = this.l.viewOf(i); v.depth = 0; if (v instanceof FighterView) v.whirl = 0; } const f = this.l.game.f; f.forEach((p, i) => { p.y = 0; p.vx = 0; p.state = 'idle'; p.facing = i ? -1 : 1; }); this.then(); }
+  /** Out of it altogether. */
+  leave() { if (this.over) return; this.acts[this.at]!.done?.(this); this.end(); }
   /** Straight to the talking; where a story is being told, only to its next line. */
   skip() { while (this.acts[this.at]!.say && this.at + 1 < this.acts.length && !this.acts[this.at + 1]!.say) this.at++; if (this.acts[this.at]!.say || this.acts === PROLOGUE) { if (this.t > 0.25 || this.at) this.next(); } else { this.acts[this.at]!.done?.(this); this.end(); } }
 

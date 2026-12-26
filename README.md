@@ -40,11 +40,11 @@ On a phone the left thumb can also be a joystick or a D-pad: CONTROLS in the mai
 
 <p align="center"><img src="docs/promo/full_aura_plain.webp" width="80%" alt="Full aura: everybody burns and nobody slows down"></p>
 
-**Full aura** (a difficulty in the story, a switch on the fighter page elsewhere): everyone burns, moves faster, hits harder, and style and super never run dry.
+**Full aura** (a difficulty in the story, a switch on the fighter page elsewhere): everyone burns, moves faster, hits harder, and style and super never run dry. They fight a little better than on Hard.
 
-**Sword Saint** (the difficulty after Hard): no mistakes, no mercy. It parries, it punishes, and it keeps you in the air. Full aura fights the same way.
+**Sword Saint** (the difficulty after Hard): no mistakes, no mercy. It parries, it punishes, and it keeps you in the air.
 
-**Dojo** (under Training): pick two fighters. One stands still while you try everything, with full bars.
+**Dojo** (under Training): pick two fighters and try everything, with full bars. Pause to choose what the other one does: stand still, block, parry, parry and hit back, attack slowly, fight back, or a parry drill that counts you in and tells you if you were early or late.
 
 ## Run it
 
