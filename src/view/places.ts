@@ -1,6 +1,7 @@
 // The places of the story. A place is a set of colours for the shared sky, hills, floor and light, and a few things of its own
 // that stand behind the fighters. Everything is flat shader work and simple shapes, so a place costs next to nothing.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KEPT } from './brush';
 import { market } from './market';
 
@@ -160,9 +161,23 @@ export function furnish(name: string, noise: { value: THREE.Texture }, time: { v
     const slab = (x: number, z: number, w: number, h: number, t: number) => { const geo = new THREE.BoxGeometry(w, h, 0.5 + w * 0.2, 3, 2, 1), p = geo.attributes.position!; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + 0.16 * Math.sin(p.getY(i) * 5 + x * 3), p.getY(i) * (1 + 0.2 * Math.sin(p.getX(i) * 4 + x)), p.getZ(i)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, ice); m.position.set(x, h * 0.3, z); m.rotation.set(0.1, x, t); g.add(m); };
     for (const [x, z, w, h, t] of [[-7.5, -3.6, 1.9, 1.6, 0.35], [-6.0, -3.1, 1.0, 0.9, -0.3], [-3.0, -3.5, 1.1, 0.5, 0.2], [5.2, -3.4, 1.3, 1.1, -0.4], [7.2, -4.0, 2.3, 2.0, 0.28], [0.8, -4.6, 1.3, 0.5, -0.12]] as const) slab(x, z, w, h, t);
     if (inside) {
-      const spike = (x: number, y: number, z: number, r: number, h: number, up: boolean) => { const geo = new THREE.ConeGeometry(r, h, 7, 4), p = geo.attributes.position!; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + 0.13 * r * Math.sin(p.getY(i) * 3 + x)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, (Math.abs(x * 7) | 0) % 4 ? ice : snow); m.position.set(x, up ? h / 2 - 0.1 : y - h / 2, z); if (!up) m.rotation.x = Math.PI; g.add(m); };
-      for (let i = 0; i < 46; i++) { const a = Math.sin(i * 12.9898) * 43758.5, r = a - Math.floor(a), z = -3.4 - r * 10; spike(-13 + (i / 45) * 26 + Math.sin(i * 7) * 0.4, 5.1 + r * 2.8, z, 0.14 + 0.3 * r, 0.9 + 2.6 * Math.abs(Math.sin(i * 3.7)), false); }
-      for (const [x, z, r, h] of [[-9.5, -6, 1.3, 7.5], [-5.4, -8, 0.8, 4.2], [8.8, -6.4, 1.4, 8], [4.9, -8.6, 0.9, 5], [0.4, -11, 1.5, 7]] as const) { spike(x, 0, z, r, h, true); spike(x + 0.2, 8.6, z, r, 5.2, false); }
+      const dice = (i: number, a: number) => { const v = Math.sin(i * a) * 43758.5; return v - Math.floor(v); };
+      // the roof: low at the back, and higher the nearer it comes, so that a jump never ends above it
+      const roof = (x: number, z: number) => 7.6 + ((z + 17) / 14) ** 2 * 11 + 0.7 * Math.sin(x * 0.55 + z * 0.4) + 0.45 * Math.sin(x * 1.3 - z * 0.9);
+      const cold = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), deep = new THREE.Color('#0b2c49'), dim = new THREE.Color('#1d5a86'), parts: THREE.BufferGeometry[] = [], mix = new THREE.Color(), stone = new THREE.Color();
+      const paint = (geo: THREE.BufferGeometry, tone: (x: number, y: number, z: number) => THREE.Color) => { const p = geo.attributes.position!, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) tone(p.getX(i), p.getY(i), p.getZ(i)).toArray(c, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.computeVertexNormals(); return geo; };
+      const vault = new THREE.PlaneGeometry(84, 16, 84, 14); vault.rotateX(-Math.PI / 2); vault.translate(0, 0, -10); { const p = vault.attributes.position!; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 0.35 * Math.sin(i * 7.7), z = p.getZ(i); p.setXYZ(i, x, roof(x, z) + 0.5 * (dice(i + 1, 12.99) - 0.5), z); } }
+      g.add(new THREE.Mesh(paint(vault, (x, y) => mix.copy(dim).lerp(deep, Math.min(1, Math.max(0, (y - 7) / 6 + 0.3 * Math.sin(x * 2.1))))), cold));
+      /** A tooth of ice with its root in the roof (hanging) or in the floor: thin at the tip, and spreading where it holds on. */
+      const tooth = (x: number, z: number, r: number, tip: number, hang: boolean) => {
+        const root = hang ? roof(x, z) + 0.6 : -0.15, h = Math.abs(root - tip), rows = 9, geo = new THREE.CylinderGeometry(1, 1, 1, 7, rows, true), p = geo.attributes.position!, bend = (dice(x + 31, 5.3) - 0.5) * 0.5 * r, pale = (Math.abs(x * 7) | 0) % 4 === 0;
+        for (let i = 0; i < p.count; i++) { const k = p.getY(i) + 0.5, a = Math.atan2(p.getZ(i), p.getX(i)), fat = r * (0.86 * (1 - k) ** 0.85 + 1.7 * (Math.max(0, 0.24 - k) / 0.24) ** 2) * (1 + 0.13 * Math.sin(k * 17 + x * 3 + a)); p.setXYZ(i, x + Math.cos(a) * fat + bend * Math.sin(k * 3), root + (tip - root) * k, z + Math.sin(a) * fat); }
+        const lit = new THREE.Color(pale ? '#d9f3ff' : '#6fb8de');
+        parts.push(paint(geo, (_x, y) => mix.copy(lit).lerp(hang ? stone.copy(dim).lerp(deep, Math.min(1, Math.max(0, (root - 6.6) / 5))) : lit, hang ? Math.min(1, Math.max(0, (y - (root - Math.min(h, 3.4))) / 2.2)) : 0)));
+      };
+      for (let i = 0; i < 64; i++) { const a = dice(i + 1, 12.9898), b = dice(i + 1, 78.233), z = -7 - a * 9, x = -21 + (i / 63) * 42 + (b - 0.5) * 1.6, long = 1 + 4.2 * b ** 2 * (0.7 + 0.5 * a); tooth(x, z, 0.16 + 0.09 * long, roof(x, z) - long, true); }
+      for (const [x, z, r, h] of [[-9.5, -7, 1.2, 7.5], [-5.4, -8.6, 0.8, 4.2], [8.8, -7.4, 1.3, 8], [4.9, -9, 0.9, 5], [0.4, -12, 1.4, 6]] as const) { tooth(x, z, r, h * 0.62, false); tooth(x + 0.2, z, r * 0.95, h * 0.62 + 1.1, true); }
+      g.add(new THREE.Mesh(mergeGeometries(parts), cold));
       for (const [x, y, z, k] of [[-6.5, 2, -7, 7], [6.5, 2.4, -7.5, 8], [0, 3.6, -11, 13]] as const) g.add(glow(x, y, z, k, '#3fb4ff', 0.42));
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.ShaderMaterial({ uniforms: { uN: noise }, vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vP; uniform sampler2D uN; void main() { float a = texture2D(uN, vec2(vP.x * 0.02, vP.y * 0.006)).r, b = texture2D(uN, vP * 0.03).g; vec3 c = mix(vec3(0.02, 0.09, 0.17), vec3(0.08, 0.32, 0.5), smoothstep(0.38, 0.44, a)); c = mix(c, vec3(0.25, 0.62, 0.82), smoothstep(0.56, 0.6, a + (b - 0.5) * 0.12)); gl_FragColor = vec4(mix(c, vec3(0.02, 0.06, 0.12), smoothstep(4.0, 15.0, abs(vP.y + 8.0))), 1.0); }' })); wall.position.set(0, 12, -17); g.add(wall);
     } else {
