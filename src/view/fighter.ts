@@ -201,6 +201,8 @@ const FLOW: Partial<Record<SimFighter['state'], number>> = { idle: 0.26, walkF: 
 /** The far ends of the body arrive a little after the middle. */
 const LATE: [RegExp, number][] = [[/Hand|Foot|Toe/, 1.35], [/ForeArm|Head|Neck|Leg/, 1.15], [/Hips|Spine/, 0.85]];
 interface Joint { bone: THREE.Bone; raw: THREE.Quaternion; shown: THREE.Quaternion; off: THREE.Quaternion; late: number }
+/** Clips whose ankles have been put right: both of the same fighter share them. */
+const FLAT = new WeakSet<THREE.AnimationClip>();
 const STILL = new THREE.Quaternion(), OUT = new THREE.Vector3(0, 0, 1), ABOVE = new THREE.Vector3(0, 1, 0), SCALE = new THREE.Vector3();
 
 const ramp = (filter: THREE.MagnificationTextureFilter) => {
@@ -432,10 +434,42 @@ export class FighterView {
       this.actions.set(clip.name, action);
       this.lengths.set(clip.name, clip.duration);
     }
+    this.flatFeet(gltf.animations);
     for (const slot of new Set(['walkF', 'walkB', 'dash', GAIT, this.look.walk ?? 'walkF'])) this.measurePace(slot);
     for (const [n, bone] of this.bones) if (!/^(Tail|Hair)/.test(n)) this.joints.push({ bone, raw: bone.quaternion.clone(), shown: bone.quaternion.clone(), off: new THREE.Quaternion(), late: LATE.find(([r]) => r.test(n))?.[1] ?? 1 });
     const hips = this.bones.get('Hips'); if (hips) { this.hipsRaw.copy(hips.position); this.hipsShown.copy(hips.position); }
     this.play('idle');
+  }
+
+  /**
+   * The clips were made on somebody whose ankle sits higher over his toes. On a flat-footed body the same angles lift the heel, and he stands on his toes.
+   * How far off the sole is when he just stands there is taken out of the ankle in every clip; the toes, which were right, keep lying as they lay.
+   */
+  private flatFeet(clips: THREE.AnimationClip[]) {
+    const idle = this.actions.get('idle'); if (!idle || this.look.float || clips.some((c) => FLAT.has(c))) return;
+    for (const c of clips) FLAT.add(c);
+    const Q = () => new THREE.Quaternion(), rest = [...this.bones.values()].map((b) => [b, b.position.clone(), b.quaternion.clone(), b.scale.clone()] as const);
+    const feet = ['Left', 'Right'].filter((s) => this.bones.has(`${s}Foot`)).map((s) => { const b = this.bones.get(`${s}Foot`)!; return { s, b, built: b.getWorldQuaternion(Q()) }; });
+    idle.weight = 1; idle.time = 0; this.mixer.update(0); this.root.updateMatrixWorld(true);
+    const fixes = feet.map(({ s, b, built }) => {
+      const now = b.getWorldQuaternion(Q()), off = now.clone().multiply(built.invert()), ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(off), tip = -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
+      const level = Q().setFromUnitVectors(ABOVE.clone().applyQuaternion(off), ABOVE);
+      return { s, tip, turn: now.clone().invert().multiply(level).multiply(now) };
+    });
+    idle.weight = 0; this.mixer.update(0);
+    for (const [b, p, q, k] of rest) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(k); }
+    this.root.updateMatrixWorld(true);
+    // the same clip under two names keeps its numbers in one place: once is enough
+    const q = Q(), done = new Set<ArrayLike<number>>();
+    for (const { s, tip, turn } of fixes) {
+      if (tip < 0.2) continue;
+      const back = turn.clone().invert();
+      for (const c of clips) for (const t of c.tracks) {
+        const foot = t.name === `${s}Foot.quaternion`; if (!foot && t.name !== `${s}ToeBase.quaternion` || done.has(t.values)) continue;
+        done.add(t.values);
+        for (let i = 0; i < t.values.length; i += 4) { q.fromArray(t.values, i); if (foot) q.multiply(turn); else q.premultiply(back); q.toArray(t.values, i); }
+      }
+    }
   }
 
   /** Metres of ground a travelling clip covers in a second, read from its planted foot. */

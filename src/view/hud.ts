@@ -86,7 +86,7 @@ interface Side {
 }
 /** Three strokes of a brush, no two alike: style, one mark at a time. */
 const MARKS = ['M6 62 C16 40 26 22 47 3 C43 24 33 47 18 66 C14 68 9 67 6 62 Z', 'M47 66 C56 38 68 18 92 0 C90 26 78 50 60 70 C55 73 49 72 47 66 Z', 'M88 70 C98 36 114 12 146 -8 C142 26 126 54 103 75 C97 79 90 77 88 70 Z'];
-export interface Item { label: string; note?: string; /** Greyed out: cannot be chosen yet. */ locked?: boolean; /** Sparks jump round the word. */ spark?: boolean; run: () => void | Promise<void> }
+export interface Item { label: string; note?: string; /** Greyed out: cannot be chosen yet. */ locked?: boolean; /** Sparks jump round the word. */ spark?: boolean; /** Cut into steel, in letters of its own (only the ones in SWORD SAINT are in that font). */ etched?: boolean; run: () => void | Promise<void> }
 
 /** The steel of the life bar, from its edge down. His has been in the fire. */
 /** The picture of the second of two of the same is kept under the name with this behind it. */
@@ -523,7 +523,7 @@ export class Hud {
   }
   private menu(root: HTMLElement, list: Item[], big = false, onFocus?: (i: number) => void, at = 0) {
     const els = list.map((it, i) => {
-      const b = el(`item ${it.locked ? 'locked' : ''}`, root, `<i class="ink"></i><span>${big ? letters(it.label, 0.5) : it.label}${it.locked ? LOCK : ''}</span>${it.note ? `<small><em>${it.note}</em></small>` : ''}`, 'button');
+      const b = el(`item ${it.locked ? 'locked' : ''} ${it.etched ? 'etched' : ''}`, root, `<i class="ink"></i><span>${big ? letters(it.label, it.etched ? 0.12 : 0.5) : it.label}${it.locked ? LOCK : ''}</span>${it.note ? `<small><em>${it.note}</em></small>` : ''}`, 'button');
       if (it.spark) crackle(b.querySelector('span')!, () => true);
       // the list moves when a line is chosen: a mouse lying still under it has not pointed at anything
       b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && this.items?.at !== i) { this.focus(i); this.onTick?.(); } });
