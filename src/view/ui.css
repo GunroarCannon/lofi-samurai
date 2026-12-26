@@ -28,7 +28,7 @@ i { font-style: normal; } b { font-weight: 400; } u { text-decoration: none; dis
 .side.p1 { left: 0; } .side.p2 { right: 0; }
 .face { position: absolute; top: calc(var(--u) * -2.4); left: calc(var(--u) * -1); width: calc(var(--u) * 21); height: calc(var(--u) * 21); z-index: 2; transform-origin: 30% 40%; }
 .face img { position: relative; width: 100%; height: 100%; object-fit: cover; clip-path: polygon(0 0, 91% 0, 100% 30%, 82% 62%, 66% 88%, 24% 100%, 0 91%); }
-.face::before { content: ''; position: absolute; inset: 0 calc(var(--u) * -.9) calc(var(--u) * -1.1) 0; background: var(--ink); clip-path: polygon(0 0, 88% 0, 100% 31%, 85% 63%, 63% 93%, 22% 100%, 0 95%); }
+.face::before { content: ''; position: absolute; inset: 0 0 calc(var(--u) * -1.1) 0; background: var(--ink); clip-path: polygon(0 0, 90% 0, 99% 28.5%, 82% 59%, 67% 91%, 22% 100%, 0 95%); }
 .p2 .face { left: auto; right: calc(var(--u) * -1); transform-origin: 70% 40%; } .p2 .face img, .p2 .face::before { transform: scaleX(-1); }
 .blade { position: absolute; left: calc(var(--u) * 17); right: 0; top: calc(var(--u) * .4); height: calc(var(--u) * 9.8); transform-origin: 0 50%; }
 .p2 .blade { left: 0; right: calc(var(--u) * 17); transform-origin: 100% 50%; }

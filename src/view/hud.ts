@@ -78,8 +78,9 @@ function worn(): string {
   return c.toDataURL();
 }
 
-const BLADE = 'M0 30 C260 12 620 8 872 24 C930 28 972 42 1000 66 C962 74 918 78 872 78 C610 66 270 72 0 92 Z';
-const HAMON = 'M0 70 C40 58 66 72 104 62 C150 50 170 66 212 58 C270 48 300 64 372 53 C420 46 452 62 520 52 C590 42 640 60 700 50 C752 43 800 58 872 52 C920 50 962 58 1000 66';
+/** It begins well behind the portrait (left of 0), so that there is never a gap between the two. */
+const BLADE = 'M-140 38 L0 30 C260 12 620 8 872 24 C930 28 972 42 1000 66 C962 74 918 78 872 78 C610 66 270 72 0 92 L-140 98 Z';
+const HAMON = 'M-140 64 L0 70 C40 58 66 72 104 62 C150 50 170 66 212 58 C270 48 300 64 372 53 C420 46 452 62 520 52 C590 42 640 60 700 50 C752 43 800 58 872 52 C920 50 962 58 1000 66';
 
 interface Side {
   root: HTMLElement; blade: HTMLElement; lag: SVGElement; lost: SVGElement; face: HTMLElement; name: HTMLElement; who: HTMLElement; wins: HTMLElement[];
@@ -123,10 +124,10 @@ export class Hud {
         <div class="blade"><svg viewBox="-30 -6 1050 116" preserveAspectRatio="none">
           <defs><clipPath id="b${n}"><path d="${BLADE}"/></clipPath>
           <linearGradient id="g${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6fdff"/><stop offset=".42" stop-color="#9fdcff"/><stop offset=".46" stop-color="#4bb0f0"/><stop offset="1" stop-color="#1c78c8"/></linearGradient></defs>
-          <path class="back" d="M-22 14 C250 -6 640 -10 884 10 C950 16 1000 40 1018 68 C972 92 914 94 868 92 C600 82 262 92 -26 108 Z"/>
-          <g clip-path="url(#b${n})"><rect class="steel" x="-20" y="0" width="1050" height="110" fill="url(#g${n})"/><path class="hamon" d="${HAMON} L1000 110 L0 110 Z"/>
+          <path class="back" d="M-150 22 L-22 14 C250 -6 640 -10 884 10 C950 16 1000 40 1018 68 C972 92 914 94 868 92 C600 82 262 92 -26 108 L-150 112 Z"/>
+          <g clip-path="url(#b${n})"><rect class="steel" x="-150" y="0" width="1180" height="110" fill="url(#g${n})"/><path class="hamon" d="${HAMON} L1000 110 L-140 110 Z"/>
             <path class="lag" d="M0 -10 L-34 120 L-1200 120 L-1200 -10 Z"/><path class="lost" d="M0 -10 L-34 120 L-1200 120 L-1200 -10 Z"/></g>
-          <path class="edge" d="M0 30 C260 12 620 8 872 24 C930 28 972 42 1000 66"/>
+          <path class="edge" d="M-140 38 L0 30 C260 12 620 8 872 24 C930 28 972 42 1000 66"/>
         </svg></div>
         <div class="plate"><span class="name"></span><span class="who"></span></div>
         <div class="wins">${Array.from({ length: ROUNDS_TO_WIN }, () => '<svg viewBox="0 0 40 60"><path d="M22 1 C14 20 8 34 3 58 L12 50 C20 38 30 18 37 4 Z"/></svg>').join('')}</div>
