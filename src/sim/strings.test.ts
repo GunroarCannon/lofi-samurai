@@ -260,3 +260,10 @@ describe('movement', () => {
     expect(g.f[1].hp).toBeGreaterThan(ROSTER.fud!.hp * 0.5);
   });
 });
+
+describe('light, heavy, light', () => {
+  it('is the crossing cut at an easy pace as well as a quick one, and with a tap too many', () => {
+    for (const gap of [5, 8, 12, 16, 20, 26]) for (const extra of [0, 1, 2]) { const g = ready('lofi', 800); g.f[0].meter = 0; const seq = Array<number>(gap * 2 + 40).fill(0); [[0, ATK], [gap, SPC], [gap * 2, ATK], ...Array.from({ length: extra }, (_, k) => [gap * 2 + 6 * (k + 1), ATK])].forEach(([at, b]) => { for (let k = 0; k < 3; k++) seq[at! + k] = b!; });
+      expect(movesOf(g, seq), `every ${gap}, ${extra} more`).toContain('CROSS'); }
+  });
+});

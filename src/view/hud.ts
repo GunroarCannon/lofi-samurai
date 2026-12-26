@@ -125,7 +125,7 @@ export class Hud {
           <linearGradient id="g${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6fdff"/><stop offset=".42" stop-color="#9fdcff"/><stop offset=".46" stop-color="#4bb0f0"/><stop offset="1" stop-color="#1c78c8"/></linearGradient></defs>
           <path class="back" d="M-22 14 C250 -6 640 -10 884 10 C950 16 1000 40 1018 68 C972 92 914 94 868 92 C600 82 262 92 -26 108 Z"/>
           <g clip-path="url(#b${n})"><rect class="steel" x="-20" y="0" width="1050" height="110" fill="url(#g${n})"/><path class="hamon" d="${HAMON} L1000 110 L0 110 Z"/>
-            <path class="lag" d="M0 -10 L-34 120 L1200 120 L1200 -10 Z"/><path class="lost" d="M0 -10 L-34 120 L1200 120 L1200 -10 Z"/></g>
+            <path class="lag" d="M0 -10 L-34 120 L-1200 120 L-1200 -10 Z"/><path class="lost" d="M0 -10 L-34 120 L-1200 120 L-1200 -10 Z"/></g>
           <path class="edge" d="M0 30 C260 12 620 8 872 24 C930 28 972 42 1000 66"/>
         </svg></div>
         <div class="plate"><span class="name"></span><span class="who"></span></div>
@@ -185,17 +185,19 @@ export class Hud {
     return tl;
   }
 
+  /** What is lost goes from the outside, and what is left stands by the clock. */
   update(g: Game, dt: number) {
+    const gone = (hp: number) => (1 - hp) * 1060 - 25;
     this.sides.forEach((s, i) => {
       const p = g.f[i]!, hp = p.hp / ROSTER[p.char]!.hp;
       if (hp !== s.hp) {
         if (hp > s.hp) s.lagAt = hp; else s.lagWait = 0.4;
         s.hp = hp;
-        s.lag.style.transform = `translateX(${hp * 1000}px)`;
+        s.lag.style.transform = `translateX(${gone(hp)}px)`;
         s.blade.classList.toggle('low', hp <= 0.3 && hp > 0);
       }
       if (s.lagAt > hp && p.state !== 'hit' && p.state !== 'airHit') { s.lagWait -= dt; if (s.lagWait <= 0) s.lagAt = Math.max(hp, s.lagAt - dt * 0.9); }
-      s.lost.style.transform = `translateX(${s.lagAt * 1000}px)`;
+      s.lost.style.transform = `translateX(${gone(s.lagAt)}px)`;
       if (p.meter !== s.meter) {
         s.meter = p.meter;
         const bar = MAX_METER / 3, bars = Math.floor(p.meter / bar), left = bars >= 3 ? 1 : (p.meter % bar) / bar;

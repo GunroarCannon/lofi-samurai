@@ -58,3 +58,16 @@ describe('throwing him up', () => {
     const m = ROSTER[who]!; for (const id of ['5JJ', '5JJJ', 'RUSH', 'CROSS', '8J', '5K', '6K', '4K', '2K', '8K', 'jK', 'L', 'L6', 'L2']) expect(Object.keys(m.moves)).toContain(id);
   });
 });
+describe('the tutorial takes what people really do', () => {
+  it('moving counts on foot, in the air and in a dash', () => {
+    for (const way of ['walk', 'fly', 'dash']) { const t = training('MOVE'); t.g.f[0].x = 0; t.g.f[1].x = 3000;
+      for (let i = 0; i < 260 && !t.log.length; i++) { const d = i < 90 ? 8 : LEFT; t.go(way === 'walk' ? d : way === 'fly' ? (i % 45 < 12 ? UP | d : d) * (i % 90 < 60 ? 1 : 0) : i % 45 < 2 ? 128 | d : 0); }
+      expect(t.log, way).toContain('done'); }
+  });
+  it('light, heavy, light at any pace, with extra taps or none', () => {
+    for (const gap of [4, 7, 10, 14, 18, 24, 32, 40]) for (const extra of [0, 2]) { const t = training('MIX THEM'); t.g.f[0].meter = 3000;
+      const on = [2, 2 + gap, 2 + gap * 2, ...(extra ? [2 + gap * 2 + 6, 2 + gap * 2 + 12] : [])]; for (let i = 0; i < 200 && !t.log.length; i++) t.go(on.some((k) => i >= k && i < k + 3) ? (i >= 2 + gap && i < 5 + gap ? SPC : ATK) : 0);
+      expect(t.log, `${gap} ${extra}`).toContain('done'); }
+  });
+  it('a heavy with up, close to him, is a heavy with a direction', () => { const t = training('HEAVY + DIRECTION'); for (let i = 0; i < 60; i++) t.go(i > 2 && i < 8 ? UP | SPC : 0); expect(t.log).toContain('done'); });
+});

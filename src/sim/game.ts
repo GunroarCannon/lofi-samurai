@@ -146,7 +146,7 @@ const GUARD_WAIT = 24, GUARD_THROW = 110;
 /** The same drill over and over: this many in a row, and then the last one knocks them clear, and he stands there out of breath while they land on their feet. */
 export const DRILL_MAX = 8;
 const isDrill = (move: string) => move === '6K' || move.startsWith('RIDE'), /** Frames without one, and he has his breath back. */ DRILL_REST = 120;
-const WINDED = 46;
+const WINDED = 46, /** Frames without earning any before style runs out at full speed; until then it goes three times as slowly. */ STYLE_CALM = 180;
 const JUGGLE_MAX = 12, KNOCKDOWN = 42, GETUP = 26;
 
 function fighter(char: CharId, x: number, facing: 1 | -1): Fighter {
@@ -310,10 +310,13 @@ function readInput(g: Game, i: number, input: number) {
   } else p.tapAge = Math.min(99, p.tapAge + 1); // held or let go, the clock from the first tap just runs
   const buttons = pressed & (ATK | SPC | SUP);
   p.sinceA = buttons & ATK ? 0 : Math.min(99, p.sinceA + 1); p.sinceK = buttons & SPC ? 0 : Math.min(99, p.sinceK + 1);
-  const both = (buttons & ATK && p.sinceK <= BOTH_LATE) || (buttons & SPC && p.sinceA <= BOTH_LATE);
+  // with no frost for a super, two quick presses are simply two presses
+  const both = p.meter >= 1000 && ((buttons & ATK && p.sinceK <= BOTH_LATE) || (buttons & SPC && p.sinceA <= BOTH_LATE));
+  // light, heavy, light: the last one may be pressed long before the heavy has come round, and more than once
+  const waiting = !!(buttons & ATK) && p.state === 'attack' && p.taps.replaceAll('_', '').endsWith('aka') && p.tapsAge <= STRING_GAP && rankOf(p) >= NEEDS.CROSS!;
   if (buttons & (ATK | SPC) && !both) {
     if (p.tapsAge >= STRING_BREATH && p.tapsAge <= STRING_GAP && p.taps.endsWith('a')) tap('_');
-    tap(buttons & ATK ? 'a' : 'k');
+    if (waiting) p.tapsAge = 0; else tap(buttons & ATK ? 'a' : 'k');
     // mashing inside a rush: one more cut for every tap
     const m = moveOf(p);
     if (m?.mash && !p.stopped && p.extra < (p.tier > 2 ? m.mash : 2) && p.frame <= m.startup + m.active) p.extra++;
@@ -322,7 +325,7 @@ function readInput(g: Game, i: number, input: number) {
   const upward = dirNow === 'u' && p.y === 0 && !(buttons & SUP) && !both;
   if (buttons & (ATK | SPC) && p.cool > (upward ? UP_BUFFER : BUFFER) && free(p)) g.events.push({ type: 'wait', who: i, x: p.x, y: p.y });
   if (buttons) {
-    p.buffer = upward ? UP_BUFFER : BUFFER;
+    p.buffer = upward || (buttons & ATK && p.taps.replaceAll('_', '').endsWith('aka')) ? UP_BUFFER : BUFFER;
     // two thumbs land a few frames apart: the second one turns the first into a super, if there is frost for it
     p.bufferKind = both && p.meter >= 1000 ? SUP : buttons;
     p.bufferDir = dirNow !== 'n' ? dirNow : p.dirAge <= DIR_MEMORY ? p.lastDir : 'n';
@@ -834,7 +837,7 @@ export function step(g: Game, inputs: [number, number]) {
       // style runs out all the time: slowly while blows land, fast once he stops
       if (++p.drillAge > DRILL_REST) p.drills = 0;
       if (g.glow) p.style = 1000;
-      else if (p.style > 0) p.style = Math.max(0, p.style - (++p.calm > 70 ? 3 : 1));
+      else if (p.style > 0) p.style = Math.max(0, p.style - (++p.calm > STYLE_CALM ? 1 : g.frame % 3 ? 0 : 1));
       const r = rankOf(p); if (r !== ranks[i]) g.events.push({ type: 'rank', who: i, x: p.x, y: p.y, move: String(r), heavy: r > ranks[i]! });
     });
   }

@@ -86,7 +86,7 @@ export interface Str { keys: string; move: string; name: string; note: string }
  * Style decides how long a string may run. Cold hands give one cut or two; the third cut, the crossing ones and the turns
  * come at the first rank, the rush and the big one at the second. Same buttons: the fight opens up by itself.
  */
-export const NEEDS: Record<string, number> = { '5JJJ': 1, CROSS: 1, KK: 1, MOON: 1, RUSH: 2, KKK: 2, HEAVEN: 1, METEOR: 1 };
+export const NEEDS: Record<string, number> = { '5JJJ': 1, CROSS: 1, KK: 1, MOON: 1, RUSH: 1, KKK: 2, HEAVEN: 1, METEOR: 1 };
 /** Style (0 to 1000) at which each rank begins. */
 export const RANKS = [250, 550, 850] as const;
 /** Several blows in one move: how many of them come out at a rank. Supers are paid for and always whole. */
@@ -128,7 +128,7 @@ function STRINGS(power: number, shorter: number): Record<string, Move> {
 function named(...n: string[]): Str[] {
   return [
     { keys: 'aaa', move: '5JJJ', name: n[0]!, note: 'Launches. Needs one mark of style.' },
-    { keys: 'aaaa', move: 'RUSH', name: n[1]!, note: 'Two marks. Keep tapping for more hits.' },
+    { keys: 'aaaa', move: 'RUSH', name: n[1]!, note: 'One mark. Keep tapping for more hits.' },
     { keys: 'aa_a', move: 'LATE', name: n[2]!, note: 'Pause before the third tap. Floor bounce.' },
     { keys: 'aja', move: 'SWALLOW', name: n[3]!, note: 'Carries both into the air.' },
     { keys: 'ajaa', move: 'MOON', name: n[4]!, note: 'Air slam after the rise. One mark.' },
@@ -372,7 +372,7 @@ export const STRING_GAP = 48, STRING_BREATH = 17;
 /** The string these taps end in, of those this rank of style allows: the longest one wins. */
 export function stringFor(def: FighterDef, taps: string, rank = 3): Str | undefined {
   let best: Str | undefined;
-  for (const s of def.strings) if ((NEEDS[s.move] ?? 0) <= rank && taps.endsWith(s.keys) && (!best || s.keys.length > best.keys.length)) best = s;
+  for (const s of def.strings) if ((NEEDS[s.move] ?? 0) <= rank && (taps.endsWith(s.keys) || (s.keys.includes('k') && taps.replaceAll('_', '').endsWith(s.keys))) && (!best || s.keys.length > best.keys.length)) best = s;
   return best;
 }
 

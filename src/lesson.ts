@@ -27,20 +27,22 @@ const started = (g: Game, ...ids: string[]) => g.events.some((e) => e.type === '
 const struck = (g: Game) => g.events.some((e) => e.type === 'hit' && e.who === 0);
 const hit = (g: Game, ...ids: string[]) => g.events.some((e) => e.type === 'hit' && e.who === 0 && ids.includes(e.move!));
 
+const HEAVIES = ['6K', '4K', '2K', '8K', 'POP'], LIGHTS = ['5J', '5JJ', '5JJJ', '6J', '4J', '8J', '2J'];
+
 export const STEPS: Step[] = [
-  { title: 'MOVE', keys: '←→', hint: 'Both ways.', touch: { swipe: 'Slide a thumb on the left, both ways.', stick: 'Push the stick, both ways.', dpad: 'Hold ← and then →.' }, done: (g, l) => { const s = g.f[0].state; if (s === 'walkF') l.a++; if (s === 'walkB') l.b++; return l.a > 18 && l.b > 18; } },
+  { title: 'MOVE', keys: '←→', hint: 'Both ways.', touch: { swipe: 'Slide a thumb on the left, both ways.', stick: 'Push the stick, both ways.', dpad: 'Hold ← and then →.' }, done: (g, l) => { const p = g.f[0], v = p.vx * p.facing; /* walking, dashing or flying: it is all moving */ if (['walkF', 'walkB', 'dash', 'backdash', 'air', 'airdash'].includes(p.state)) { if (v > 0) l.a++; if (v < 0) l.b++; } return l.a > 10 && l.b > 10; } },
   { title: 'BLOCK', keys: 'b', hint: 'Hold away from him.', touch: 'Hold away from him.', foe: 'swing', done: (g) => g.events.some((e) => e.type === 'block' && e.who === 1) },
   { title: 'JUMP', keys: 'j', hint: '', touch: { swipe: 'Swipe up.', stick: 'Push it up.', dpad: 'Press ↑.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0) },
   { title: 'JUMP TWICE', keys: 'jj', hint: 'Again, in the air.', touch: { swipe: 'Swipe up, and up again.', stick: 'Push it up, let go, up again.', dpad: 'Press ↑ twice.' }, early: true, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.y > 0) },
   { title: 'JUMP HIGH', keys: 'dj', hint: 'Down, then up.', pad: 'Down, then jump.', touch: { swipe: 'Swipe down, then straight up.', stick: 'Pull it down, then straight up.', dpad: 'Press ↓, then ↑.' }, done: (g) => g.events.some((e) => e.type === 'jump' && e.who === 0 && e.heavy) },
   { title: 'DASH', keys: 'x', hint: 'Double tap to dash, either way. Works in the air.', pad: 'Lean the way you want to go. Works in the air.', touch: { swipe: 'Swipe the same way twice. Works in the air.', stick: 'Push the same way twice. Works in the air.', dpad: 'Tap ← or → twice. Works in the air.' }, done: (g) => g.events.some((e) => e.type === 'dash' && e.who === 0) },
   { title: 'LIGHT', keys: 'aa', hint: 'Two quick taps. Hit him.', touch: 'Two quick taps. Hit him.', done: (g) => hit(g, '5JJ') },
-  { title: 'HEAVY', keys: 'k', hint: 'A different special every time.', touch: 'A different special every time.', done: (g) => started(g, '5K', '6K', '4K', '2K', '8K') },
-  { title: 'HEAVY + DIRECTION', keys: '→k', hint: 'Hold one to pick the special yourself.', touch: 'Hold a direction, or flick A2 that way.', done: (g) => started(g, '6K', '4K', '2K', '8K', 'jK') },
-  { title: 'STYLE', keys: 'akk', hint: 'Land different moves. The three marks fill up.', touch: 'Land different moves. The three marks fill up.', cold: true, done: (g) => rankOf(g.f[0]) >= 1 },
-  { title: 'THREE CUTS', keys: 'aaa', hint: 'One mark opens the third cut.', touch: 'One mark opens the third cut.', /* tapping on turns the third cut into the rush before it lands: that is both of them */ done: (g) => hit(g, '5JJJ') || started(g, 'RUSH') },
-  { title: 'KEEP TAPPING', keys: 'aaaaaa', hint: 'Two marks open the rush.', touch: 'Two marks open the rush.', early: true, done: (g) => started(g, 'RUSH') },
-  { title: 'MIX THEM', keys: 'aka', hint: 'Light, heavy, light.', touch: 'A1, A2, A1.', done: (g) => started(g, 'CROSS') },
+  { title: 'HEAVY', keys: 'k', hint: 'A different special every time.', touch: 'A different special every time.', done: (g) => started(g, ...HEAVIES, 'KK', 'KKK', 'SLIDE', '5K') },
+  { title: 'HEAVY + DIRECTION', keys: '→k', hint: 'Hold one to pick the special yourself.', touch: 'Hold a direction, or flick A2 that way.', done: (g) => started(g, ...HEAVIES, 'SLIDE', 'jK', 'jKA', 'jPOP', 'jKC') },
+  { title: 'STYLE', keys: 'akk', hint: 'Land different moves to fill the three marks. They open longer combos, and fade when you stop.', touch: 'Land different moves to fill the three marks. They open longer combos, and fade when you stop.', cold: true, done: (g) => rankOf(g.f[0]) >= 1 },
+  { title: 'THREE CUTS', keys: 'aaa', hint: 'You need one style mark for the third cut.', touch: 'You need one style mark for the third cut.', /* tapping on turns the third cut into the rush before it lands: that is both of them */ done: (g) => hit(g, '5JJJ') || started(g, 'RUSH') },
+  { title: 'KEEP TAPPING', keys: 'aaaaaa', hint: 'With one style mark, a fourth tap starts the flurry.', touch: 'With one style mark, a fourth tap starts the flurry.', early: true, done: (g) => started(g, 'RUSH') },
+  { title: 'MIX THEM', keys: 'aka', hint: 'Light, heavy, light. No hurry.', touch: 'A1, A2, A1. No hurry.', /* one after the other is enough, whatever they turn into */ done: (g, l) => { if (l.a === 1 && started(g, '5K', 'KK', ...HEAVIES)) l.a = 2; else if (l.a === 2 && started(g, ...LIGHTS, 'SWALLOW', 'IAI', 'RUSH', 'LATE')) return true; else if (l.a === 0 && started(g, ...LIGHTS)) l.a = 1; return started(g, 'CROSS'); } },
   { title: 'THROW HIM UP', keys: 'j+a', hint: 'Both together.', touch: 'Flick A1 up, or both together.', done: (g) => hit(g, '8J') || (g.f[1].state === 'airHit' && struck(g)) },
   { title: 'JUGGLE', keys: 'j+ajaaa', hint: 'Throw him up and hold up: you go after him. Keep cutting.', touch: 'Throw him up. Jump after him. Keep tapping A1.', early: true, /* the throw and two more before he lands, from the ground or the air */ done: (g, l) => { if (g.f[1].state !== 'airHit') l.a = 0; else if (struck(g) && g.f[0].combo > 1) l.a++; return l.a >= 2; } },
   { title: 'SUPER', keys: 'S', hint: 'Both together. Toward him is the cheap one, down is the big one. Then press the keys it shows you.', pad: 'Both together, one just after the other, or a trigger. Toward him is the cheap one, down is the big one. Then press the buttons it shows you.', touch: 'Both together. Toward him is the cheap one, down is the big one. Then press what it shows you.', frost: true, settle: true, rest: 50, done: (g) => started(g, 'L', 'L6', 'L2') },
@@ -69,7 +71,8 @@ export class Lesson {
   watch(g: Game): 'done' | 'next' | 'end' | null {
     if (this.over) return null;
     for (const p of g.f) if (p.hp < ROSTER[p.char]!.hp / 2) p.hp = ROSTER[p.char]!.hp;
-    if (this.step.frost) g.f[0].meter = 3000;
+    // no frost until supers are the lesson: a light and a heavy close together would turn into one
+    if (this.step.frost) g.f[0].meter = 3000; else if (this.at < STEPS.findIndex((s) => s.frost)) g.f[0].meter = 0;
     // while he learns what style is, it does not run out on him
     const f = g.f[0]; if (this.step?.cold && this.step.title === 'STYLE') { this.warm = f.style = Math.max(this.warm, f.style); f.calm = 0; }
     if (this.at > STEPS.findIndex((s) => s.cold)) { g.f[0].style = 1000; g.f[0].calm = 0; }
