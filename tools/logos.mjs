@@ -104,6 +104,20 @@ const names = await run(`(${async (which) => {
       x.drawImage(e, 0, 0); return c; },
     lofi_10_scroll() { const [c, x] = flat(N, N, '#fbfdff', '#dbe9f2'); x.fillStyle = RED; x.fillRect(N * 0.66, 0, N * 0.34, N); paint(x, [[N * 0.66, -60], [N * 0.67, N * 0.4], [N * 0.655, N * 0.7], [N * 0.665, N + 60]], { width: 90, color: RED, seed: 5, dry: 0.3, press: () => 0.9 }); put(x, cut({ style: 'ink', d: 4.9, look: [0, 1.1, 0] }), N * 0.385, N * 0.5, N * 0.73, N * 0.93); put(x, stamp(false, SNOW, INK), N * 0.83, N * 0.17, N * 0.28, N * 0.28); each(SNOW).forEach((l, i) => put(x, l, N * (0.83 + (i % 2 ? 0.012 : -0.012)), N * (0.375 + i * 0.107), N * 0.2, N * 0.1, (i % 2 ? 1 : -1) * 0.05)); return c; },
   };
+  // the owner's three in the colours of the game (ice blue, snow, lantern red, night), four ways each, and him in nothing but black
+  const BLACK = '#000', BLUE = '#1f86d6', ICEBG = ['#4fb2f2', '#1267b4'], REDBG = ['#e8452c', '#b3200f'], SNOWBG = ['#fbfdff', '#cfe6ff'], NIGHT = ['#17467f', '#0b1020'], kept = {};
+  // laid down a few times a hair apart: no light comes through the straw of the hat
+  const black = (k, o) => kept[k] ??= (() => { const t = tint(cut({ ...o, style: 'ink' }), BLACK), [c, x] = sheet(t.width, t.height); for (const [a, b] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]]) x.drawImage(t, a, b); return c; })();
+  const raised = () => black('raised', { move: '8J', frame: 9, d: 4.9, look: [0.2, 1.2, 0] }), lunge = () => black('lunge', { move: '5K', frame: 18, d: 5.4, look: [0.5, 0.95, 0] });
+  const side = () => black('side', { head: [0, -0.2, 0], d: 2.5, turn: 1.45, whole: true }), bust = () => black('bust', { head: [0, -0.09, 0], d: 1.95, turn: -1.3, whole: true });
+  const sun = (bg, ball, main, inner, low = false) => () => { const [c, x] = flat(N, N, ...bg); disc(x, N * 0.51, N * 0.37, N * 0.35, ball, 1); if (low) put(x, lunge(), N * 0.5, N * 0.39, N * 0.9, N * 0.6); else put(x, raised(), N * 0.5, N * 0.36, N * 0.8, N * 0.66); put(x, name(main, inner), N * 0.5, N * 0.85, N * 0.8, N * 0.27, -0.05); return c; };
+  const profile = (bg, round, inner, full = false) => () => { const [c, x] = flat(N, N, ...bg); if (full) disc(x, N * 0.5, N * 0.4, N * 0.38, round, 2); else x.drawImage(tint(ring, round), N * 0.02, -N * 0.06, N * 0.96, N * 0.96); x.drawImage(side(), 0, 0, N, N); slash(x, [[-0.06, 0.9], [0.3, 0.86], [0.7, 0.84], [1.08, 0.78]], 760, BLACK, 31, 0.3); slash(x, [[-0.06, 1.0], [0.3, 0.99], [0.7, 0.97], [1.1, 0.95]], 420, BLACK, 12, 0.05); put(x, name(SNOW, inner), N * 0.5, N * 0.84, N * 0.84, N * 0.28, -0.05); return c; };
+  const shoulders = (bg, mark, inner, full = false) => () => { const [c, x] = flat(N, N, ...bg); if (full) disc(x, N * 0.5, N * 0.4, N * 0.4, mark, 3); else slash(x, [[-0.05, 0.56], [0.3, 0.45], [0.7, 0.32], [1.05, 0.08]], 700, mark, 8, 0.35); x.drawImage(bust(), 0, 0, N, N); shade(x, N, N, 0.6, '0,0,0'); put(x, name(SNOW, inner), N * 0.5, N * 0.83, N * 0.88, N * 0.3, -0.05); return c; };
+  Object.assign(ten, {
+    theme_1_sun_a_ice: sun(ICEBG, RED, SNOW, BLACK), theme_1_sun_b_night: sun(NIGHT, '#cfe6ff', SNOW, BLACK), theme_1_sun_c_red: sun(REDBG, SNOW, SNOW, BLACK), theme_1_sun_d_lunge: sun(SNOWBG, BLUE, BLACK, SNOW, true),
+    theme_2_profile_a_ice: profile(ICEBG, SNOW, RED), theme_2_profile_b_red: profile(REDBG, SNOW, BLACK), theme_2_profile_c_snow: profile(SNOWBG, BLUE, BLACK), theme_2_profile_d_moon: profile(NIGHT, '#cfe6ff', BLACK, true),
+    theme_3_shoulders_a_ice: shoulders(ICEBG, RED, BLACK), theme_3_shoulders_b_red: shoulders(REDBG, SNOW, BLACK), theme_3_shoulders_c_snow: shoulders(SNOWBG, BLUE, BLACK), theme_3_shoulders_d_sun: shoulders(ICEBG, RED, BLACK, true),
+  });
   for (const [k, f] of Object.entries(ten)) if (new RegExp(which).test(k)) all[k] = f();
   return Object.keys(all);
 }})(${JSON.stringify(process.argv[3] ?? '')})`);
